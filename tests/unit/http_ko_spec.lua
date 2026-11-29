@@ -24,3 +24,45 @@ describe("HttpKo.sink_with_limit", function()
         expect(sink(nil)):to_be(1)
     end)
 end)
+
+describe("HttpKo.limited_receive", function()
+    -- A socket that sends the same line forever, like a server with an endless header.
+    local function endless()
+        return {
+            receive = function()
+                return string.rep("x", 1000)
+            end,
+        }
+    end
+
+    it("passes data through below the limit", function()
+        local receive = HttpKo.limited_receive(endless(), 5000)
+        expect(#receive()):to_be(1000)
+    end)
+
+    it("stops a connection that sends more than the limit, headers included", function()
+        local receive = HttpKo.limited_receive(endless(), 5000)
+        local last, err
+        for _ = 1, 10 do
+            last, err = receive()
+            if not last then
+                break
+            end
+        end
+        expect(last):to_be_nil()
+        expect(err):to_be("too large")
+    end)
+
+    it("counts partial data of a failed read too", function()
+        local sock = {
+            receive = function()
+                return nil, "timeout", string.rep("y", 3000)
+            end,
+        }
+        local receive = HttpKo.limited_receive(sock, 5000)
+        receive()
+        local data, err = receive()
+        expect(data):to_be_nil()
+        expect(err):to_be("too large")
+    end)
+end)

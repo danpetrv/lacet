@@ -33,8 +33,25 @@ function HttpKo.sink_with_limit(chunks, max_bytes)
     end
 end
 
+-- Room for the status line and headers on top of the body limit.
+HttpKo.HEADER_ROOM = 64 * 1024
+
+-- A receive that counts everything read from the socket, headers included: LuaSocket reads a
+-- header line without end, so an endless header must be cut here, not by the body's sink.
+function HttpKo.limited_receive(sock, limit)
+    local total = 0
+    return function(_, ...)
+        local data, err, partial = sock:receive(...)
+        total = total + #(data or partial or "")
+        if total > limit then
+            return nil, "too large"
+        end
+        return data, err, partial
+    end
+end
+
 -- A LuaSocket "create" function whose connections are verified TLS.
-local function tls_create()
+local function tls_create(max_bytes)
     local socket = require("socket")
     local ssl = require("ssl")
     local params = { cafile = HttpKo.CA_FILE }
@@ -68,6 +85,7 @@ local function tls_create()
                 s:close()
                 return nil, "certificate does not match " .. host
             end
+            self.receive = HttpKo.limited_receive(s, max_bytes + HttpKo.HEADER_ROOM)
             return 1
         end
         return setmetatable(conn, {
@@ -103,7 +121,7 @@ function HttpKo.transport(req)
             source = req.body and ltn12.source.string(req.body) or nil,
             sink = HttpKo.sink_with_limit(chunks, req.max_bytes),
             redirect = false,
-            create = req.url:match("^https://") and tls_create() or nil,
+            create = req.url:match("^https://") and tls_create(req.max_bytes) or nil,
         })
         return c, h, s
     end)
