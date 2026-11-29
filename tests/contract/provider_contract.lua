@@ -1,6 +1,7 @@
 -- What every provider must do. Each provider's spec calls this with a function that makes
 -- a fresh, signed-in provider (backed by recorded answers or a mock server).
--- opts.positions = false: the provider does not keep positions yet (Yandex until step 2b).
+-- opts.positions = false: the provider does not keep positions yet.
+-- opts.ctx(book): what the app knows of a book for its positions ({ extra, state, finished }).
 local Book = require("pereplet.core.book")
 local Err = require("pereplet.core.err")
 local Provider = require("pereplet.core.provider")
@@ -59,7 +60,17 @@ return function(make_provider, opts)
     it("keeps a pushed position", function()
         local p = make_provider()
         local first = p.library().items[1]
-        expect(p.push_position(first.id, { percent = 42 })):to_be(true)
-        expect(p.pull_position(first.id).percent):to_be(42)
+        local ctx = opts.ctx and opts.ctx(first) or { extra = first.extra }
+        local position = {
+            percent = 42,
+            cfi = { start = "/6/4!/2/4/2/1:0", end_ = "/6/4!/2/4/4/1:0" },
+            read_at = 1764500000,
+            session = "1f0c2a4e-1b2c-4d3e-8f40-5a6b7c8d9e0f",
+            timespent_ms = 30000,
+        }
+        expect(p.push_position(first.id, position, ctx)):to_be(true)
+        local got = assert(p.pull_position(first.id, ctx))
+        expect(got.percent):to_be(42)
+        expect(got.start):to_be("/6/4!/2/4/2/1:0")
     end)
 end

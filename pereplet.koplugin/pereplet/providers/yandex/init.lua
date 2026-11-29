@@ -1,7 +1,8 @@
--- «Яндекс Книги» behind the provider contract (core/provider.lua). Step 2a: sign-in and the
--- library; reading, positions and search come in the next steps.
+-- «Яндекс Книги» behind the provider contract (core/provider.lua): sign-in, the library,
+-- reading in parts and the reading position; search comes in a later step.
 local Cards = require("pereplet.providers.yandex.cards")
 local Err = require("pereplet.core.err")
+local Positions = require("pereplet.providers.yandex.positions")
 
 local Yandex = {}
 
@@ -12,9 +13,10 @@ local function not_yet()
 end
 
 -- deps: client, oauth, credentials, parts. The network calls (library, finish_signin, what
--- open's source does) belong in a job.
+-- open's source does, positions) belong in a job.
 function Yandex.new(deps)
     local client, oauth, credentials, parts = deps.client, deps.oauth, deps.credentials, deps.parts
+    local positions = Positions.new({ client = client })
 
     local account = {}
 
@@ -85,8 +87,13 @@ function Yandex.new(deps)
         return parts:source(id, state)
     end
 
-    p.pull_position = not_yet
-    p.push_position = not_yet
+    function p.pull_position(id, ctx)
+        return positions:pull(id, ctx)
+    end
+
+    function p.push_position(id, position, ctx)
+        return positions:push(id, position, ctx)
+    end
     p.search = not_yet
 
     return p

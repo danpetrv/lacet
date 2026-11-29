@@ -12,12 +12,13 @@ local MAX_PAGES = 200
 -- A book's file (a big picture, a long chapter) on slow Kindle Wi-Fi: minutes, not seconds.
 local FILE_TIMEOUT = { block = 20, total = 300 }
 
--- deps: http, json (core Json), base (REST root), credentials, oauth.
+-- deps: http, json (core Json), base (REST root), graphql (its URL), credentials, oauth.
 function Client.new(deps)
     return setmetatable({
         http = deps.http,
         json = deps.json,
         base = deps.base or "https://api.bookmate.yandex.net/api/v5",
+        graphql_url = deps.graphql or "https://api-gateway.bookmate.yandex.net/graphql",
         credentials = deps.credentials,
         oauth = deps.oauth,
     }, Client)
@@ -97,12 +98,17 @@ function Client:still(used)
     return now ~= nil and now.access == used.access and now.refresh == used.refresh
 end
 
--- req: method, path, body, headers, raw (no JSON). Only paths under the API root: the token
--- goes nowhere else.
+-- req: method, path, body, headers, raw (no JSON), graphql (to the GraphQL URL, no path). Only
+-- paths under the API root and the GraphQL URL: the token goes nowhere else.
 function Client:send(req)
     local path = req.path
-    if type(path) ~= "string" or path:sub(1, 1) ~= "/" or path:sub(1, 2) == "//" then
+    local url
+    if req.graphql then
+        url = self.graphql_url
+    elseif type(path) ~= "string" or path:sub(1, 1) ~= "/" or path:sub(1, 2) == "//" then
         return nil, Err.new("invalid", "not an API path: " .. tostring(path))
+    else
+        url = self.base .. path
     end
     local creds = self.credentials:get(PROVIDER)
     if not creds or type(creds.access) ~= "string" then
@@ -111,7 +117,7 @@ function Client:send(req)
     local function call(access)
         return self.http:request({
             method = req.method or "GET",
-            url = self.base .. path,
+            url = url,
             headers = self:headers(access, req.headers),
             body = req.body,
             timeout = req.timeout,
@@ -167,6 +173,31 @@ function Client:form(method, path, fields)
         headers = { ["Content-Type"] = "application/x-www-form-urlencoded" },
         body = Url.form(fields or {}),
     })
+end
+
+-- A GraphQL request (a table: operationName, query, variables) -> its data. Errors come inside
+-- an HTTP 200 too: any "errors" is a failure.
+function Client:graphql(request)
+    local body, err = self.json:encode(request)
+    if not body then
+        return nil, err
+    end
+    local res
+    res, err = self:send({
+        method = "POST",
+        graphql = true,
+        headers = { ["Content-Type"] = "application/json" },
+        body = body,
+    })
+    if not res then
+        return nil, err
+    end
+    if type(res.errors) == "table" and next(res.errors) ~= nil then
+        local first = res.errors[1]
+        local msg = type(first) == "table" and first.message or "errors"
+        return nil, Err.new("server", "graphql: " .. tostring(msg))
+    end
+    return res.data or {}
 end
 
 -- Every card, page by page from 1 to the first empty one. The page size is the service's;

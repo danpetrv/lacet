@@ -44,30 +44,26 @@ describe("Choice", function()
     end)
 
     it("test_phone_moved_asks", function()
-        expect(
-            Choice.decide({
-                server_start = C,
-                last_seen = B,
-                sent = { A, B },
-                has_local = true,
-                pages_apart = 30,
-            })
-        ):to_be("ask")
+        expect(Choice.decide({
+            server_start = C,
+            last_seen = B,
+            sent = { A, B },
+            has_local = true,
+            pages_apart = 30,
+        })):to_be("ask")
         -- never agreed on anything yet, and the book has a place here
         expect(Choice.decide({ server_start = C, sent = {}, has_local = true, pages_apart = 2 })):to_be("ask")
     end)
 
     it("test_backwards_asks_too", function()
         -- the phone went back to the start: the distance is what counts, not the direction
-        expect(
-            Choice.decide({
-                server_start = A,
-                last_seen = C,
-                sent = { C },
-                has_local = true,
-                pages_apart = 25,
-            })
-        ):to_be("ask")
+        expect(Choice.decide({
+            server_start = A,
+            last_seen = C,
+            sent = { C },
+            has_local = true,
+            pages_apart = 25,
+        })):to_be("ask")
     end)
 
     it("test_same_page_stays", function()

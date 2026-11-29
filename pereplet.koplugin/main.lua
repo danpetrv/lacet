@@ -58,7 +58,9 @@ local function add_yandex(app, credentials, json, version, cache)
         transport = HttpKo.transport,
         user_agent = "Pereplet/" .. version,
         allow_local = mock ~= nil,
-        hosts = not mock and { "api.bookmate.yandex.net", "oauth.yandex.ru" } or nil,
+        hosts = not mock
+                and { "api.bookmate.yandex.net", "api-gateway.bookmate.yandex.net", "oauth.yandex.ru" }
+            or nil,
     })
     local oauth = YandexOauth.new({
         http = http,
@@ -78,6 +80,7 @@ local function add_yandex(app, credentials, json, version, cache)
         http = http,
         json = json,
         base = mock and (mock .. "/api/v5") or nil,
+        graphql = mock and (mock .. "/graphql") or nil,
         credentials = credentials,
         oauth = oauth,
     })
