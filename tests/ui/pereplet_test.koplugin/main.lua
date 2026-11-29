@@ -1092,6 +1092,314 @@ scenarios[#scenarios + 1] = {
     end,
 }
 
+-- Reading positions. --------------------------------------------------------------------
+local Positions = require("pereplet.app.positions")
+local Graphql = require("pereplet.providers.yandex.graphql")
+
+local BOOK_REF = "yandex:book-01"
+-- The dash right after &nbsp; in ch3, and «п» of «пришёл» in ch4, as crengine names them.
+local CH3_DASH = { xp = "/body/DocFragment[5]/body/p[2]/text().11", cfi = "/6/10!,/2/4/8/1:11,/2/4/8/1:11" }
+local CH4_P = { xp = "/body/DocFragment[6]/body/p[1]/text().6", cfi = "/6/12!,/2/4/4/1:6,/2/4/4/1:6" }
+
+local function mock_json(method, path)
+    local code, body = mock(method, path)
+    check(code == 200, path .. ": HTTP " .. tostring(code))
+    return require("rapidjson").decode(body)
+end
+
+local function positions()
+    return mock_json("GET", "/test/positions")
+end
+
+local function letter(xp)
+    local doc = reader().document
+    return doc:getTextFromXPointers(xp, doc:getNextVisibleChar(xp)) or ""
+end
+
+local function on_page(xp)
+    local doc = reader().document
+    return doc:getPageFromXPointer(xp) == doc:getCurrentPage()
+end
+
+local function confirm_box()
+    local w = topmost()
+    if w and w.ok_text == "Перейти" and w.cancel_text == "Остаться" then
+        return w
+    end
+end
+
+local function here()
+    local cfi = Positions.to_cfi(app().books, BOOK_REF, reader().document:getXPointer())
+    return cfi and cfi.start
+end
+
+local function go_to(fragment)
+    reader().rolling:onGotoXPointer("/body/DocFragment[" .. fragment .. "]")
+end
+
+local function pulls()
+    local n = 0
+    for _, r in ipairs(mock_json("GET", "/test/requests")) do
+        if r.method == "GET" and r.path == "/api/v5/profile/library_cards/card-01" then
+            n = n + 1
+        end
+    end
+    return n
+end
+
+-- Waits `seconds`, then runs body.
+local function later(seconds, body)
+    local t0 = os.time()
+    return after(function()
+        return os.time() - t0 >= seconds
+    end, seconds + 5, "", body)
+end
+
+-- A book KOReader never had open here goes, without a question, where the phone left it.
+scenarios[#scenarios + 1] = {
+    name = "new_book_goes_silently",
+    run = function(done)
+        local book = library_book("book-01")
+        require("docsettings"):open(app().books:file(book.ref)):purge()
+        mock("POST", "/test/phone?card=card-01&progress=50&cfi=" .. CH3_DASH.cfi)
+        Reading.open(app(), book)
+        after(
+            function()
+                return reader() and reader().document and app().reading_sync and on_page(CH3_DASH.xp)
+            end,
+            30,
+            "not at the phone's place",
+            function()
+                check(letter(CH3_DASH.xp) == "—", "the letter there: " .. letter(CH3_DASH.xp))
+                check(not confirm_box(), "asked about a book new here")
+                shot("position-new-book")
+            end
+        )(done)
+    end,
+}
+
+-- Every letter of ch3 in KOReader's own document: its xpointer -> CFI -> xpointer is that letter.
+quick("cfi_roundtrip_in_crengine", function()
+    local doc = reader().document
+    local xp, letters = "/body/DocFragment[5]/body/h1/text().0", 0
+    while xp and xp:find("DocFragment[5]/", 1, true) do
+        local l = letter(xp)
+        if l ~= "" and not l:match("^%s$") then
+            local cfi = Positions.to_cfi(app().books, BOOK_REF, xp)
+            check(cfi, "no CFI for " .. xp)
+            local back = Positions.to_xpointer(app().books, BOOK_REF, cfi.start)
+            check(
+                back and letter(back) == l,
+                xp .. " (" .. l .. ") -> " .. cfi.start .. " -> " .. tostring(back)
+            )
+            letters = letters + 1
+        end
+        xp = doc:getNextVisibleChar(xp)
+    end
+    check(letters > 150, "letters: " .. letters)
+end)
+
+scenarios[#scenarios + 1] = {
+    name = "position_sent_after_reading",
+    run = function(done)
+        local before = #positions().progress
+        go_to(3)
+        local want = here()
+        after(
+            function()
+                local p = positions().progress
+                -- sent, and the answer is in: the outbox is empty
+                return #p > before and p[#p].cfi.start == want and app().sync:pending(BOOK_REF) == nil
+            end,
+            20,
+            "the page's position never reached the service: " .. tostring(want),
+            function()
+                local puts = positions().puts
+                local put = puts[#puts]
+                check(put.card == "card-01", "card " .. tostring(put.card))
+                check(put["lc[state]"] == "reading", "state " .. tostring(put["lc[state]"]))
+                check(tonumber(put["lc[progress]"]), "no progress")
+            end
+        )(done)
+    end,
+}
+
+-- Waking up: the service shows our own position, which is no news.
+scenarios[#scenarios + 1] = {
+    name = "own_echo_no_question",
+    run = function(done)
+        local n = pulls()
+        app():on_resume()
+        after(function()
+            return pulls() > n
+        end, 15, "the position was not read on waking up", function() end)(function(ok, err)
+            if not ok then
+                return done(ok, err)
+            end
+            later(2, function()
+                check(not confirm_box(), "asked about our own position")
+            end)(done)
+        end)
+    end,
+}
+
+-- Read on the phone meanwhile: on waking up «Перейти туда?»; «Перейти» goes to that letter.
+scenarios[#scenarios + 1] = {
+    name = "phone_moved_asks_go_there",
+    run = function(done)
+        local before = #positions().progress
+        go_to(2)
+        mock("POST", "/test/phone?card=card-01&progress=70&cfi=" .. CH4_P.cfi)
+        app():on_resume()
+        after(
+            function()
+                return confirm_box() ~= nil
+            end,
+            20,
+            "no question",
+            function()
+                local box = confirm_box()
+                check(box.text:find("Там 70%, здесь", 1, true), box.text)
+                check(box.text:find("Перейти туда?", 1, true), box.text)
+                -- «здесь» says what the line under the page says
+                local shown = math.floor(app().reading_view:place() * 100 + 1e-9)
+                check(box.text:find("здесь " .. shown .. "%", 1, true), box.text .. " / " .. shown)
+                shot("position-ask")
+                -- the phone's position was not overwritten by ours meanwhile
+                for i = before + 1, #positions().progress do
+                    check(
+                        positions().progress[i].cfi.start:find("^/6/4!") == nil,
+                        "ours went over the phone's"
+                    )
+                end
+                box.ok_callback()
+                UIManager:close(box)
+            end
+        )(function(ok, err)
+            if not ok then
+                return done(ok, err)
+            end
+            after(
+                function()
+                    return on_page(CH4_P.xp)
+                end,
+                10,
+                "did not go there",
+                function()
+                    check(letter(CH4_P.xp) == "п", "the letter there: " .. letter(CH4_P.xp))
+                end
+            )(done)
+        end)
+    end,
+}
+
+scenarios[#scenarios + 1] = {
+    name = "offline_then_sent",
+    run = function(done)
+        mock("POST", "/test/down")
+        go_to(3)
+        local want = here()
+        later(4, function()
+            local p = app().sync:pending(BOOK_REF)
+            check(p and p.cfi.start == want, "not in the outbox: " .. tostring(p and p.cfi.start))
+        end)(function(ok, err)
+            mock("POST", "/test/up")
+            if not ok then
+                return done(ok, err)
+            end
+            app():on_network()
+            after(function()
+                local p = positions().progress
+                return p[#p].cfi.start == want and app().sync:pending(BOOK_REF) == nil
+            end, 20, "the position did not go when the network came back", function() end)(done)
+        end)
+    end,
+}
+
+scenarios[#scenarios + 1] = {
+    name = "finished_book_state_kept",
+    run = function(done)
+        mock("POST", "/test/phone?card=card-01&state=finished")
+        app().library:refresh({ force = true })
+        after(
+            function()
+                return library_book("book-01").shelf_state == "finished"
+            end,
+            20,
+            "the library did not see the book finished",
+            function()
+                go_to(5)
+            end
+        )(function(ok, err)
+            if not ok then
+                return done(ok, err)
+            end
+            local want = here()
+            after(
+                function()
+                    local p = positions().progress
+                    return p[#p].cfi.start == want
+                end,
+                20,
+                "the position did not go",
+                function()
+                    local puts = positions().puts
+                    check(
+                        puts[#puts]["lc[state]"] == nil,
+                        "state sent: " .. tostring(puts[#puts]["lc[state]"])
+                    )
+                    mock("POST", "/test/phone?card=card-01&state=reading")
+                    app().library:refresh({ force = true })
+                end
+            )(done)
+        end)
+    end,
+}
+
+-- A query text Yandex does not know is refused inside a 200: the position stays to go later.
+scenarios[#scenarios + 1] = {
+    name = "graphql_whitelist",
+    run = function(done)
+        local real = Graphql.PROGRESS_UPDATED
+        Graphql.PROGRESS_UPDATED = real:gsub("{ value }", "{ value __typename }")
+        local before = #positions().progress
+        local puts = #positions().puts
+        go_to(2)
+        local want = here()
+        later(4, function()
+            Graphql.PROGRESS_UPDATED = real
+            check(#positions().progress == before, "an unknown query was taken")
+            check(#positions().puts == puts, "the card changed though the position did not go")
+            local p = app().sync:pending(BOOK_REF)
+            check(p and p.cfi.start == want and not p.conflict, "not waiting in the outbox")
+        end)(function(ok, err)
+            Graphql.PROGRESS_UPDATED = real
+            if not ok then
+                return done(ok, err)
+            end
+            app():on_network()
+            after(
+                function()
+                    local p = positions().progress
+                    return #p > before and p[#p].cfi.start == want
+                end,
+                20,
+                "the position did not go with the right query",
+                function()
+                    reader():onClose()
+                end
+            )(function(ok2, err2)
+                if not ok2 then
+                    return done(ok2, err2)
+                end
+                after(function()
+                    return not reader() and UIManager:isWidgetShown(app().shell)
+                end, 30, "no library after closing", function() end)(done)
+            end)
+        end)
+    end,
+}
+
 scenarios[#scenarios + 1] = {
     name = "sign_out_clears_library",
     run = function(done)

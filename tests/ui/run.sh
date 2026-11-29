@@ -41,7 +41,7 @@ cd "$KO" || exit 2
 {
     env PEREPLET_APP=1 PEREPLET_TEST_OUT="$OUT" KO_HOME="$OUT/home" \
         PEREPLET_UPDATE_URL="http://127.0.0.1:$PORT/releases" \
-        PEREPLET_YANDEX_URL="http://127.0.0.1:$PORT/yandex" \
+        PEREPLET_YANDEX_URL="http://127.0.0.1:$PORT/yandex" PEREPLET_SYNC_DELAY=2 \
         EMULATE_READER_W=1072 EMULATE_READER_H=1448 EMULATE_READER_DPI=300 \
         SDL_AUDIODRIVER=dummy \
         timeout 180 xvfb-run -a -s "-screen 0 1072x1448x24" ./luajit reader.lua -d "$OUT/empty" 2>&1

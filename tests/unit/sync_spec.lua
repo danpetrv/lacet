@@ -64,7 +64,7 @@ local function service()
     return p
 end
 
-local function make(p, root, clock)
+local function make(p, root, clock, opts)
     clock = clock or Clock.new()
     local providers = Providers.new()
     providers:register(p)
@@ -98,6 +98,7 @@ local function make(p, root, clock)
     local sync = Sync.new({
         app = app,
         store = store,
+        delay = opts and opts.delay,
         uuid = function()
             n = n + 1
             return "session-" .. n
@@ -133,6 +134,15 @@ describe("Sync", function()
         })
         expect(sync:pending(REF)):to_be_nil()
         expect(sync:state(REF).last_seen):to_be(HERE)
+    end)
+
+    it("the minute can be made shorter (the UI tests do)", function()
+        local p = service()
+        local sync, clock = make(p, nil, nil, { delay = 2 })
+        sync:begin(REF)
+        sync:put(REF, pos(HERE))
+        clock:advance(3)
+        expect(#p.pushes):to_be(1)
     end)
 
     it("test_one_timer", function()

@@ -119,7 +119,8 @@ local function build()
     app.library = Library.new({ app = app })
     app.accounts = Accounts.new({ app = app })
     app.books = Books.new({ app = app, dir = root .. "/books", fs = fs, json = json })
-    app.sync = Sync.new({ app = app, store = store })
+    -- PEREPLET_SYNC_DELAY: the UI tests do not wait a minute for a position to go.
+    app.sync = Sync.new({ app = app, store = store, delay = tonumber(os.getenv("PEREPLET_SYNC_DELAY")) })
     app.covers = Covers.new({
         app = app,
         -- No service's credentials ever go with this one.

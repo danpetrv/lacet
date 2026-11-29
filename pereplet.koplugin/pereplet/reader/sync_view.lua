@@ -35,6 +35,11 @@ function SyncView.attach(ui, opts)
     return self
 end
 
+-- Whole percents, as the line under the page shows them (core/progress.lua).
+local function percent(x)
+    return math.floor((x or 0) + 1e-9)
+end
+
 function SyncView:ratio()
     if self.view then
         return self.view:place()
@@ -53,7 +58,7 @@ function SyncView:turned()
     local next_xp = page < pages and doc:getPageXPointer(page + 1) or nil
     local cfi = Positions.to_cfi(self.app.books, self.ref, doc:getXPointer(), next_xp)
     if cfi then
-        self.app.sync:put(self.ref, { cfi = cfi, percent = math.floor(self:ratio() * 100 + 0.5) })
+        self.app.sync:put(self.ref, { cfi = cfi, percent = percent(self:ratio() * 100) })
     end
 end
 
@@ -90,9 +95,9 @@ function SyncView:ask(server, there)
     if self.box then
         UIManager:close(self.box)
     end
-    local here = math.floor(self:ratio() * 100 + 0.5)
+    local here = percent(self:ratio() * 100)
     local text = "Эту книгу читали на другом устройстве. Там "
-        .. math.floor((server.percent or 0) + 0.5)
+        .. percent(server.percent)
         .. "%, здесь "
         .. here
         .. "%. Перейти туда?"

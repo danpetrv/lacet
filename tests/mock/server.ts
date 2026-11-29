@@ -12,6 +12,13 @@
 //   GET  /yandex/api/v5/books/book-01/metadata/v4     the test book's description, encrypted
 //                                                    (book-05: 403, no subscription)
 //   GET  /yandex/api/v5/metadata_secret               the key, base64
+//   GET  /yandex/api/v5/profile/library_cards/<card>  one card; PUT changes its progress and state,
+//                                                    never its cfi (as at Yandex)
+//   POST /yandex/graphql                              ProgressUpdated only, its query text compared to
+//                                                    the byte with the shared fixture (else 200 + errors,
+//                                                    as Yandex's whitelist); moves the card's cfi
+//   POST /yandex/test/phone?card=&cfi=&progress=&state=  "read on the phone": the card moves
+//   GET  /yandex/test/positions                       what ProgressUpdated and the card PUTs brought
 //   GET  /yandex/api/v5/documents/doc-01/content?path=  a file of the test book, as it is
 //   POST /yandex/test/down, /yandex/test/up           every Yandex route answers 503 while down
 //   POST /yandex/test/slow?ms=N                       book files come N ms late (0: at once)
@@ -36,13 +43,71 @@ const CODE = "abc123";
 
 const SECRET = randomBytes(32);
 const BOOK = `${fixtures}/yandex/book-01`;
+const PROGRESS_UPDATED = await Bun.file(`${fixtures}/yandex/graphql/ProgressUpdated.graphql`).text();
+const READ_AT = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.000\+00:00$/;
+const SESSION = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const CFI = /^\/6\/(\d+)!((?:\/\d+)+:\d+)$/;
+
+type Card = Record<string, unknown> & { uuid: string; book: { uuid: string } };
 
 const state = {
   challenge: null as string | null,
   down: false,
   slow: 0,
   requests: [] as { method: string; path: string; token: string | null }[],
+  cards: null as Map<string, Card> | null,
+  progress: [] as Record<string, unknown>[],
+  puts: [] as Record<string, string>[],
 };
+
+// Every card of the fixtures, changed by what comes in.
+async function cards(): Promise<Map<string, Card>> {
+  if (state.cards) return state.cards;
+  const all = new Map<string, Card>();
+  for (let page = 1; ; page++) {
+    const file = Bun.file(`${fixtures}/yandex/library_cards-${page}.json`);
+    if (!(await file.exists())) break;
+    for (const c of (await file.json()).library_cards as Card[]) all.set(c.uuid, c);
+  }
+  state.cards = all;
+  return all;
+}
+
+// The card's form of a position: a range "/6/N!,<start>,<end>" in one spine item.
+function cardCfi(start: string, end: string): string | null {
+  const a = start.match(CFI);
+  const b = end.match(CFI);
+  if (!a) return null;
+  return `/6/${a[1]}!,${a[2]},${b && b[1] === a[1] ? b[2] : a[2]}`;
+}
+
+function whitelist(): Response {
+  return json({ errors: [{ message: "Whitelist: query not found" }], data: null });
+}
+
+async function graphql(req: Request): Promise<Response> {
+  const body = (await req.json().catch(() => null)) as Record<string, any> | null;
+  if (!body || body.query !== PROGRESS_UPDATED || body.operationName !== "ProgressUpdated") return whitelist();
+  const list = body.variables?.textbookProgresses;
+  const p = Array.isArray(list) && list.length === 1 ? list[0] : null;
+  const bad = (why: string) => json({ errors: [{ message: `Bad variables: ${why}` }], data: null });
+  if (!p) return bad("textbookProgresses");
+  if (typeof p.readAt !== "string" || !READ_AT.test(p.readAt)) return bad("readAt");
+  if (!Number.isInteger(p.timespent) || p.timespent <= 0) return bad("timespent");
+  if (typeof p.sessionId !== "string" || !SESSION.test(p.sessionId)) return bad("sessionId");
+  if (p.timezoneId !== "UTC" || p.consumptionType !== "CONSUMPTION") return bad("timezone or type");
+  if (p.uuid === "book-01" && p.documentUuid !== "doc-01") return bad("documentUuid");
+  const range = p.cfi && cardCfi(String(p.cfi.start), String(p.cfi.end));
+  if (!range) return bad("cfi");
+  for (const card of (await cards()).values()) {
+    if (card.book.uuid === p.uuid) {
+      card.cfi = range;
+      card.accessed_at = Math.floor(Date.now() / 1000);
+    }
+  }
+  state.progress.push(p);
+  return json({ data: { progressUpdated: null } });
+}
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -125,7 +190,13 @@ async function cardsPage(page: number): Promise<unknown> {
   if (!(await file.exists())) return { library_cards: [] };
   // The fixtures name the real cover host; here the covers come from this server.
   const text = (await file.text()).replaceAll("https://api.bookmate.ru/assets/", `${origin}/yandex/assets/`);
-  return JSON.parse(text);
+  const all = await cards();
+  const page_ = JSON.parse(text) as { library_cards: Card[] };
+  for (const c of page_.library_cards) {
+    const now = all.get(c.uuid);
+    if (now) for (const k of ["progress", "cfi", "state", "accessed_at"]) c[k] = now[k];
+  }
+  return page_;
 }
 
 async function yandex(req: Request, url: URL, path: string): Promise<Response> {
@@ -136,6 +207,17 @@ async function yandex(req: Request, url: URL, path: string): Promise<Response> {
     return json({ down: state.down });
   }
   if (path === "/test/requests") return json(state.requests);
+  if (path === "/test/positions") return json({ progress: state.progress, puts: state.puts });
+  if (path === "/test/phone") {
+    const card = (await cards()).get(url.searchParams.get("card") ?? "");
+    if (!card) return json({ error: "no card" }, 404);
+    const q = url.searchParams;
+    if (q.has("cfi")) card.cfi = q.get("cfi");
+    if (q.has("progress")) card.progress = Number(q.get("progress"));
+    if (q.has("state")) card.state = q.get("state");
+    card.accessed_at = Math.floor(Date.now() / 1000);
+    return json({ library_card: card });
+  }
   if (path === "/test/slow") {
     state.slow = Number(url.searchParams.get("ms") ?? 0);
     return json({ slow: state.slow });
@@ -169,8 +251,25 @@ async function yandex(req: Request, url: URL, path: string): Promise<Response> {
     const n = Number(path.match(/c(\d+)-/)?.[1] ?? 0);
     return new Response(png(n), { headers: { "content-type": "image/png" } });
   }
+  if (path === "/graphql" && req.method === "POST") {
+    if (token !== ACCESS) return json({ error: "unauthorized" }, 401);
+    return graphql(req);
+  }
   if (path.startsWith("/api/v5/")) {
     if (token !== ACCESS) return json({ error: "unauthorized" }, 401);
+    const one = path.match(/^\/api\/v5\/profile\/library_cards\/([^/]+)$/);
+    if (one) {
+      const card = (await cards()).get(decodeURIComponent(one[1]!));
+      if (!card) return json({ error: "not found" }, 404);
+      if (req.method === "PUT") {
+        const form = Object.fromEntries(new URLSearchParams(await req.text()));
+        state.puts.push({ card: card.uuid, ...form });
+        if (form["lc[progress]"] !== undefined) card.progress = Number(form["lc[progress]"]);
+        if (form["lc[state]"] !== undefined) card.state = form["lc[state]"];
+        return json({ library_card: card });
+      }
+      if (req.method === "GET") return json({ library_card: card });
+    }
     if (path === "/api/v5/profile/library_cards" && req.method === "GET") {
       return json(await cardsPage(Number(url.searchParams.get("page") ?? 1)));
     }

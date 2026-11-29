@@ -44,12 +44,14 @@ local function uuid4()
         .. s:sub(21)
 end
 
--- deps: app (providers, jobs, events, clock, scheduler, library, books), store, uuid (tests).
+-- deps: app (providers, jobs, events, clock, scheduler, library, books), store, delay (seconds
+-- after a page turn, a minute by default), uuid (tests).
 function Sync.new(deps)
     local self = setmetatable({
         app = deps.app,
         store = deps.store,
         uuid = deps.uuid or uuid4,
+        delay = deps.delay or DELAY,
         sessions = {}, -- ref -> { id, last = time }
         sending = {}, -- ref -> true while a job runs
         again = {},
@@ -172,7 +174,7 @@ function Sync:put(ref, position)
     self:set_index(ref, true)
     if not self.timer then
         self.timer = self.tick
-        self.app.scheduler:schedule_in(DELAY, self.tick)
+        self.app.scheduler:schedule_in(self.delay, self.tick)
     end
 end
 
