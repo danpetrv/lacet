@@ -5,6 +5,7 @@ local UIManager = require("ui/uimanager")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 
 local App = require("pereplet.app.app")
+local AppMode = require("pereplet.platform.appmode")
 local Fs = require("pereplet.infra.fs")
 local Jobs = require("pereplet.infra.jobs")
 local JobsFork = require("pereplet.infra.jobs_fork")
@@ -59,6 +60,9 @@ function Pereplet:init()
         app:start()
     end
     self.app = app
+    if AppMode.enabled() then
+        AppMode.install(self)
+    end
 end
 
 function Pereplet:onSuspend()
