@@ -17,6 +17,9 @@ local function fake_oauth(answers)
         o.calls = o.calls + 1
         o.got = tokens
         local a = answers[math.min(o.calls, #answers)]
+        if type(a) == "function" then
+            a = a()
+        end
         if Err.is(a) then
             return nil, a
         end
@@ -242,5 +245,49 @@ describe("Yandex client", function()
         local cards, err = client:library_cards()
         expect(cards):to_be_nil()
         expect(err.kind):to_be("server")
+    end)
+
+    it("a refresh finishing after the person signed out does not sign them back in", function()
+        local credentials
+        local client
+        client, _, credentials = make({ [API .. "/x"] = { 401, "" } }, {
+            oauth = fake_oauth({
+                function()
+                    credentials:clear("yandex") -- the app signed out meanwhile
+                    return { access = "a2", refresh = "r2" }
+                end,
+            }),
+        })
+        local res, err = client:get("/x")
+        expect(res):to_be_nil()
+        expect(err.kind):to_be("auth")
+        expect(credentials:get("yandex")):to_be_nil()
+    end)
+
+    it("an expired refresh does not mark a session someone else replaced", function()
+        local credentials
+        local client
+        client, _, credentials = make({ [API .. "/x"] = { 401, "" } }, {
+            oauth = fake_oauth({
+                function()
+                    credentials:clear("yandex")
+                    return Err.new("auth", "refused")
+                end,
+            }),
+        })
+        expect(select(2, client:get("/x")).kind):to_be("auth")
+        expect(credentials:get("yandex")):to_be_nil()
+        -- Signed in anew meanwhile: the new session stays as it is.
+        local c2, cred2
+        c2, _, cred2 = make({ [API .. "/x"] = { 401, "" } }, {
+            oauth = fake_oauth({
+                function()
+                    cred2:set("yandex", { access = "new", refresh = "new-r" })
+                    return Err.new("auth", "refused")
+                end,
+            }),
+        })
+        expect(select(2, c2:get("/x")).kind):to_be("auth")
+        expect(cred2:get("yandex")):to_equal({ access = "new", refresh = "new-r" })
     end)
 end)

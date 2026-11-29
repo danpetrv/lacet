@@ -22,6 +22,7 @@ function Library.new(deps)
         running = 0,
         last_ok = nil,
         errors = {},
+        generation = {}, -- id -> n, bumped by a sign-out: older results are dropped
     }, Library)
     self:load()
     local refresh = function()
@@ -95,8 +96,11 @@ local function fetch(p)
     return { items = items }
 end
 
-function Library:done(p, res, err)
+function Library:done(p, generation, res, err)
     self.running = self.running - 1
+    if generation ~= (self.generation[p.id] or 0) then
+        return -- started before a sign-out: what it brings is no longer wanted
+    end
     local events = self.app.events
     if res then
         self.errors[p.id] = nil
@@ -125,6 +129,7 @@ function Library:refresh(opts)
     end
     for _, p in ipairs(self.app.providers:connected()) do
         self.running = self.running + 1
+        local generation = self.generation[p.id] or 0
         self.app.jobs:submit({
             name = "library." .. p.id,
             timeout = TIMEOUT,
@@ -132,7 +137,7 @@ function Library:refresh(opts)
                 return fetch(p)
             end,
             on_done = function(res, err)
-                self:done(p, res, err)
+                self:done(p, generation, res, err)
             end,
         })
     end
@@ -140,6 +145,7 @@ end
 
 -- Signing out by hand: the service's books leave the device's library too.
 function Library:sign_out(provider_id)
+    self.generation[provider_id] = (self.generation[provider_id] or 0) + 1
     local p = self.app.providers:get(provider_id)
     if p then
         p.account():sign_out()

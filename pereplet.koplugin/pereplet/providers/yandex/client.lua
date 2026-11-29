@@ -78,9 +78,18 @@ end
 
 -- The refresh did not save the session: the tokens go, a mark stays so the app can say
 -- "signed out, sign in again" and keep showing the library it has.
-function Client:expire()
-    self.credentials:set(PROVIDER, { expired = true })
+function Client:expire(used)
+    if self:still(used) then
+        self.credentials:set(PROVIDER, { expired = true })
+    end
     return nil, Err.new("auth", "session expired")
+end
+
+-- A job runs in a copy of the app: by the time a refresh comes back, the person may have signed
+-- out or in again. The file is written only if it still holds the session this one started from.
+function Client:still(used)
+    local now = self.credentials:get(PROVIDER)
+    return now ~= nil and now.access == used.access and now.refresh == used.refresh
 end
 
 -- req: method, path, body, headers. Only paths under the API root: the token goes nowhere else.
@@ -109,9 +118,12 @@ function Client:send(req)
         local tokens, rerr = self.oauth:refresh(creds)
         if not tokens then
             if rerr.kind == "auth" then
-                return self:expire()
+                return self:expire(creds)
             end
             return nil, rerr
+        end
+        if not self:still(creds) then
+            return nil, Err.new("auth", "signed out meanwhile")
         end
         self.credentials:set(PROVIDER, tokens)
         res, err = call(tokens.access)
@@ -119,7 +131,7 @@ function Client:send(req)
             return nil, err
         end
         if res.status == 401 then
-            return self:expire()
+            return self:expire(tokens)
         end
     end
     return self:answer(res)
