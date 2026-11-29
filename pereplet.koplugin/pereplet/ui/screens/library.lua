@@ -173,7 +173,7 @@ local function build(ctx, width, height)
 
     local row_h = Base.px(64)
     local dock_book = shelves.reading[1] or shelves.all[1]
-    local dock = Dock.new({ book = dock_book, width = width, app = app, on_read = Reading.later })
+    local dock = Dock.new({ book = dock_book, width = width, app = app, on_read = Reading.tap(app) })
     local inner = width - 2 * Base.px(PAD)
     local strip_room = height - height_of(body) - dock:getSize().h - 3 * row_h - Base.px(60)
     local want = { dock_book }
@@ -190,7 +190,7 @@ local function build(ctx, width, height)
                 width = inner,
                 cover_h = cover_h,
                 app = app,
-                on_tap = Reading.later,
+                on_tap = Reading.tap(app),
             }),
         })
         for i = 1, math.min(4, #shelves.reading) do
@@ -219,6 +219,7 @@ return {
         signed_out = true,
         library_failed = true,
         account_changed = true,
+        book_whole = true,
     },
     build = build,
 }

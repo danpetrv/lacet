@@ -390,6 +390,196 @@ scenarios[#scenarios + 1] = {
     end,
 }
 
+-- Reading. --------------------------------------------------------------------------------
+local function reader()
+    return require("apps/reader/readerui").instance
+end
+
+local function library_book(id)
+    for _, b in ipairs(app().library:books()) do
+        if b.id == id then
+            return b
+        end
+    end
+end
+
+local function fragment_html(n)
+    return reader().document:getHTMLFromXPointer("/body/DocFragment[" .. n .. "]", 0) or ""
+end
+
+local function current_fragment()
+    return tonumber((reader().document:getXPointer() or ""):match("DocFragment%[(%d+)%]"))
+end
+
+local Reading = require("pereplet.ui.screens.reading")
+
+scenarios[#scenarios + 1] = {
+    name = "open_book",
+    run = function(done)
+        -- Slow files: the book opens before the rest of it has come.
+        mock("POST", "/test/slow?ms=1500")
+        local book = library_book("book-01")
+        Reading.open(app(), book)
+        after(
+            function()
+                return reader() and reader().document and app().reading_session ~= nil
+            end,
+            60,
+            "the book never opened",
+            function()
+                check(
+                    reader().document.file == app().books:file(book.ref),
+                    "file " .. tostring(reader().document.file)
+                )
+                local n = current_fragment()
+                check(
+                    fragment_html(n):find("ветер пах солью", 1, true),
+                    "not at the first chapter with text: " .. tostring(n)
+                )
+                check(
+                    next(app().books:stubs(book.ref)) ~= nil,
+                    "no stubs: the rest came too soon to see them"
+                )
+                shot("reader-open")
+            end
+        )(done)
+    end,
+}
+
+-- The rest arrives while the reader is on chapter 1, right before a stub: the book is rebuilt
+-- and reloaded by itself, and stays at chapter 1.
+scenarios[#scenarios + 1] = {
+    name = "rest_arrives",
+    run = function(done)
+        mock("POST", "/test/slow?ms=0")
+        local ref = library_book("book-01").ref
+        local session = app().reading_session
+        local ch1 = session:fragment_of("OEBPS/Text/ch 1.xhtml")
+        local ch3 = session:fragment_of("OEBPS/Text/ch3.xhtml")
+        after(
+            function()
+                local s = app().reading_session
+                return app().books:whole(ref)
+                    and s
+                    and s ~= session
+                    and reader()
+                    and reader().document
+                    and next(app().books:stubs(ref)) == nil
+            end,
+            60,
+            "the book was not reloaded once whole",
+            function()
+                local seen = {}
+                for n = 1, 8 do
+                    local h = fragment_html(n):gsub("<[^>]*>", " "):gsub("%s+", " ")
+                    seen[#seen + 1] = n .. "=" .. h:sub(1, 60)
+                end
+                check(
+                    fragment_html(ch3):find("Глава третья", 1, true),
+                    "ch3=" .. ch3 .. " " .. table.concat(seen, " | ")
+                )
+                check(
+                    current_fragment() == ch1,
+                    "after the reload at fragment " .. tostring(current_fragment())
+                )
+                shot("reader-whole")
+            end
+        )(done)
+    end,
+}
+
+scenarios[#scenarios + 1] = {
+    name = "back_to_library",
+    run = function(done)
+        reader():onClose()
+        after(
+            function()
+                return not reader() and UIManager:isWidgetShown(app().shell)
+            end,
+            30,
+            "the library did not come back",
+            function()
+                check(app().shell.current == "library", "tab " .. tostring(app().shell.current))
+                local caption = require("pereplet.ui.kit.cover").caption(library_book("book-01"), app())
+                check(caption:find("скачана", 1, true), caption)
+            end
+        )(done)
+    end,
+}
+
+scenarios[#scenarios + 1] = {
+    name = "open_denied",
+    run = function(done)
+        Reading.last_message = nil
+        Reading.open(app(), library_book("book-05"))
+        after(
+            function()
+                return Reading.last_message ~= nil
+            end,
+            30,
+            "no message",
+            function()
+                check(
+                    Reading.last_message
+                        == "Эта книга недоступна по вашей подписке",
+                    Reading.last_message
+                )
+                check(not reader(), "a reader opened")
+            end
+        )(done)
+    end,
+}
+
+scenarios[#scenarios + 1] = {
+    name = "serial_not_yet",
+    run = function(done)
+        Reading.last_message = nil
+        Reading.open(app(), library_book("book-12"))
+        after(
+            function()
+                return Reading.last_message ~= nil
+            end,
+            10,
+            "no message",
+            function()
+                check(
+                    Reading.last_message == "Сериалы — в следующих версиях",
+                    Reading.last_message
+                )
+                check(not reader(), "a reader opened")
+            end
+        )(done)
+    end,
+}
+
+scenarios[#scenarios + 1] = {
+    name = "open_offline_whole",
+    run = function(done)
+        mock("POST", "/test/down")
+        Reading.open(app(), library_book("book-01"))
+        after(
+            function()
+                return reader() and reader().document
+            end,
+            30,
+            "a whole book did not open without the service",
+            function()
+                mock("POST", "/test/up")
+                check(fragment_html(1) ~= "", "empty book")
+                reader():onClose()
+            end
+        )(function(ok, err)
+            mock("POST", "/test/up")
+            if not ok then
+                return done(ok, err)
+            end
+            after(function()
+                return not reader() and UIManager:isWidgetShown(app().shell)
+            end, 30, "no library after closing", function() end)(done)
+        end)
+    end,
+}
+
 scenarios[#scenarios + 1] = {
     name = "sign_out_clears_library",
     run = function(done)

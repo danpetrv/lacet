@@ -5,6 +5,8 @@ local UIManager = require("ui/uimanager")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 
 local Accounts = require("pereplet.app.accounts")
+local Books = require("pereplet.app.books")
+local Session = require("pereplet.reader.session")
 local App = require("pereplet.app.app")
 local AppMode = require("pereplet.platform.appmode")
 local Covers = require("pereplet.app.covers")
@@ -110,6 +112,7 @@ local function build()
     local mock = add_yandex(app, app.credentials, json, version, cache)
     app.library = Library.new({ app = app })
     app.accounts = Accounts.new({ app = app })
+    app.books = Books.new({ app = app, dir = root .. "/books", fs = fs, json = json })
     app.covers = Covers.new({
         app = app,
         -- No service's credentials ever go with this one.
@@ -193,6 +196,33 @@ function Pereplet:init()
     self.app = app
     if AppMode.enabled() then
         AppMode.install(self)
+    end
+end
+
+-- A book of the app opened in the reader: its session; the app window can go now.
+function Pereplet:onReaderReady()
+    local app = self.app
+    if app.reading_session then
+        app.reading_session:close()
+    end
+    app.reading_session = Session.attach(self.ui, app)
+    if app.shell and UIManager:isWidgetShown(app.shell) then
+        UIManager:close(app.shell)
+    end
+end
+
+function Pereplet:onPageUpdate()
+    local s = self.app.reading_session
+    if s and s.ui == self.ui then
+        s:check()
+    end
+end
+
+function Pereplet:onCloseDocument()
+    local s = self.app.reading_session
+    if s and s.ui == self.ui then
+        s:close()
+        self.app.reading_session = nil
     end
 end
 

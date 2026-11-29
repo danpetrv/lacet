@@ -1,13 +1,50 @@
--- Opening a book comes in the next version; until then a tap on a book says so.
+-- Opening a book from any screen: «Открываем книгу…» while its first chapter comes, then
+-- KOReader's reader; or a word on why not. The app window stays until the reader is up (an
+-- empty window stack would bring the library back over it), then main.lua closes it.
+local InfoMessage = require("ui/widget/infomessage")
 local Notification = require("ui/widget/notification")
 local UIManager = require("ui/uimanager")
 
 local Reading = {}
 
-Reading.LATER = "Чтение — в следующей версии"
+local WHY = {
+    denied = "Эта книга недоступна по вашей подписке",
+    network = "Нет связи. Проверьте Wi-Fi",
+    auth = "Сессия истекла. Войдите снова в Настройках",
+    rate_limit = "Сервис просит подождать. Попробуйте позже",
+}
 
-function Reading.later()
-    UIManager:show(Notification:new({ text = Reading.LATER }))
+-- What was said last (the UI scenarios read it).
+Reading.last_message = nil
+
+function Reading.say(text)
+    Reading.last_message = text
+    UIManager:show(Notification:new({ text = text }))
+end
+
+function Reading.open(app, book)
+    if not book then
+        return
+    end
+    if book.kind == "serial" then
+        return Reading.say("Сериалы — в следующих версиях")
+    end
+    local wait = InfoMessage:new({ text = "Открываем книгу…" })
+    UIManager:show(wait)
+    app.books:open(book, function(file, err)
+        UIManager:close(wait)
+        if not file then
+            return Reading.say(WHY[err and err.kind] or "Не удалось открыть книгу")
+        end
+        require("apps/reader/readerui"):showReader(file)
+    end)
+end
+
+-- A tap on a book in a list: open it.
+function Reading.tap(app)
+    return function(book)
+        Reading.open(app, book)
+    end
 end
 
 return Reading

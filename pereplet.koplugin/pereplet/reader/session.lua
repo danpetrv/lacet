@@ -1,0 +1,122 @@
+-- A book of the app open in KOReader's reader: it opens a new book at its first chapter with
+-- text, keeps fetching the rest while one reads, and when the reader is on (or right before) a
+-- stub whose chapter has come, puts the newer build in place and reloads. After a reload a place
+-- that is gone (it was inside a stub) becomes the start of the same chapter.
+-- KOReader numbers the spine's items as /body/DocFragment[n], every itemref (a picture too).
+local Session = {}
+Session.__index = Session
+
+-- { of_spine = { [spine_index] = fragment }, spine_of = { [fragment] = spine_index } }
+function Session.fragments(meta)
+    local of_spine, spine_of = {}, {}
+    for i in ipairs(meta.spine or {}) do
+        of_spine[i], spine_of[i] = i, i
+    end
+    return { of_spine = of_spine, spine_of = spine_of }
+end
+
+local function fragment_of_xp(xp)
+    return tonumber((xp or ""):match("DocFragment%[(%d+)%]"))
+end
+
+-- ui: the ReaderUI with its document; app: books, events. Nil if the file is not ours.
+function Session.attach(ui, app)
+    local file = ui.document and ui.document.file
+    local ref = app.books:ref_of(file)
+    local meta = ref and app.books:meta(ref)
+    if not meta then
+        return nil
+    end
+    local self = setmetatable({ ui = ui, app = app, ref = ref, meta = meta, tokens = {} }, Session)
+    self.map = Session.fragments(meta)
+    self.stubs = app.books:stubs(ref)
+    self:place()
+    local check = function(r)
+        if r == ref then
+            self:check()
+        end
+    end
+    self.tokens[1] = app.events:on("book_parts", check)
+    self.tokens[2] = app.events:on("book_whole", check)
+    if not app.books:whole(ref) then
+        app.books:rest(ref)
+    end
+    return self
+end
+
+function Session:goto_fragment(n)
+    self.ui.rolling:onGotoXPointer("/body/DocFragment[" .. n .. "]")
+end
+
+function Session:place()
+    local saved = self.ui.doc_settings:readSetting("last_xpointer")
+    if not saved then
+        local n = self.map.of_spine[self.meta.target or 1]
+        if n and n > 1 then
+            self:goto_fragment(n)
+        end
+    elseif not self.ui.document:isXPointerInDocument(saved) then
+        local n = fragment_of_xp(saved)
+        if n then
+            self:goto_fragment(n)
+        end
+    end
+end
+
+function Session:fragment_of(path)
+    for i, p in ipairs(self.meta.spine) do
+        if p == path then
+            return self.map.of_spine[i]
+        end
+    end
+    return nil
+end
+
+-- The reader moved, or a file came: a stub here or just ahead whose chapter is in?
+function Session:check()
+    if self.closed or self.busy then
+        return
+    end
+    local n = fragment_of_xp(self.ui.document:getXPointer())
+    if not n then
+        return
+    end
+    for _, f in ipairs({ n, n + 1 }) do
+        local path = self.stubs[self.map.spine_of[f]]
+        if path and self.app.books:arrived(self.ref, path) then
+            return self:refresh()
+        end
+    end
+end
+
+function Session:refresh()
+    self.busy = true
+    local reload = function()
+        if self.closed then
+            return
+        end
+        self.app.books:swap(self.ref)
+        self:close()
+        self.ui:reloadDocument()
+    end
+    if self.app.books:whole(self.ref) then
+        return reload()
+    end
+    self.app.books:rebuild(self.ref, function(stubs)
+        if stubs then
+            reload()
+        else
+            self.busy = false
+        end
+    end)
+end
+
+function Session:close()
+    self.closed = true
+    for _, token in ipairs(self.tokens) do
+        self.app.events:off(token)
+    end
+    self.tokens = {}
+end
+
+return Session

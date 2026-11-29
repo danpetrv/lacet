@@ -79,7 +79,7 @@ function Cover.caption(book, app)
     elseif book.progress and book.progress.percent and book.progress.percent > 0 then
         parts[#parts + 1] = book.progress.percent .. "%"
     end
-    if book.downloaded then
+    if book.downloaded or (app.books and app.books:whole(book.ref)) then
         parts[#parts + 1] = "скачана"
     end
     local p = app.providers:get(book.provider)

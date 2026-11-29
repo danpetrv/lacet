@@ -10,8 +10,11 @@ Shelf.TITLES = { reading = "Читаю", all = "Все книги", finished = "
 
 -- A new screen for the shelf `kind`; it keeps its page while the library changes under it.
 function Shelf.screen(kind)
-    local screen =
-        { title = Shelf.TITLES[kind], page = 1, listens = { library_changed = true, cover_ready = true } }
+    local screen = {
+        title = Shelf.TITLES[kind],
+        page = 1,
+        listens = { library_changed = true, cover_ready = true, book_whole = true },
+    }
     function screen.build(ctx, width, height)
         local app = ctx.app
         local items = app.library:shelves()[kind] or {}
@@ -23,7 +26,13 @@ function Shelf.screen(kind)
             height = height,
             row_h = Base.px(130),
             row = function(book, w, h)
-                return BookRow.new({ book = book, width = w, height = h, app = app, on_tap = Reading.later })
+                return BookRow.new({
+                    book = book,
+                    width = w,
+                    height = h,
+                    app = app,
+                    on_tap = Reading.tap(app),
+                })
             end,
             on_back = function()
                 ctx.shell:pop()

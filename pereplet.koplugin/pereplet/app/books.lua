@@ -83,6 +83,24 @@ local function stubs_list(map)
     return out
 end
 
+-- What the book is made of (book.json), or nil.
+function Books:meta(ref)
+    local meta = self:read_json(self:base(ref) .. "/book.json")
+    return type(meta) == "table" and meta.format == FORMAT and meta or nil
+end
+
+-- The ref of a file the reader has open, if it is one of these books.
+function Books:ref_of(file)
+    if type(file) ~= "string" or file:sub(1, #self.dir + 1) ~= self.dir .. "/" then
+        return nil
+    end
+    local meta = self:read_json(file:match("^(.*)/[^/]*$") .. "/book.json")
+    if type(meta) ~= "table" or type(meta.provider) ~= "string" or type(meta.id) ~= "string" then
+        return nil
+    end
+    return Book.ref(meta.provider, meta.id)
+end
+
 function Books:whole(ref)
     return self.fs:exists(self:base(ref) .. "/whole")
 end
