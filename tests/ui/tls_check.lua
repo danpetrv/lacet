@@ -66,6 +66,10 @@ end
 
 expect_ok("https://github.com/")
 expect_ok("https://api.github.com/")
+-- Yandex Books: the API, sign-in and the covers' host verify against KOReader's CA bundle.
+expect_ok("https://api.bookmate.yandex.net/api/v5/")
+expect_ok("https://oauth.yandex.ru/")
+expect_ok("https://api.bookmate.ru/assets/")
 expect_refused("https://expired.badssl.com/")
 expect_refused("https://self-signed.badssl.com/")
 expect_refused("https://wrong.host.badssl.com/")
