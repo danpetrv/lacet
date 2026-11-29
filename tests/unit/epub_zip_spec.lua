@@ -33,11 +33,9 @@ describe("Zip", function()
             expect(tmp.read(dir .. "/out/" .. f[1])):to_be(f[2])
         end
         -- Names in their order, the first one stored at offset 0 with its name right after the header.
-        local p = io.popen(
-            "python3 -c \"import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); print('|'.join(i.filename+':'+str(i.compress_type) for i in z.infolist()))\" '"
-                .. dir
-                .. "/t.zip'"
-        )
+        local py = "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); "
+            .. "print('|'.join(i.filename+':'+str(i.compress_type) for i in z.infolist()))"
+        local p = io.popen('python3 -c "' .. py .. "\" '" .. dir .. "/t.zip'")
         local listing = p:read("*l")
         p:close()
         expect(listing):to_be("mimetype:0|OEBPS/Текст/глава 1.xhtml:0|empty.css:0")
