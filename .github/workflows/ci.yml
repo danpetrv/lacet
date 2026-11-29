@@ -1,0 +1,38 @@
+name: ci
+on:
+  push:
+  pull_request:
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .tools
+          key: luajit-v2.1-${{ runner.os }}
+      - name: LuaJIT
+        run: sh scripts/bootstrap-luajit.sh
+      - name: Namespace
+        run: sh scripts/check-namespace.sh
+      - name: Unit and contract tests
+        run: .tools/luajit/bin/luajit tests/run.lua
+
+  lint:
+    runs-on: ubuntu-latest
+    # Advisory until the first green run: the formatter has not run on this code yet.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leafo/gh-actions-lua@v11
+        with:
+          luaVersion: luajit-2.1
+      - uses: leafo/gh-actions-luarocks@v5
+      - run: luarocks install luacheck
+      - run: luacheck pereplet.koplugin tests
+      - uses: JohnnyMorganz/stylua-action@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          version: latest
+          args: --check pereplet.koplugin tests
