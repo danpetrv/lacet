@@ -18,6 +18,8 @@ jobs:
         run: sh scripts/check-namespace.sh
       - name: Unit and contract tests
         run: .tools/luajit/bin/luajit tests/run.lua
+      - name: Shell tests
+        run: for t in tests/shell/*_test.sh; do sh "$t" || exit 1; done
 
   lint:
     runs-on: ubuntu-latest

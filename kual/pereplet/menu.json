@@ -1,0 +1,11 @@
+{
+  "items": [
+    {
+      "name": "Переплёт",
+      "priority": 0,
+      "action": "/bin/sh",
+      "params": "/mnt/us/extensions/pereplet/run.sh",
+      "exitmenu": true
+    }
+  ]
+}

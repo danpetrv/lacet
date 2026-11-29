@@ -12,15 +12,8 @@ mkdir -p "$OUT/empty" "$OUT/home"
 rm -rf "$KO/plugins/pereplet.koplugin" "$KO/plugins/pereplet_test.koplugin"
 cp -R "$REPO/pereplet.koplugin" "$KO/plugins/"
 cp -R "$REPO/tests/ui/pereplet_test.koplugin" "$KO/plugins/"
-# The emulated screen is colour, which KOReader asks about once; a Kindle's is not.
-cat > "$OUT/home/settings.reader.lua" <<'EOF'
-return {
-    ["color_rendering"] = false,
-    ["language"] = "ru",
-    ["start_with"] = "filemanager",
-    ["plugins_disabled"] = { ["coverbrowser"] = true },
-}
-EOF
+# Our seed, plus: the emulated screen is colour, which KOReader asks about once; a Kindle's is not.
+sed 's/^}$/    ["color_rendering"] = false,\n}/' "$REPO/kual/pereplet/settings.seed.lua" > "$OUT/home/settings.reader.lua"
 
 cd "$KO" || exit 2
 {

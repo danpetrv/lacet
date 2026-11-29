@@ -1,0 +1,48 @@
+local Launcher = require("pereplet.platform.launcher")
+local tmp = require("support.tmp")
+
+local function setup()
+    local from, to = tmp.dir(), tmp.dir()
+    for _, f in ipairs({ "run.sh", "apply-update.sh", "seed.lua" }) do
+        tmp.write(from .. "/" .. f, "new " .. f)
+    end
+    return from, to
+end
+
+describe("Launcher.install", function()
+    it("copies only the files that changed, in the given order", function()
+        local from, to = setup()
+        tmp.write(to .. "/run.sh", "new run.sh")
+        local copied = assert(Launcher.install({ from = from, to = to, files = { "seed.lua", "run.sh", "apply-update.sh" }, fs = tmp.fs() }))
+        expect(copied):to_equal({ "seed.lua", "apply-update.sh" })
+        expect(tmp.read(to .. "/apply-update.sh")):to_be("new apply-update.sh")
+    end)
+
+    it("does nothing when all is current", function()
+        local from, to = setup()
+        Launcher.install({ from = from, to = to, files = { "run.sh" }, fs = tmp.fs() })
+        expect(Launcher.install({ from = from, to = to, files = { "run.sh" }, fs = tmp.fs() })):to_equal({})
+    end)
+
+    it("an error stops the copying and says which file", function()
+        local from, to = setup()
+        local fs = tmp.fs()
+        local write = fs.write
+        fs.write = function(self, path, data)
+            if path:find("apply%-update") then
+                return nil, "read-only"
+            end
+            return write(self, path, data)
+        end
+        local copied, err = Launcher.install({ from = from, to = to, files = { "run.sh", "apply-update.sh", "seed.lua" }, fs = fs })
+        expect(copied):to_be_nil()
+        expect(err.kind):to_be("io")
+        expect(err.detail:find("apply-update.sh", 1, true) ~= nil):to_be(true)
+        expect(tmp.read(to .. "/seed.lua")):to_be_nil()
+    end)
+
+    it("skips files the plugin does not carry", function()
+        local from, to = setup()
+        expect(Launcher.install({ from = from, to = to, files = { "nope.sh", "run.sh" }, fs = tmp.fs() })):to_equal({ "run.sh" })
+    end)
+end)

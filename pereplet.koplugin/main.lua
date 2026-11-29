@@ -8,6 +8,8 @@ local App = require("pereplet.app.app")
 local AppMode = require("pereplet.platform.appmode")
 local Fs = require("pereplet.infra.fs")
 local Jobs = require("pereplet.infra.jobs")
+local Launcher = require("pereplet.platform.launcher")
+local logger = require("logger")
 local JobsFork = require("pereplet.infra.jobs_fork")
 local Json = require("pereplet.core.json")
 local Memory = require("pereplet.infra.memory")
@@ -58,6 +60,13 @@ function Pereplet:init()
         app = build()
         App.set_instance(app)
         app:start()
+        local ext = os.getenv("PEREPLET_DIR")
+        if AppMode.enabled() and ext then
+            local copied, err = Launcher.install({ from = PLUGIN_DIR .. "/launcher", to = ext, fs = Fs.new() })
+            if not copied then
+                logger.warn("pereplet: start-up files not updated:", tostring(err))
+            end
+        end
     end
     self.app = app
     if AppMode.enabled() then
