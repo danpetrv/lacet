@@ -16,18 +16,72 @@ local TABS = {
     { id = "settings", text = "Настройки" },
 }
 
+-- A screen: { title, build(ctx, width, height), listens = { event = true } }. Each tab has its
+-- own stack: a list opened from the library sits on the library tab until «‹».
 local Shell = InputContainer:extend({
     app = nil,
-    screens = nil, -- id -> { title, build(ctx, width, height) }
+    screens = nil, -- id -> screen
     current = "library",
     covers_fullscreen = true, -- nothing under it needs painting
     on_close_app = nil,
 })
 
+-- What the app announces that may change what a screen shows.
+local EVENTS = { "library_changed", "cover_ready", "signed_out", "library_failed", "account_changed" }
+
 function Shell:init()
     local screen = Device.screen
     self.dimen = Geom:new({ x = 0, y = 0, w = screen:getWidth(), h = screen:getHeight() })
+    self.stacks = {}
+    for _, name in ipairs(EVENTS) do
+        self.app.events:on(name, function()
+            local top = self:top()
+            if top.listens and top.listens[name] then
+                self:refresh_soon()
+            end
+        end)
+    end
     self:build()
+end
+
+function Shell:top()
+    local stack = self.stacks[self.current]
+    return stack and stack[#stack] or self.screens[self.current]
+end
+
+-- Several events in a row (covers arriving) give one repaint.
+function Shell:refresh_soon()
+    if self.refresh_pending then
+        return
+    end
+    self.refresh_pending = true
+    UIManager:scheduleIn(0.3, function()
+        self.refresh_pending = false
+        self:refresh()
+    end)
+end
+
+function Shell:refresh()
+    self:build()
+    if UIManager:isWidgetShown(self) then
+        UIManager:setDirty(self, "ui")
+    end
+end
+
+-- Opens a screen over the current one, on this tab.
+function Shell:push(screen)
+    local stack = self.stacks[self.current] or {}
+    stack[#stack + 1] = screen
+    self.stacks[self.current] = stack
+    self:refresh()
+end
+
+function Shell:pop()
+    local stack = self.stacks[self.current]
+    if stack and #stack > 0 then
+        table.remove(stack)
+        self:refresh()
+    end
 end
 
 function Shell:build()
@@ -42,8 +96,7 @@ function Shell:build()
         end,
     })
     local tabs_h = self.tabbar:getSize().h
-    local screen = self.screens[self.current]
-    local body = screen.build({ app = self.app, shell = self }, w, h - tabs_h)
+    local body = self:top().build({ app = self.app, shell = self }, w, h - tabs_h)
     self[1] = FrameContainer:new({
         dimen = self.dimen:copy(),
         background = Blitbuffer.COLOR_WHITE,
@@ -63,17 +116,18 @@ function Shell:build()
     })
 end
 
+-- A tap on a tab: that tab, from its first screen.
 function Shell:show(id)
     if not self.screens[id] then
         return
     end
     self.current = id
-    self:build()
-    UIManager:setDirty(self, "ui")
+    self.stacks[id] = nil
+    self:refresh()
 end
 
 function Shell:title()
-    return self.screens[self.current].title
+    return self:top().title
 end
 
 function Shell:close_app()
@@ -82,8 +136,9 @@ function Shell:close_app()
     end
 end
 
--- The Back key on Kindles with buttons, or a stray close: stay in the app.
+-- The Back key on Kindles with buttons, or a stray close: one screen back, never out of the app.
 function Shell:onClose()
+    self:pop()
     return true
 end
 

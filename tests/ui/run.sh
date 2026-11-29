@@ -19,6 +19,7 @@ sed 's/^}$/    ["color_rendering"] = false,\n}/' "$REPO/kual/pereplet/settings.s
 KOREADER_VERSION=v2026.07.1
 echo 0.1.0 > "$KO/plugins/pereplet.koplugin/pereplet/VERSION"
 echo $KOREADER_VERSION > "$KO/plugins/pereplet.koplugin/pereplet/KOREADER"
+echo mock-client > "$KO/plugins/pereplet.koplugin/pereplet/providers/yandex/CLIENT_ID"
 MOCK="$OUT/mock"
 mkdir -p "$MOCK/release-src" "$MOCK/releases" "$MOCK/releases-bad"
 cp -R "$REPO/pereplet.koplugin/." "$MOCK/release-src/"
@@ -40,6 +41,7 @@ cd "$KO" || exit 2
 {
     env PEREPLET_APP=1 PEREPLET_TEST_OUT="$OUT" KO_HOME="$OUT/home" \
         PEREPLET_UPDATE_URL="http://127.0.0.1:$PORT/releases" \
+        PEREPLET_YANDEX_URL="http://127.0.0.1:$PORT/yandex" \
         EMULATE_READER_W=1072 EMULATE_READER_H=1448 EMULATE_READER_DPI=300 \
         SDL_AUDIODRIVER=dummy \
         timeout 180 xvfb-run -a -s "-screen 0 1072x1448x24" ./luajit reader.lua -d "$OUT/empty" 2>&1

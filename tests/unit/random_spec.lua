@@ -1,0 +1,10 @@
+local Random = require("pereplet.infra.random")
+
+describe("Random", function()
+    it("gives as many bytes as asked, different each time", function()
+        local a, b = Random.bytes(32), Random.bytes(32)
+        expect(#a):to_be(32)
+        expect(#b):to_be(32)
+        expect(a ~= b):to_be(true)
+    end)
+end)

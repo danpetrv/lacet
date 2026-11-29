@@ -1,21 +1,158 @@
-// Mock of the services the app talks to, for the UI tests. For now: GitHub releases.
+// Mock of the services the app talks to, for the UI tests. Listens on 127.0.0.1 only.
 //   bun tests/mock/server.ts <port>
+//
+// GitHub releases:
 //   GET /<channel>/<file>  ->  $MOCK_DIR/<channel>/<file>   (channels: releases, releases-bad)
-// Listens on 127.0.0.1 only.
+//
+// Yandex Books (fixtures in tests/mock/fixtures/yandex):
+//   GET  /yandex/oauth/authorize?...code_challenge=…   the "phone": remembers the challenge
+//   POST /yandex/oauth/token                          code abc123 + the matching verifier, or a refresh
+//   GET  /yandex/api/v5/profile/library_cards?page=N  needs Auth-Token: mock-access
+//   GET  /yandex/assets/books-covers/<n>/<name>       a PNG made here; 400 if a token comes along
+//   POST /yandex/test/down, /yandex/test/up           every Yandex route answers 503 while down
+//   GET  /yandex/test/requests                        what came in, for the driver to check
+import { deflateSync } from "node:zlib";
+
 const port = Number(process.argv[2] ?? 18766);
 const root = process.env.MOCK_DIR;
 if (!root) {
   console.error("MOCK_DIR is not set");
   process.exit(2);
 }
+const fixtures = `${import.meta.dir}/fixtures`;
+const origin = `http://127.0.0.1:${port}`;
 
 const channels = new Set(["releases", "releases-bad"]);
+
+const ACCESS = "mock-access";
+const REFRESH = "mock-refresh";
+const CODE = "abc123";
+
+const state = {
+  challenge: null as string | null,
+  down: false,
+  requests: [] as { method: string; path: string; token: string | null }[],
+};
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+}
+
+function base64url(bytes: ArrayBuffer): string {
+  return Buffer.from(bytes).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+async function s256(verifier: string): Promise<string> {
+  return base64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+}
+
+// A grey PNG with a darker band whose place depends on n, so covers tell apart on screen.
+function png(n: number, width = 200, height = 300): Uint8Array {
+  const crcTable = new Uint32Array(256).map((_, k) => {
+    let c = k;
+    for (let i = 0; i < 8; i++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = (data: Uint8Array) => {
+    let c = 0xffffffff;
+    for (const b of data) c = crcTable[(c ^ b) & 0xff]! ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type: string, data: Uint8Array) => {
+    const out = new Uint8Array(12 + data.length);
+    const view = new DataView(out.buffer);
+    view.setUint32(0, data.length);
+    out.set(new TextEncoder().encode(type), 4);
+    out.set(data, 8);
+    view.setUint32(8 + data.length, crc(out.subarray(4, 8 + data.length)));
+    return out;
+  };
+  const ihdr = new Uint8Array(13);
+  const hv = new DataView(ihdr.buffer);
+  hv.setUint32(0, width);
+  hv.setUint32(4, height);
+  ihdr.set([8, 0, 0, 0, 0], 8); // 8-bit greyscale
+  const raw = new Uint8Array((width + 1) * height);
+  const band = 40 + ((n * 37) % (height - 100));
+  for (let y = 0; y < height; y++) {
+    const shade = y >= band && y < band + 50 ? 60 : 200 - Math.floor((y / height) * 60);
+    raw.fill(shade, y * (width + 1) + 1, (y + 1) * (width + 1));
+  }
+  const parts = [
+    new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", new Uint8Array(deflateSync(raw))),
+    chunk("IEND", new Uint8Array(0)),
+  ];
+  const out = new Uint8Array(parts.reduce((s, p) => s + p.length, 0));
+  let at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.length;
+  }
+  return out;
+}
+
+async function cardsPage(page: number): Promise<unknown> {
+  const file = Bun.file(`${fixtures}/yandex/library_cards-${page}.json`);
+  if (!(await file.exists())) return { library_cards: [] };
+  // The fixtures name the real cover host; here the covers come from this server.
+  const text = (await file.text()).replaceAll("https://api.bookmate.ru/assets/", `${origin}/yandex/assets/`);
+  return JSON.parse(text);
+}
+
+async function yandex(req: Request, url: URL, path: string): Promise<Response> {
+  const token = req.headers.get("auth-token");
+  if (!path.startsWith("/test/")) state.requests.push({ method: req.method, path: path + url.search, token });
+  if (path === "/test/down" || path === "/test/up") {
+    state.down = path === "/test/down";
+    return json({ down: state.down });
+  }
+  if (path === "/test/requests") return json(state.requests);
+  if (state.down) return new Response("unavailable", { status: 503 });
+
+  if (path === "/oauth/authorize" && req.method === "GET") {
+    if (url.searchParams.get("code_challenge_method") !== "S256") return new Response("S256 only", { status: 400 });
+    state.challenge = url.searchParams.get("code_challenge");
+    return new Response(`<html><body>Код подтверждения: ${CODE}</body></html>`, {
+      headers: { "content-type": "text/html; charset=utf-8" },
+    });
+  }
+  if (path === "/oauth/token" && req.method === "POST") {
+    const form = new URLSearchParams(await req.text());
+    if (form.has("client_secret")) return json({ error: "invalid_client" }, 400);
+    if (form.get("grant_type") === "authorization_code") {
+      const verifier = form.get("code_verifier") ?? "";
+      const ok = form.get("code") === CODE && state.challenge !== null && (await s256(verifier)) === state.challenge;
+      if (!ok) return json({ error: "invalid_grant", error_description: "Code has expired" }, 400);
+      state.challenge = null;
+      return new Response(Bun.file(`${fixtures}/yandex/token.json`));
+    }
+    if (form.get("grant_type") === "refresh_token" && form.get("refresh_token") === REFRESH) {
+      return new Response(Bun.file(`${fixtures}/yandex/token.json`));
+    }
+    return json({ error: "invalid_grant" }, 400);
+  }
+  if (path.startsWith("/assets/")) {
+    if (token !== null) return new Response("no tokens here", { status: 400 });
+    const n = Number(path.match(/c(\d+)-/)?.[1] ?? 0);
+    return new Response(png(n), { headers: { "content-type": "image/png" } });
+  }
+  if (path.startsWith("/api/v5/")) {
+    if (token !== ACCESS) return json({ error: "unauthorized" }, 401);
+    if (path === "/api/v5/profile/library_cards" && req.method === "GET") {
+      return json(await cardsPage(Number(url.searchParams.get("page") ?? 1)));
+    }
+  }
+  return new Response("not found", { status: 404 });
+}
 
 Bun.serve({
   hostname: "127.0.0.1",
   port,
   async fetch(req: Request) {
     const url = new URL(req.url);
+    if (url.pathname.startsWith("/yandex/")) return yandex(req, url, url.pathname.slice("/yandex".length));
     const [, channel, name, ...rest] = url.pathname.split("/");
     if (req.method !== "GET" || !channels.has(channel ?? "") || !name || rest.length > 0 || name.includes("..")) {
       return new Response("not found", { status: 404 });

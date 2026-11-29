@@ -6,6 +6,14 @@ local WidgetContainer = require("ui/widget/container/widgetcontainer")
 
 local App = require("pereplet.app.app")
 local AppMode = require("pereplet.platform.appmode")
+local Covers = require("pereplet.app.covers")
+local Credentials = require("pereplet.infra.credentials")
+local Library = require("pereplet.app.library")
+local Pkce = require("pereplet.core.pkce")
+local Random = require("pereplet.infra.random")
+local Yandex = require("pereplet.providers.yandex.init")
+local YandexClient = require("pereplet.providers.yandex.client")
+local YandexOauth = require("pereplet.providers.yandex.oauth")
 local Fs = require("pereplet.infra.fs")
 local Jobs = require("pereplet.infra.jobs")
 local Http = require("pereplet.infra.http")
@@ -33,6 +41,44 @@ local function read_line(path)
     return s
 end
 
+-- Where book covers may come from (seen in the service's answers).
+local COVER_HOSTS =
+    { "api.bookmate.ru", "*.bookmate.ru", "*.bookmate.yandex.net", "*.mds.yandex.net", "yastatic.net" }
+
+-- Yandex Books. PEREPLET_YANDEX_URL points everything at a mock server (the UI tests).
+local function add_yandex(app, credentials, json, version)
+    local mock = os.getenv("PEREPLET_YANDEX_URL")
+    local http = Http.new({
+        transport = HttpKo.transport,
+        user_agent = "Pereplet/" .. version,
+        allow_local = mock ~= nil,
+        hosts = not mock and { "api.bookmate.yandex.net", "oauth.yandex.ru" } or nil,
+    })
+    local oauth = YandexOauth.new({
+        http = http,
+        json = json,
+        client_id = read_line(PLUGIN_DIR .. "/pereplet/providers/yandex/CLIENT_ID"),
+        base = mock and (mock .. "/oauth") or nil,
+        pkce = function()
+            return Pkce.new({
+                sha256 = function(data)
+                    return require("ffi/sha2").sha256(data)
+                end,
+                random = Random.bytes,
+            })
+        end,
+    })
+    local client = YandexClient.new({
+        http = http,
+        json = json,
+        base = mock and (mock .. "/api/v5") or nil,
+        credentials = credentials,
+        oauth = oauth,
+    })
+    app.providers:register(Yandex.new({ client = client, oauth = oauth, credentials = credentials }))
+    return mock ~= nil
+end
+
 local function build()
     local scheduler = Scheduler.new(UIManager)
     local fs = Fs.new()
@@ -52,6 +98,21 @@ local function build()
         jobs = jobs,
         store = store,
         version = version,
+    })
+    app.credentials = Credentials.new({ store = store })
+    local mock = add_yandex(app, app.credentials, json, version)
+    app.library = Library.new({ app = app })
+    app.covers = Covers.new({
+        app = app,
+        -- No service's credentials ever go with this one.
+        http = Http.new({
+            transport = HttpKo.transport,
+            user_agent = "Pereplet/" .. version,
+            allow_local = mock,
+            hosts = not mock and COVER_HOSTS or nil,
+        }),
+        dir = root .. "/covers",
+        fs = fs,
     })
     -- Updates only in the app: in someone's own KOReader nothing would put them in place.
     local override = os.getenv("PEREPLET_UPDATE_URL")

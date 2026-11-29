@@ -48,6 +48,61 @@ local function app()
     return require("pereplet.app.app").instance()
 end
 
+-- Every text shown in a widget tree, in order.
+local function texts(w, out)
+    out = out or {}
+    if type(w) ~= "table" then
+        return out
+    end
+    if type(w.text) == "string" then
+        out[#out + 1] = w.text
+    end
+    for _, child in ipairs(w) do
+        texts(child, out)
+    end
+    return out
+end
+
+local function shows(text)
+    for _, t in ipairs(texts(app().shell[1])) do
+        if t == text then
+            return true
+        end
+    end
+    return false
+end
+
+local function shot(name)
+    UIManager:forceRePaint()
+    require("device").screen:shot(OUT .. "/" .. name .. ".png")
+end
+
+-- The mock server, asked directly (as the phone would, or to switch it off).
+local function mock(method, path)
+    local http = require("socket.http")
+    local ltn12 = require("ltn12")
+    local chunks = {}
+    local _, code = http.request({
+        method = method,
+        url = os.getenv("PEREPLET_YANDEX_URL") .. path,
+        sink = ltn12.sink.table(chunks),
+    })
+    return code, table.concat(chunks)
+end
+
+-- Runs body() (which may error) after cond() holds, then reports.
+local function after(cond, seconds, what, body)
+    return function(done)
+        wait_for(cond, seconds, function(ok)
+            local res, err = pcall(function()
+                check(ok, what)
+                body()
+            end)
+            done(res, err)
+        end)
+    end
+end
+
 local scenarios = {}
 
 scenarios[#scenarios + 1] = {
@@ -106,6 +161,127 @@ scenarios[#scenarios + 1] = {
                 done(res, err)
             end
         )
+    end,
+}
+
+scenarios[#scenarios + 1] = {
+    name = "library_empty_says_sign_in",
+    run = function(done)
+        local res, err = pcall(function()
+            app().shell:show("library")
+            check(
+                shows("Войдите в Яндекс Книги в Настройках"),
+                table.concat(texts(app().shell[1]), " | ")
+            )
+            shot("library-signed-out")
+        end)
+        done(res, err)
+    end,
+}
+
+-- Signed in as if by the sign-in screen: the library comes from the mock, covers too.
+scenarios[#scenarios + 1] = {
+    name = "library_shows_cards",
+    run = function(done)
+        app().credentials:set("yandex", { access = "mock-access", refresh = "mock-refresh" })
+        app().library:refresh({ force = true })
+        app().shell:show("library")
+        after(
+            function()
+                local s = app().library:shelves()
+                local covers = app().covers
+                for i = 1, math.min(4, #s.reading) do
+                    if not covers:path(s.reading[i]) then
+                        return false
+                    end
+                end
+                return #s.all == 12 and not app().shell.refresh_pending
+            end,
+            40,
+            "the library or its covers never came",
+            function()
+                local s = app().library:shelves()
+                check(#s.reading == 4, "reading " .. #s.reading)
+                local pct = {}
+                for i, b in ipairs(s.reading) do
+                    pct[i] = b.progress.percent
+                end
+                check(table.concat(pct, ",") == "17,54,8,91", "percents " .. table.concat(pct, ","))
+                app().shell:refresh()
+                for _, t in ipairs({
+                    "Читаю · 4",
+                    "Все книги · 12",
+                    "Прочитанные · 2",
+                    "17%",
+                    "91%",
+                    "Читать",
+                    "Анна Каренина",
+                }) do
+                    check(shows(t), "no «" .. t .. "» in " .. table.concat(texts(app().shell[1]), " | "))
+                end
+                check(
+                    not shows("Записки охотника. Хорь и Калиныч"),
+                    "an episode is shown"
+                )
+                shot("library-books")
+            end
+        )(done)
+    end,
+}
+
+scenarios[#scenarios + 1] = {
+    name = "shelf_paging",
+    run = function(done)
+        local res, err = pcall(function()
+            local shell = app().shell
+            local Shelf = require("pereplet.ui.screens.shelf")
+            shell:push(Shelf.screen("all"))
+            local list = shell:top().list
+            check(list.per_page < 12, "all 12 fit on one page: " .. list.per_page)
+            local pages = list:pages()
+            check(shows("Все книги · 12"), "heading")
+            check(shows("1 / " .. pages), "no 1 / " .. pages)
+            shot("shelf-all-1")
+            list:go(2)
+            check(shell:top().list.page == 2, "page " .. shell:top().list.page)
+            check(shows("2 / " .. pages), "no 2 / " .. pages)
+            shot("shelf-all-2")
+            shell:pop()
+            check(shell:title() == "Мои книги", "back to " .. tostring(shell:title()))
+        end)
+        done(res, err)
+    end,
+}
+
+-- The service is down at the next start: the books come from the disk all the same.
+scenarios[#scenarios + 1] = {
+    name = "offline_cached",
+    run = function(done)
+        mock("POST", "/test/down")
+        local Library = require("pereplet.app.library")
+        app().library = Library.new({ app = app() })
+        local res, err = pcall(function()
+            check(#app().library:books() == 12, "cache has " .. #app().library:books())
+        end)
+        if not res then
+            mock("POST", "/test/up")
+            return done(res, err)
+        end
+        app().library:refresh({ force = true })
+        after(
+            function()
+                return app().library:last_error("yandex") ~= nil
+            end,
+            30,
+            "the refresh never failed",
+            function()
+                mock("POST", "/test/up")
+                app().shell:show("library")
+                check(#app().library:books() == 12, "books after the failure " .. #app().library:books())
+                check(shows("Все книги · 12"), table.concat(texts(app().shell[1]), " | "))
+                shot("library-offline")
+            end
+        )(done)
     end,
 }
 
