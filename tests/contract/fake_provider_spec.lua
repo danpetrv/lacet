@@ -1,0 +1,26 @@
+local Fake = require("contract.fake_provider")
+local contract = require("contract.provider_contract")
+local Provider = require("pereplet.core.provider")
+
+describe("the fake provider meets the contract", function()
+    contract(function()
+        return Fake.new({ titles = { "Один", "Два", "Три", "Четыре", "Пять" }, page = 2 })
+    end)
+end)
+
+describe("Provider.check", function()
+    it("names what is missing", function()
+        local p = Fake.new()
+        p.search, p.badge = nil, nil
+        local ok, missing = Provider.check(p)
+        expect(ok):to_be(false)
+        table.sort(missing)
+        expect(missing):to_equal({ "badge", "search" })
+    end)
+
+    it("rejects something that is not a table", function()
+        local ok, missing = Provider.check(nil)
+        expect(ok):to_be(false)
+        expect(missing):to_equal({ "provider" })
+    end)
+end)

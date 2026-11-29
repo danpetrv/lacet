@@ -1,0 +1,61 @@
+-- The contract of a book service. A provider is a table with these fields; what it can do
+-- beyond them it lists in `capabilities` (a set), and screens show only those.
+--
+--   id, title, badge                      "litres", "Литрес", "Л"
+--   account()                             -> object with state() "signed_in" | "signed_out" and sign-in/out
+--   library(cursor)                       -> { items = {Book}, next = cursor|nil } | nil, Err
+--   search(query, kind, cursor)           -> { items = {...}, next = cursor|nil, total = n } | nil, Err
+--   book(id)                              -> Book | nil, Err
+--   open(id)                              -> BookSource (how to get the file) | nil, Err
+--   pull_position(id)                     -> Position | nil, Err
+--   push_position(id, Position)           -> true | nil, Err
+--
+-- Failures are values (nil, Err), never exceptions.
+local Provider = {}
+
+Provider.REQUIRED = {
+    "id",
+    "title",
+    "badge",
+    "account",
+    "library",
+    "search",
+    "book",
+    "open",
+    "pull_position",
+    "push_position",
+}
+
+Provider.CAPABILITIES = {
+    "showcase",
+    "notes",
+    "shelves",
+    "serials",
+    "upload",
+    "mark_finished",
+    "remove_from_library",
+    "add_to_library",
+    "search_kinds",
+}
+
+function Provider.check(p)
+    if type(p) ~= "table" then
+        return false, { "provider" }
+    end
+    local missing = {}
+    for _, k in ipairs(Provider.REQUIRED) do
+        if p[k] == nil then
+            missing[#missing + 1] = k
+        end
+    end
+    if #missing > 0 then
+        return false, missing
+    end
+    return true
+end
+
+function Provider.can(p, capability)
+    return p.capabilities ~= nil and p.capabilities[capability] ~= nil
+end
+
+return Provider

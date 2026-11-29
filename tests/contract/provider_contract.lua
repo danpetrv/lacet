@@ -1,0 +1,59 @@
+-- What every provider must do. Each provider's spec calls this with a function that makes
+-- a fresh, signed-in provider (backed by recorded answers or a mock server).
+local Book = require("pereplet.core.book")
+local Err = require("pereplet.core.err")
+local Provider = require("pereplet.core.provider")
+
+return function(make_provider)
+    it("has every required field", function()
+        local ok, missing = Provider.check(make_provider())
+        expect(ok):to_be(true)
+        expect(missing):to_be_nil()
+    end)
+
+    it("declares only known capabilities", function()
+        local known = {}
+        for _, c in ipairs(Provider.CAPABILITIES) do
+            known[c] = true
+        end
+        for c in pairs(make_provider().capabilities or {}) do
+            expect(known[c] and c):to_be(c)
+        end
+    end)
+
+    it("pages the library with a cursor, items are its own valid books", function()
+        local p = make_provider()
+        local seen, cursor, pages = {}, nil, 0
+        repeat
+            local res, err = p.library(cursor)
+            expect(err):to_be_nil()
+            expect(type(res.items)):to_be("table")
+            for _, b in ipairs(res.items) do
+                expect(b.provider):to_be(p.id)
+                expect(b.ref):to_be(Book.ref(p.id, b.id))
+                expect(seen[b.ref]):to_be_nil()
+                seen[b.ref] = true
+            end
+            cursor, pages = res.next, pages + 1
+        until not cursor or pages > 100
+        expect(pages <= 100):to_be(true)
+    end)
+
+    it("search answers with books or an error value, never throws", function()
+        local p = make_provider()
+        local ok, res, err = pcall(p.search, "а")
+        expect(ok):to_be(true)
+        if res then
+            expect(type(res.items)):to_be("table")
+        else
+            expect(Err.is(err)):to_be(true)
+        end
+    end)
+
+    it("keeps a pushed position", function()
+        local p = make_provider()
+        local first = p.library().items[1]
+        expect(p.push_position(first.id, { percent = 42 })):to_be(true)
+        expect(p.pull_position(first.id).percent):to_be(42)
+    end)
+end
