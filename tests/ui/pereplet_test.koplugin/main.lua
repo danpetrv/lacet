@@ -305,6 +305,28 @@ scenarios[#scenarios + 1] = {
                     not shows("Записки охотника. Хорь и Калиныч"),
                     "an episode is shown"
                 )
+                -- The service's letter sits in the cover's bottom right corner.
+                local function covers(w, out)
+                    if type(w) ~= "table" then
+                        return out
+                    end
+                    if w.badge then
+                        out[#out + 1] = w
+                    end
+                    for _, c in ipairs(w) do
+                        covers(c, out)
+                    end
+                    return out
+                end
+                local found = covers(app().shell[1], {})
+                check(#found >= 5, "covers with a letter: " .. #found)
+                for _, g in ipairs(found) do
+                    local size, bsize, off = g:getSize(), g.badge:getSize(), g.badge.overlap_offset
+                    check(
+                        off and off[1] == size.w - bsize.w and off[2] == size.h - bsize.h,
+                        "the letter is not bottom right"
+                    )
+                end
                 shot("library-books")
             end
         )(done)

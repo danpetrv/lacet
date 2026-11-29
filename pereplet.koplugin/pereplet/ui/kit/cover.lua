@@ -1,5 +1,6 @@
 -- A book's cover in a box of the given size: the picture once it is on the device, a framed
--- stand-in with the title until then, and the service's letter («Я», «Л») in the corner.
+-- stand-in with the title until then, and the service's letter («Я», «Л») in the bottom right
+-- corner.
 local Blitbuffer = require("ffi/blitbuffer")
 local CenterContainer = require("ui/widget/container/centercontainer")
 local FrameContainer = require("ui/widget/container/framecontainer")
@@ -62,8 +63,10 @@ function Cover.new(opts)
     local p = app.providers:get(book.provider)
     if p and p.badge then
         local b = badge(p.badge, math.max(Base.px(16), math.floor(w / 5)))
-        b.overlap_align = "right"
+        local bsize = b:getSize()
+        b.overlap_offset = { w - bsize.w, h - bsize.h } -- bottom right corner
         group[#group + 1] = b
+        group.badge = b
     end
     return group
 end
