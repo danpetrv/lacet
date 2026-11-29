@@ -3,7 +3,7 @@
 --
 --   <dir>/<provider>/<id>/parts/...   the files of the book, by their path inside the EPUB
 --   book.json    what the book is made of (written once, when it is first described)
---   missing.json files the service does not have (404), not asked for again
+--   missing.json pictures and other files the service does not have (404), not asked for again
 --   book.epub    what the reader opens;  epub.json: its stubs
 --   book.epub.next, next.json         a newer build, put in place by swap() when the reader can
 --   whole        every file is here: the book opens without network
@@ -325,7 +325,14 @@ function Books:fetch_rest(ref, report)
     end
     local p = self.app.providers:get(meta.provider)
     local src = p.open(meta.id, meta.state)
+    -- A picture the service has not got stays missing; a chapter is asked for again each run (a
+    -- book is not «whole» with a stub in it).
     local missing = self:read_json(base .. "/missing.json") or {}
+    for path in pairs(missing) do
+        if meta.docs[path] then
+            missing[path] = nil
+        end
+    end
     local order, seen = {}, {}
     local function want(path)
         if path and not seen[path] then
@@ -374,7 +381,7 @@ function Books:fetch_rest(ref, report)
     end
     local complete = true
     for _, path in ipairs(meta.files) do
-        if not missing[path] and not self:has(base, path) then
+        if not self:has(base, path) and (meta.docs[path] or not missing[path]) then
             complete = false
         end
     end
