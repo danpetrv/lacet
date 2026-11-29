@@ -22,22 +22,27 @@ function Reading.say(text)
     UIManager:show(Notification:new({ text = text }))
 end
 
+-- Returns false when a book is already being opened (a second tap on slow e-ink).
 function Reading.open(app, book)
-    if not book then
-        return
+    if not book or Reading.opening then
+        return false
     end
     if book.kind == "serial" then
-        return Reading.say("Сериалы — в следующих версиях")
+        Reading.say("Сериалы — в следующих версиях")
+        return true
     end
+    Reading.opening = true
     local wait = InfoMessage:new({ text = "Открываем книгу…" })
     UIManager:show(wait)
     app.books:open(book, function(file, err)
+        Reading.opening = false
         UIManager:close(wait)
         if not file then
             return Reading.say(WHY[err and err.kind] or "Не удалось открыть книгу")
         end
         require("apps/reader/readerui"):showReader(file)
     end)
+    return true
 end
 
 -- A tap on a book in a list: open it.

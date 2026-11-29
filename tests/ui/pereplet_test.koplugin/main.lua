@@ -420,6 +420,11 @@ scenarios[#scenarios + 1] = {
         mock("POST", "/test/slow?ms=1500")
         local book = library_book("book-01")
         Reading.open(app(), book)
+        -- A second tap while it opens (e-ink is slow, people tap twice): ignored.
+        local second = Reading.open(app(), book)
+        if second ~= false then
+            return done(false, "a second tap while opening was not ignored")
+        end
         after(
             function()
                 return reader() and reader().document and app().reading_session ~= nil
