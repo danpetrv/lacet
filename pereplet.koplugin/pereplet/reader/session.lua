@@ -27,7 +27,8 @@ function Session.attach(ui, app)
     if not meta then
         return nil
     end
-    local self = setmetatable({ ui = ui, app = app, ref = ref, meta = meta, tokens = {} }, Session)
+    local self =
+        setmetatable({ ui = ui, app = app, ref = ref, meta = meta, tokens = {}, stuck = {} }, Session)
     self.map = Session.fragments(meta)
     self.stubs = app.books:stubs(ref)
     self:place()
@@ -83,30 +84,40 @@ function Session:check()
     end
     for _, f in ipairs({ n, n + 1 }) do
         local path = self.stubs[self.map.spine_of[f]]
-        if path and self.app.books:arrived(self.ref, path) then
-            return self:refresh()
+        if path and not self.stuck[path] and self.app.books:arrived(self.ref, path) then
+            return self:refresh(path)
         end
     end
 end
 
-function Session:refresh()
+-- Puts in the newer build and reloads, if in it `path` is no longer a stub. A build that does not
+-- help is not tried again for that chapter in this session (no reload loop).
+function Session:refresh(path)
     self.busy = true
-    local reload = function()
+    local function swapped_in()
         if self.closed then
-            return
+            return true
         end
-        self.app.books:swap(self.ref)
-        self:close()
-        self.ui:reloadDocument()
+        local stubs, changed = self.app.books:swap(self.ref)
+        self.stubs = stubs
+        local still = false
+        for _, p in pairs(stubs) do
+            still = still or p == path
+        end
+        if changed and not still then
+            self:close()
+            self.ui:reloadDocument()
+            return true
+        end
+        return false
     end
-    if self.app.books:whole(self.ref) then
-        return reload()
+    if swapped_in() then
+        return
     end
-    self.app.books:rebuild(self.ref, function(stubs)
-        if stubs then
-            reload()
-        else
+    self.app.books:rebuild(self.ref, function()
+        if not swapped_in() then
             self.busy = false
+            self.stuck[path] = true
         end
     end)
 end

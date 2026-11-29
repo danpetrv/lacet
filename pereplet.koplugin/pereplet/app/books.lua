@@ -110,14 +110,18 @@ function Books:stubs(ref)
     return stubs_of(self:read_json(self:base(ref) .. "/epub.json"))
 end
 
--- Puts book.epub.next in place (the reader reloads after this). Returns the stubs now.
+-- Puts book.epub.next in place (the reader reloads after this). Returns the stubs now, and
+-- whether anything changed.
 function Books:swap(ref)
     local base = self:base(ref)
-    if self.fs:exists(base .. "/book.epub.next") then
-        self.fs:rename(base .. "/book.epub.next", base .. "/book.epub")
-        self.fs:rename(base .. "/next.json", base .. "/epub.json")
+    if not self.fs:exists(base .. "/book.epub.next") or not self.fs:exists(base .. "/next.json") then
+        return self:stubs(ref), false
     end
-    return self:stubs(ref)
+    if not self.fs:rename(base .. "/book.epub.next", base .. "/book.epub") then
+        return self:stubs(ref), false
+    end
+    self.fs:rename(base .. "/next.json", base .. "/epub.json")
+    return self:stubs(ref), true
 end
 
 -- Below: work done inside jobs. -------------------------------------------------------------
@@ -374,9 +378,6 @@ function Books:fetch_rest(ref, report)
             complete = false
         end
     end
-    if fetched > 0 or complete then
-        self:build(base, meta, "book.epub.next", "next.json")
-    end
     if complete then
         self.fs:write(base .. "/whole", "1\n")
     end
@@ -454,18 +455,37 @@ function Books:rest(ref)
         end,
         on_done = function(res)
             st.rest = false
-            if res and res.fetched > 0 then
+            if not res or (res.fetched == 0 and not res.complete) then
+                return
+            end
+            -- The newer build comes from the app's one queue of builds, never from two jobs.
+            self:rebuild(ref, function()
                 self.app.events:emit("book_parts", ref)
-            end
-            if res and res.complete then
-                self.app.events:emit("book_whole", ref)
-            end
+                if res.complete then
+                    self.app.events:emit("book_whole", ref)
+                end
+            end)
         end,
     })
 end
 
--- A newer build from what is here, without network; cb(stubs of it).
+-- A newer build (book.epub.next) from what is here, without network; cb(stubs of it).
+-- One build of a book at a time: what is asked for meanwhile waits, and gets the next build.
 function Books:rebuild(ref, cb)
+    local st = self.state[ref] or {}
+    self.state[ref] = st
+    st.queue = st.queue or {}
+    st.queue[#st.queue + 1] = cb or function() end
+    if not st.building then
+        self:build_next(ref)
+    end
+end
+
+function Books:build_next(ref)
+    local st = self.state[ref]
+    local waiting = st.queue
+    st.queue = {}
+    st.building = true
     local base = self:base(ref)
     self.app.jobs:submit({
         name = "book.build." .. ref,
@@ -478,7 +498,13 @@ function Books:rebuild(ref, cb)
             return { stubs = stubs_list(self:build(base, meta, "book.epub.next", "next.json")) }
         end,
         on_done = function(res, err)
-            cb(res and stubs_of(res) or nil, err)
+            st.building = false
+            for _, cb in ipairs(waiting) do
+                cb(res and stubs_of(res) or nil, err)
+            end
+            if #st.queue > 0 then
+                self:build_next(ref)
+            end
         end,
     })
 end

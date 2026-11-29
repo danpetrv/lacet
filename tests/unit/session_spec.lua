@@ -73,9 +73,13 @@ local function fake_app(opts)
             app.rebuilt = app.rebuilt + 1
             cb({})
         end,
+        -- A newer build is there once one was made (or the book is whole: the rest made one).
         swap = function()
+            if app.rebuilt == 0 and not opts.whole then
+                return opts.stubs or {}, false
+            end
             app.swapped = app.swapped + 1
-            return {}
+            return {}, true
         end,
     }
     return app
@@ -167,5 +171,23 @@ describe("Reader session", function()
         s:close()
         app.events:emit("book_parts", "yandex:b")
         expect(ui.reloads):to_be(0)
+    end)
+
+    it("a stub that is still a stub after the swap: no reload, and no endless retries", function()
+        local app = fake_app({
+            stubs = { [5] = "OEBPS/Text/ch3.xhtml" },
+            whole = true,
+            arrived = { ["OEBPS/Text/ch3.xhtml"] = true },
+        })
+        app.books.swap = function()
+            app.swapped = app.swapped + 1
+            return { [5] = "OEBPS/Text/ch3.xhtml" }, false
+        end
+        local ui = fake_ui("/body/DocFragment[5]", "/body/DocFragment[5]")
+        local s = Session.attach(ui, app)
+        s:check()
+        s:check()
+        expect(ui.reloads):to_be(0)
+        expect(app.rebuilt):to_be(1)
     end)
 end)

@@ -294,4 +294,60 @@ describe("Books", function()
         expect(meta.target):to_be(2)
         expect(meta.spine[4]):to_be("OEBPS/Images/map.png")
     end)
+
+    it("builds of one book never overlap: one asked for during another waits for it", function()
+        local p = service()
+        local books, clock, app = make(p)
+        open(books, clock)
+        clock:advance(2)
+        local names, submit = {}, app.jobs.submit
+        app.jobs.submit = function(jobs, spec)
+            names[#names + 1] = spec.name
+            return submit(jobs, spec)
+        end
+        local heard = 0
+        books:rebuild(BOOK.ref, function()
+            heard = heard + 1
+        end)
+        books:rebuild(BOOK.ref, function()
+            heard = heard + 1
+        end)
+        expect(names):to_equal({ "book.build.yandex:book-01" })
+        clock:advance(1)
+        clock:advance(1)
+        expect(heard):to_be(2)
+        expect(names):to_equal({ "book.build.yandex:book-01", "book.build.yandex:book-01" })
+    end)
+
+    it("the rest job does not build: the app builds after it, in the same queue", function()
+        local p = service()
+        local books, clock, app = make(p)
+        local names, submit = {}, app.jobs.submit
+        app.jobs.submit = function(jobs, spec)
+            names[#names + 1] = spec.name
+            return submit(jobs, spec)
+        end
+        open(books, clock)
+        clock:advance(2)
+        expect(names):to_equal({
+            "book.open.yandex:book-01",
+            "book.rest.yandex:book-01",
+            "book.build.yandex:book-01",
+        })
+        expect(books:swap(BOOK.ref)):to_equal({})
+    end)
+
+    it("swap without a newer build changes nothing and says so", function()
+        local down = Err.new("network", "down")
+        local fail = {}
+        for _, path in ipairs({ "OEBPS/Images/cover.png", "OEBPS/Text/ch2.xhtml", "OEBPS/Text/ch3.xhtml" }) do
+            fail[path] = down
+        end
+        fail["OEBPS/Text/ch4.xhtml"], fail["OEBPS/Text/ch5.xhtml"] = down, down
+        local books, clock = make(service({ fail = fail }))
+        open(books, clock)
+        local stubs, swapped = books:swap(BOOK.ref)
+        expect(swapped):to_be(false)
+        expect(stubs[3]):to_be("OEBPS/Text/ch2.xhtml")
+    end)
 end)
