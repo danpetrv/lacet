@@ -62,6 +62,8 @@ jobs:
             --pattern "koreader-linux-x86_64-$KO_VERSION.tar.xz" --output koreader.tar.xz
           echo "$KO_SHA256  koreader.tar.xz" | sha256sum -c -
           mkdir -p ko && tar -xJf koreader.tar.xz -C ko
+      - name: TLS checks certificates and host names
+        run: cd ko/lib/koreader && ./luajit "$GITHUB_WORKSPACE/tests/ui/tls_check.lua" "$GITHUB_WORKSPACE/pereplet.koplugin"
       - name: UI scenarios
         run: sh tests/ui/run.sh "$PWD/ko/lib/koreader" "$RUNNER_TEMP/ui"
       - uses: actions/upload-artifact@v4

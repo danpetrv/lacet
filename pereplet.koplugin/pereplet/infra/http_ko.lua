@@ -1,8 +1,25 @@
--- The transport on the device: LuaSocket / LuaSec as KOReader ships them (certificate and host
--- name checks are on by default there), with KOReader's socket timeouts. Runs inside a job.
+-- The transport on the device: LuaSocket and LuaSec as KOReader ships them, with KOReader's
+-- socket timeouts. Runs inside a job.
+--
+-- KOReader's ssl.https checks neither the certificate (verify = "none") nor the host name,
+-- and does not let a caller replace its connection. So https goes through LuaSocket with a
+-- connection of our own: the chain is verified against KOReader's CA bundle, and the host
+-- name against the certificate's names.
+local TlsNames = require("pereplet.infra.tls_names")
+
 local HttpKo = {}
 
-local function sink_with_limit(chunks, max_bytes)
+HttpKo.CA_FILE = "data/ca-bundle.crt" -- relative to KOReader's directory, its working one
+
+local TLS = {
+    mode = "client",
+    protocol = "any",
+    options = { "all", "no_sslv2", "no_sslv3", "no_tlsv1", "no_tlsv1_1" },
+    verify = "peer",
+}
+
+-- Stops reading past max_bytes: an endless answer must not fill the memory.
+function HttpKo.sink_with_limit(chunks, max_bytes)
     local size = 0
     return function(chunk, err)
         if chunk then
@@ -16,9 +33,59 @@ local function sink_with_limit(chunks, max_bytes)
     end
 end
 
+-- A LuaSocket "create" function whose connections are verified TLS.
+local function tls_create()
+    local socket = require("socket")
+    local ssl = require("ssl")
+    local params = { cafile = HttpKo.CA_FILE }
+    for k, v in pairs(TLS) do
+        params[k] = v
+    end
+    return function()
+        local conn = { sock = socket.tcp(), timeout = nil }
+        function conn:settimeout(t, ...)
+            self.timeout = t
+            return self.sock:settimeout(t, ...)
+        end
+        function conn:connect(host, port)
+            local ok, err = self.sock:connect(host, port)
+            if not ok then
+                return nil, err
+            end
+            local s, werr = ssl.wrap(self.sock, params)
+            if not s then
+                return nil, werr
+            end
+            self.sock = s
+            s:sni(host)
+            s:settimeout(self.timeout)
+            local done, herr = s:dohandshake()
+            if not done then
+                return nil, herr
+            end
+            local cert = s:getpeercertificate()
+            if not cert or not TlsNames.matches(TlsNames.of_certificate(cert), host) then
+                s:close()
+                return nil, "certificate does not match " .. host
+            end
+            return 1
+        end
+        return setmetatable(conn, {
+            __index = function(t, k)
+                local v = t.sock[k]
+                if type(v) == "function" then
+                    return function(self, ...)
+                        return v(self.sock, ...)
+                    end
+                end
+                return v
+            end,
+        })
+    end
+end
+
 function HttpKo.transport(req)
     local http = require("socket.http")
-    local https = require("ssl.https")
     local ltn12 = require("ltn12")
     local socketutil = require("socketutil")
 
@@ -29,14 +96,14 @@ function HttpKo.transport(req)
     end
     socketutil:set_timeout(req.timeout.block, req.timeout.total)
     local ok, code, res_headers, status = pcall(function()
-        local client = req.url:match("^https://") and https or http
-        local _, c, h, s = client.request({
+        local _, c, h, s = http.request({
             method = req.method,
             url = req.url,
             headers = headers,
             source = req.body and ltn12.source.string(req.body) or nil,
-            sink = sink_with_limit(chunks, req.max_bytes),
+            sink = HttpKo.sink_with_limit(chunks, req.max_bytes),
             redirect = false,
+            create = req.url:match("^https://") and tls_create() or nil,
         })
         return c, h, s
     end)
