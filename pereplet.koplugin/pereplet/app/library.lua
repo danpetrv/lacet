@@ -99,6 +99,14 @@ end
 
 function Library:done(p, generation, res, err)
     self.running = self.running - 1
+    self:apply(p, generation, res, err)
+    if self.running == 0 and self.force_after then
+        self.force_after = nil
+        self:refresh({ force = true })
+    end
+end
+
+function Library:apply(p, generation, res, err)
     if generation ~= (self.generation[p.id] or 0) then
         return -- started before a sign-out: what it brings is no longer wanted
     end
@@ -123,6 +131,8 @@ end
 function Library:refresh(opts)
     local force = opts and opts.force
     if self.running > 0 then
+        -- One more round after this one: what was asked for may be news the running one misses.
+        self.force_after = self.force_after or force
         return
     end
     if not force and self.last_ok and self.app.clock:now() - self.last_ok < EVERY then
