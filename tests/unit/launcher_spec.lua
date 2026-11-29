@@ -46,3 +46,38 @@ describe("Launcher.install", function()
         expect(Launcher.install({ from = from, to = to, files = { "nope.sh", "run.sh" }, fs = tmp.fs() })):to_equal({ "run.sh" })
     end)
 end)
+
+describe("Launcher.attach", function()
+    local Events = require("pereplet.core.events")
+
+    it("waits until the version proves it works before touching the start-up files", function()
+        local from, to = setup()
+        local events = Events.new()
+        Launcher.attach(events, { from = from, to = to, files = { "run.sh" }, fs = tmp.fs() })
+        expect(tmp.read(to .. "/run.sh")):to_be_nil()
+        events:emit("started")
+        expect(tmp.read(to .. "/run.sh")):to_be_nil()
+        events:emit("healthy")
+        expect(tmp.read(to .. "/run.sh")):to_be("new run.sh")
+    end)
+
+    it("reports a failure instead of raising it", function()
+        local from, to = setup()
+        local fs = tmp.fs()
+        fs.write = function()
+            return nil, "read-only"
+        end
+        local events, logged = Events.new(), nil
+        Launcher.attach(events, {
+            from = from,
+            to = to,
+            files = { "run.sh" },
+            fs = fs,
+            log = function(msg)
+                logged = msg
+            end,
+        })
+        events:emit("healthy")
+        expect(logged:find("run.sh", 1, true) ~= nil):to_be(true)
+    end)
+end)

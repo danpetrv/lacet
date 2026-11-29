@@ -101,10 +101,14 @@ function Pereplet:init()
         app:start()
         local ext = os.getenv("PEREPLET_DIR")
         if AppMode.enabled() and ext then
-            local copied, err = Launcher.install({ from = PLUGIN_DIR .. "/launcher", to = ext, fs = Fs.new() })
-            if not copied then
-                logger.warn("pereplet: start-up files not updated:", tostring(err))
-            end
+            Launcher.attach(app.events, {
+                from = PLUGIN_DIR .. "/launcher",
+                to = ext,
+                fs = Fs.new(),
+                log = function(msg)
+                    logger.warn("pereplet:", msg)
+                end,
+            })
         end
     end
     self.app = app

@@ -34,4 +34,17 @@ function Launcher.install(opts)
     return copied
 end
 
+-- Installs the start-up files only once this version has shown it works ("healthy"): a
+-- broken run.sh from a version on trial would stop the app from starting at all, and the
+-- rollback that would save it runs from that very script.
+-- opts: as for install, plus log(message).
+function Launcher.attach(events, opts)
+    events:on("healthy", function()
+        local copied, err = Launcher.install(opts)
+        if not copied and opts.log then
+            opts.log("start-up files not updated: " .. tostring(err))
+        end
+    end)
+end
+
 return Launcher
