@@ -49,6 +49,11 @@ function Fs:write(path, data)
     return true
 end
 
+-- A file handle for writing as it goes (a big file never held in memory whole).
+function Fs:open(path, mode)
+    return io.open(path, mode)
+end
+
 function Fs:exists(path)
     local f = io.open(path, "rb")
     if f then

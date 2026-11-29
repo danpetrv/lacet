@@ -38,7 +38,7 @@ function Assemble.plan(book, has)
     return { entries = entries, stubs = stubs }
 end
 
-local function has_letter(html)
+function Assemble.has_text(html)
     local body = html:match("<body[^>]*>(.*)</body>") or html
     local text = body:gsub("<[^>]*>", " "):gsub("&#?%w+;", " ")
     -- ASCII letters, or the lead byte of a two-byte UTF-8 letter (Latin-1 to Cyrillic).
@@ -49,7 +49,7 @@ end
 -- a new book opens past its picture pages, as the Yandex app does.
 function Assemble.first_text(docs)
     for i = 1, math.min(4, #docs) do
-        if has_letter(docs[i]) then
+        if Assemble.has_text(docs[i]) then
             return i
         end
     end

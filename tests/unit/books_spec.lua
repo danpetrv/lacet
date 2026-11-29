@@ -1,0 +1,285 @@
+local Books = require("pereplet.app.books")
+local App = require("pereplet.app.app")
+local Providers = require("pereplet.app.providers")
+local Err = require("pereplet.core.err")
+local Jobs = require("pereplet.infra.jobs")
+local JobsSync = require("pereplet.infra.jobs_sync")
+local Store = require("pereplet.infra.store")
+local Json = require("pereplet.core.json")
+local Clock = require("support.clock")
+local fixtures = require("support.fixtures")
+local tmp = require("support.tmp")
+local codec = require("support.json")
+
+local BOOK =
+    { ref = "yandex:book-01", provider = "yandex", id = "book-01", title = "Маяк", kind = "book" }
+
+-- A service whose book is the test book; opts.fail = { [path] = Err }, opts.all = Err.
+local function service(opts)
+    opts = opts or {}
+    local p = {
+        id = "yandex",
+        title = "Яндекс Книги",
+        badge = "Я",
+        capabilities = {},
+        calls = {},
+        describes = 0,
+    }
+    function p.account()
+        return {
+            state = function()
+                return "signed_in"
+            end,
+        }
+    end
+    function p.open(id, state)
+        p.opened_with = state
+        local src = { kind = "parts" }
+        function src.describe()
+            p.describes = p.describes + 1
+            if opts.all or opts.describe then
+                return nil, opts.all or opts.describe
+            end
+            return {
+                container = fixtures.read("yandex/book-01/META-INF/container.xml"),
+                opf = fixtures.read("yandex/book-01/OEBPS/content.opf"),
+                ncx = fixtures.read("yandex/book-01/OEBPS/toc.ncx"),
+                state = { document = "doc-" .. id },
+            }
+        end
+        function src.fetch(path)
+            p.calls[#p.calls + 1] = path
+            local fail = opts.all or (opts.fail or {})[path]
+            if fail then
+                return nil, fail
+            end
+            return fixtures.read("yandex/book-01/" .. path)
+        end
+        return src
+    end
+    for _, f in ipairs({ "library", "search", "book", "pull_position", "push_position" }) do
+        p[f] = function()
+            return nil, Err.new("invalid", "no")
+        end
+    end
+    return p
+end
+
+local function make(p, dir)
+    local clock = Clock.new()
+    local providers = Providers.new()
+    providers:register(p)
+    local app = App.new({
+        scheduler = clock,
+        clock = clock,
+        jobs = Jobs.new({ runner = JobsSync.new(), scheduler = clock, clock = clock }),
+        store = Store.new({ root = tmp.dir(), fs = tmp.fs(), json = Json.new(codec) }),
+        providers = providers,
+    })
+    dir = dir or tmp.dir()
+    local books = Books.new({ app = app, dir = dir, fs = tmp.fs(), json = Json.new(codec) })
+    return books, clock, app, dir
+end
+
+-- name -> content of an EPUB, read by Python's zipfile.
+local function unzip(file)
+    local py = "import zipfile,json,sys; z=zipfile.ZipFile(sys.argv[1]); "
+        .. "print(json.dumps({n: z.read(n).decode('utf-8','replace') for n in z.namelist()}))"
+    local p = io.popen('python3 -c "' .. py .. "\" '" .. file .. "'")
+    local out = p:read("*a")
+    p:close()
+    return codec.decode(out)
+end
+
+local function open(books, clock, book)
+    local got = {}
+    books:open(book or BOOK, function(file, err)
+        got.file, got.err = file, err
+        got.stubs = books:stubs((book or BOOK).ref)
+    end)
+    clock:advance(1)
+    return got
+end
+
+describe("Books", function()
+    it("test_open_builds_with_stubs", function()
+        local p = service()
+        local books, clock = make(p)
+        local got = open(books, clock)
+        expect(got.err):to_be_nil()
+        expect(got.file:match("/yandex/book%-01/book%.epub$") ~= nil):to_be(true)
+        -- Past the cover page to the first one with text; its style came along.
+        expect(p.calls):to_equal({
+            "OEBPS/Text/cover.xhtml",
+            "OEBPS/Text/ch 1.xhtml",
+            "OEBPS/Styles/style.css",
+            -- then the rest, in a job of its own
+            "OEBPS/Images/cover.png",
+            "OEBPS/Text/ch2.xhtml",
+            "OEBPS/Text/ch3.xhtml",
+            "OEBPS/Text/ch4.xhtml",
+            "OEBPS/Text/ch5.xhtml",
+            "OEBPS/Images/map.png",
+        })
+        expect(got.stubs):to_equal({
+            [3] = "OEBPS/Text/ch2.xhtml",
+            [5] = "OEBPS/Text/ch3.xhtml",
+            [6] = "OEBPS/Text/ch4.xhtml",
+            [7] = "OEBPS/Text/ch5.xhtml",
+        })
+        local z = unzip(got.file)
+        expect(z["OEBPS/Text/ch 1.xhtml"]:find("ветер пах солью", 1, true) ~= nil):to_be(true)
+        expect(z["OEBPS/Text/ch2.xhtml"]:find("Глава загружается", 1, true) ~= nil):to_be(
+            true
+        )
+        expect(z["OEBPS/content.opf"]):to_be(fixtures.read("yandex/book-01/OEBPS/content.opf"))
+        expect(z["mimetype"]):to_be("application/epub+zip")
+    end)
+
+    it("the rest arrives: announced, the whole book waits in book.epub.next until swapped", function()
+        local p = service()
+        local books, clock, app = make(p)
+        local events = {}
+        for _, name in ipairs({ "book_parts", "book_whole" }) do
+            app.events:on(name, function(ref)
+                events[#events + 1] = name .. ":" .. ref
+            end)
+        end
+        open(books, clock)
+        clock:advance(2)
+        expect(books:whole(BOOK.ref)):to_be(true)
+        expect(events[#events]):to_be("book_whole:yandex:book-01")
+        expect(#events >= 2):to_be(true)
+        expect(books:stubs(BOOK.ref)[3] ~= nil):to_be(true) -- the open book is untouched
+        expect(books:swap(BOOK.ref)):to_equal({})
+        expect(books:stubs(BOOK.ref)):to_equal({})
+        local z = unzip(books:file(BOOK.ref))
+        expect(z["OEBPS/Text/ch5.xhtml"]:find("Последняя строка книги", 1, true) ~= nil):to_be(
+            true
+        )
+    end)
+
+    it("test_whole_book_opens_offline", function()
+        local dir = tmp.dir()
+        local first, fclock = make(service(), dir)
+        open(first, fclock)
+        fclock:advance(2)
+        local offline = service({ all = Err.new("network", "no route") })
+        local books, clock, app = make(offline, dir)
+        local submitted = 0
+        local submit = app.jobs.submit
+        app.jobs.submit = function(...)
+            submitted = submitted + 1
+            return submit(...)
+        end
+        local got = open(books, clock)
+        expect(got.err):to_be_nil()
+        expect(got.stubs):to_equal({})
+        expect(#offline.calls + offline.describes):to_be(0)
+        expect(
+            unzip(got.file)["OEBPS/Text/ch5.xhtml"]:find("Последняя строка", 1, true) ~= nil
+        ):to_be(true)
+        expect(submitted <= 1):to_be(true) -- at most a local rebuild, never the network
+    end)
+
+    it("test_rest_tolerates_missing", function()
+        local p = service({
+            fail = {
+                ["OEBPS/Text/ch3.xhtml"] = Err.new("not_found", "404"),
+                ["OEBPS/Text/ch4.xhtml"] = Err.new("network", "reset"),
+            },
+        })
+        local books, clock = make(p)
+        open(books, clock)
+        clock:advance(2)
+        local seen = {}
+        for _, c in ipairs(p.calls) do
+            seen[c] = true
+        end
+        expect(seen["OEBPS/Text/ch5.xhtml"]):to_be(true)
+        expect(seen["OEBPS/Images/map.png"]):to_be(true)
+        expect(books:whole(BOOK.ref)):to_be(false) -- ch4 may still come
+    end)
+
+    it("five failures in a row stop the rest; auth stops it at once", function()
+        for _, case in ipairs({ { Err.new("network", "down"), 5 }, { Err.new("auth", "expired"), 1 } }) do
+            local fail = {}
+            for _, path in ipairs({
+                "OEBPS/Images/cover.png",
+                "OEBPS/Text/ch2.xhtml",
+                "OEBPS/Text/ch3.xhtml",
+                "OEBPS/Text/ch4.xhtml",
+                "OEBPS/Text/ch5.xhtml",
+                "OEBPS/Images/map.png",
+            }) do
+                fail[path] = case[1]
+            end
+            local p = service({ fail = fail })
+            local books, clock = make(p)
+            open(books, clock)
+            clock:advance(2)
+            expect(#p.calls):to_be(3 + case[2])
+        end
+    end)
+
+    it("test_rest_order", function()
+        local p = service()
+        local books, clock = make(p)
+        open(books, clock)
+        clock:advance(2)
+        local rest = {}
+        for i = 4, #p.calls do
+            rest[#rest + 1] = p.calls[i]
+        end
+        expect(rest):to_equal({
+            "OEBPS/Images/cover.png",
+            "OEBPS/Text/ch2.xhtml",
+            "OEBPS/Text/ch3.xhtml",
+            "OEBPS/Text/ch4.xhtml",
+            "OEBPS/Text/ch5.xhtml",
+            "OEBPS/Images/map.png",
+        })
+    end)
+
+    it("test_denied_is_value", function()
+        local p = service({ describe = Err.new("denied", "HTTP 403") })
+        local books, clock = make(p)
+        local got = open(books, clock)
+        expect(got.file):to_be_nil()
+        expect(got.err.kind):to_be("denied")
+        expect(books:whole(BOOK.ref)):to_be(false)
+    end)
+
+    it("test_reopen_reuses_parts", function()
+        local dir = tmp.dir()
+        local p = service({ fail = { ["OEBPS/Text/ch4.xhtml"] = Err.new("network", "reset") } })
+        local books, clock = make(p, dir)
+        open(books, clock)
+        clock:advance(2)
+        local again = service()
+        local books2, clock2 = make(again, dir)
+        local got = open(books2, clock2)
+        clock2:advance(2)
+        expect(got.err):to_be_nil()
+        expect(again.describes):to_be(0)
+        expect(again.opened_with):to_equal({ document = "doc-book-01" })
+        expect(again.calls):to_equal({ "OEBPS/Text/ch4.xhtml" })
+        expect(books2:whole(BOOK.ref)):to_be(true)
+    end)
+
+    it("test_one_job_per_book", function()
+        local p = service()
+        local books, clock = make(p)
+        local answers = 0
+        for _ = 1, 2 do
+            books:open(BOOK, function(file)
+                if file then
+                    answers = answers + 1
+                end
+            end)
+        end
+        clock:advance(1)
+        expect(answers):to_be(2)
+        expect(p.describes):to_be(1)
+    end)
+end)

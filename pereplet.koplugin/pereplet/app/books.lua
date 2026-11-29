@@ -1,0 +1,473 @@
+-- Books on the device, for sources "in parts" (core/provider.lua): the parts as files, an EPUB
+-- built from them with stubs for chapters still to come, and the rest fetched in the background.
+--
+--   <dir>/<provider>/<id>/parts/...   the files of the book, by their path inside the EPUB
+--   book.json    what the book is made of (written once, when it is first described)
+--   missing.json files the service does not have (404), not asked for again
+--   book.epub    what the reader opens;  epub.json: its stubs
+--   book.epub.next, next.json         a newer build, put in place by swap() when the reader can
+--   whole        every file is here: the book opens without network
+--
+-- Each file has one writer, so the app and its jobs never write the same file at once.
+-- Events: book_parts(ref) (a file arrived), book_whole(ref).
+local Assemble = require("pereplet.core.epub.assemble")
+local Book = require("pereplet.core.book")
+local Err = require("pereplet.core.err")
+local Opf = require("pereplet.core.epub.opf")
+local Paths = require("pereplet.core.epub.paths")
+local Zip = require("pereplet.core.epub.zip")
+
+local Books = {}
+Books.__index = Books
+
+local FORMAT = 1
+local MAX_FAILURES = 5
+local FIRST_DOCS = 4
+local TIMEOUT = 120 -- seconds without news from a job
+
+-- deps: app (providers, jobs, events, scheduler), dir, fs, json (core Json).
+function Books.new(deps)
+    return setmetatable({
+        app = deps.app,
+        dir = deps.dir,
+        fs = deps.fs,
+        json = deps.json,
+        state = {}, -- ref -> { waiters = {cb}, rest = bool }
+    }, Books)
+end
+
+local function safe(s)
+    return (tostring(s):gsub("[^%w%-_]", "_"))
+end
+
+function Books:base(ref)
+    local provider, id = Book.parse_ref(ref)
+    return self.dir .. "/" .. safe(provider) .. "/" .. safe(id)
+end
+
+function Books:file(ref)
+    return self:base(ref) .. "/book.epub"
+end
+
+function Books:read_json(path)
+    if not self.fs:exists(path) then
+        return nil
+    end
+    local data = self.fs:read(path)
+    return data and self.json:decode(data) or nil
+end
+
+function Books:write_json(path, t)
+    local data = assert(self.json:encode(t))
+    self.fs:mkdir_p(path:match("^(.*)/"))
+    assert(self.fs:write(path .. ".tmp", data))
+    assert(self.fs:rename(path .. ".tmp", path))
+end
+
+local function stubs_of(t)
+    local out = {}
+    for _, pair in ipairs(type(t) == "table" and t.stubs or {}) do
+        out[pair[1]] = pair[2]
+    end
+    return out
+end
+
+local function stubs_list(map)
+    local out = {}
+    for i, path in pairs(map) do
+        out[#out + 1] = { i, path }
+    end
+    table.sort(out, function(a, b)
+        return a[1] < b[1]
+    end)
+    return out
+end
+
+function Books:whole(ref)
+    return self.fs:exists(self:base(ref) .. "/whole")
+end
+
+-- The stubs of book.epub: { [spine_index] = path }.
+function Books:stubs(ref)
+    return stubs_of(self:read_json(self:base(ref) .. "/epub.json"))
+end
+
+-- Puts book.epub.next in place (the reader reloads after this). Returns the stubs now.
+function Books:swap(ref)
+    local base = self:base(ref)
+    if self.fs:exists(base .. "/book.epub.next") then
+        self.fs:rename(base .. "/book.epub.next", base .. "/book.epub")
+        self.fs:rename(base .. "/next.json", base .. "/epub.json")
+    end
+    return self:stubs(ref)
+end
+
+-- Below: work done inside jobs. -------------------------------------------------------------
+
+local function part(base, path)
+    return base .. "/parts/" .. path
+end
+
+function Books:has(base, path)
+    return self.fs:exists(part(base, path))
+end
+
+function Books:save(base, path, data)
+    local full = part(base, path)
+    self.fs:mkdir_p(full:match("^(.*)/"))
+    assert(self.fs:write(full .. ".tmp", data))
+    assert(self.fs:rename(full .. ".tmp", full))
+end
+
+local function container_for(opf)
+    return '<?xml version="1.0" encoding="UTF-8"?>\n'
+        .. '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+        .. '<rootfiles><rootfile full-path="'
+        .. opf
+        .. '" media-type="application/oebps-package+xml"/></rootfiles></container>\n'
+end
+
+-- First sight of a book: what it is made of, into book.json; the description files into parts.
+function Books:describe(base, p, book)
+    local src = p.open(book.id)
+    local d, err = src.describe()
+    if not d then
+        return nil, err
+    end
+    local opf_path = Paths.resolve(nil, Opf.rootfile(d.container))
+    local opf = opf_path and Opf.parse(d.opf, opf_path)
+    if not opf or #opf.spine == 0 then
+        return nil, Err.new("invalid", "the book's OPF is not usable")
+    end
+    local meta = {
+        format = FORMAT,
+        provider = book.provider,
+        id = book.id,
+        state = d.state,
+        opf = opf_path,
+        spine = {},
+        docs = {},
+        files = {},
+        css = {},
+        cover = opf.cover and opf.items[opf.cover].path or nil,
+    }
+    for _, id in ipairs(opf.order) do
+        local item = opf.items[id]
+        meta.files[#meta.files + 1] = item.path
+        if Opf.is_document(item) then
+            meta.docs[item.path] = true
+        end
+        if item.media_type == "text/css" then
+            meta.css[#meta.css + 1] = item.path
+        end
+    end
+    for _, id in ipairs(opf.spine) do
+        meta.spine[#meta.spine + 1] = opf.items[id].path
+    end
+    self:save(base, "META-INF/container.xml", d.container or container_for(opf_path))
+    self:save(base, opf_path, d.opf)
+    if opf.ncx then
+        meta.ncx = opf.items[opf.ncx].path
+        if d.ncx then
+            self:save(base, meta.ncx, d.ncx)
+        end
+    end
+    self:write_json(base .. "/book.json", meta)
+    return meta, src
+end
+
+-- Fetches a part unless it is here. Returns true, or nil, Err.
+function Books:ensure(base, src, path)
+    if self:has(base, path) then
+        return true
+    end
+    local data, err = src.fetch(path)
+    if not data then
+        return nil, err
+    end
+    self:save(base, path, data)
+    return true
+end
+
+-- The stylesheets and the first pictures a chapter names, as paths inside the book.
+local function needs(html, from, files)
+    local known, out = {}, {}
+    for _, f in ipairs(files) do
+        known[f] = true
+    end
+    local function add(href)
+        local path = Paths.resolve(from, href)
+        if path and known[path] then
+            out[#out + 1] = path
+        end
+    end
+    for tag in html:gmatch("<link%s[^>]*>") do
+        if tag:lower():find("stylesheet", 1, true) then
+            add(tag:match("href%s*=%s*[\"']([^\"']+)"))
+        end
+    end
+    -- <img src> in HTML, <image href> (xlink:href) in SVG: the first three, in order.
+    local pictures = {}
+    for at, tag in html:gmatch("()(<img%s[^>]*>)") do
+        pictures[#pictures + 1] = { at, tag:match("src%s*=%s*[\"']([^\"']+)") }
+    end
+    for at, tag in html:gmatch("()(<image%s[^>]*>)") do
+        pictures[#pictures + 1] = { at, tag:match("href%s*=%s*[\"']([^\"']+)") }
+    end
+    table.sort(pictures, function(a, b)
+        return a[1] < b[1]
+    end)
+    for i = 1, math.min(3, #pictures) do
+        add(pictures[i][2])
+    end
+    return out
+end
+
+-- Writes `name` (book.epub or book.epub.next) from the parts, its stubs into `state_name`.
+function Books:build(base, meta, name, state_name)
+    local plan = Assemble.plan(meta, function(path)
+        return self:has(base, path)
+    end)
+    local tmp = base .. "/" .. name .. ".tmp"
+    local f = assert(self.fs:open(tmp, "wb"))
+    local zip = Zip.writer(function(s)
+        assert(f:write(s))
+    end)
+    for _, e in ipairs(plan.entries) do
+        zip:add(e.name, e.data or e.stub or assert(self.fs:read(part(base, e.from))))
+    end
+    zip:close()
+    f:close()
+    assert(self.fs:rename(tmp, base .. "/" .. name))
+    self:write_json(base .. "/" .. state_name, { stubs = stubs_list(plan.stubs) })
+    return plan.stubs
+end
+
+-- The open job: the description, the chapter to open at, its styles and first pictures.
+function Books:prepare(book)
+    local base = self:base(book.ref)
+    local p = self.app.providers:get(book.provider)
+    local meta = self:read_json(base .. "/book.json")
+    local src, err
+    if type(meta) == "table" and meta.format == FORMAT then
+        src = p.open(book.id, meta.state)
+    else
+        meta, src = self:describe(base, p, book)
+        if not meta then
+            return nil, src
+        end
+    end
+    if not meta.target then
+        local first
+        for i, path in ipairs(meta.spine) do
+            if meta.docs[path] then
+                local ok, ferr = self:ensure(base, src, path)
+                if not ok then
+                    return nil, ferr
+                end
+                first = first or i
+                if Assemble.has_text(self.fs:read(part(base, path))) then
+                    meta.target = i
+                    break
+                end
+                if i - first + 1 >= FIRST_DOCS then
+                    break
+                end
+            end
+        end
+        meta.target = meta.target or first or 1
+        self:write_json(base .. "/book.json", meta)
+    end
+    local target = meta.spine[meta.target]
+    local ok
+    ok, err = self:ensure(base, src, target)
+    if not ok then
+        return nil, err
+    end
+    for _, path in ipairs(needs(self.fs:read(part(base, target)), target, meta.files)) do
+        ok, err = self:ensure(base, src, path)
+        if not ok and err.kind == "auth" then
+            return nil, err
+        end
+    end
+    self:build(base, meta, "book.epub", "epub.json")
+    return { file = base .. "/book.epub" }
+end
+
+-- The rest job: everything else, nearest to the reader first.
+function Books:fetch_rest(ref, report)
+    local base = self:base(ref)
+    local meta = self:read_json(base .. "/book.json")
+    if type(meta) ~= "table" then
+        return nil, Err.new("invalid", "no book.json")
+    end
+    local p = self.app.providers:get(meta.provider)
+    local src = p.open(meta.id, meta.state)
+    local missing = self:read_json(base .. "/missing.json") or {}
+    local order, seen = {}, {}
+    local function want(path)
+        if path and not seen[path] then
+            seen[path] = true
+            order[#order + 1] = path
+        end
+    end
+    for _, path in ipairs(meta.css) do
+        want(path)
+    end
+    want(meta.cover)
+    local target = meta.target or 1
+    for i = target, #meta.spine do
+        if meta.docs[meta.spine[i]] then
+            want(meta.spine[i])
+        end
+    end
+    for i = target - 1, 1, -1 do
+        if meta.docs[meta.spine[i]] then
+            want(meta.spine[i])
+        end
+    end
+    for _, path in ipairs(meta.files) do
+        want(path)
+    end
+    local fetched, failures = 0, 0
+    for _, path in ipairs(order) do
+        if not missing[path] and not self:has(base, path) then
+            local data, err = src.fetch(path)
+            if data then
+                self:save(base, path, data)
+                fetched, failures = fetched + 1, 0
+                report(fetched)
+            elseif err.kind == "not_found" then
+                missing[path] = true
+                self:write_json(base .. "/missing.json", missing)
+            elseif err.kind == "auth" or err.kind == "denied" then
+                return nil, err
+            else
+                failures = failures + 1
+                if failures >= MAX_FAILURES then
+                    break
+                end
+            end
+        end
+    end
+    local complete = true
+    for _, path in ipairs(meta.files) do
+        if not missing[path] and not self:has(base, path) then
+            complete = false
+        end
+    end
+    if fetched > 0 or complete then
+        self:build(base, meta, "book.epub.next", "next.json")
+    end
+    if complete then
+        self.fs:write(base .. "/whole", "1\n")
+    end
+    return { complete = complete, fetched = fetched }
+end
+
+-- On the UI loop. ---------------------------------------------------------------------------
+
+function Books:later(fn)
+    self.app.scheduler:next_tick(fn)
+end
+
+-- cb(file) or cb(nil, Err). A book that is here whole opens without a job and without network.
+function Books:open(book, cb)
+    local ref = book.ref
+    local st = self.state[ref] or {}
+    self.state[ref] = st
+    if st.waiters then
+        st.waiters[#st.waiters + 1] = cb
+        return
+    end
+    local file = self:file(ref)
+    if self:whole(ref) then
+        self:swap(ref)
+        if next(self:stubs(ref)) == nil and self.fs:exists(file) then
+            return self:later(function()
+                cb(file)
+            end)
+        end
+    end
+    if not self.app.providers:get(book.provider) then
+        return self:later(function()
+            cb(nil, Err.new("invalid", "no service " .. tostring(book.provider)))
+        end)
+    end
+    st.waiters = { cb }
+    self.app.jobs:submit({
+        name = "book.open." .. ref,
+        timeout = TIMEOUT,
+        fn = function()
+            return self:prepare(book)
+        end,
+        on_done = function(res, err)
+            local waiters = st.waiters
+            st.waiters = nil
+            for _, w in ipairs(waiters) do
+                if res then
+                    w(res.file)
+                else
+                    w(nil, err)
+                end
+            end
+            if res and not self:whole(ref) then
+                self:rest(ref)
+            end
+        end,
+    })
+end
+
+function Books:rest(ref)
+    local st = self.state[ref] or {}
+    self.state[ref] = st
+    if st.rest then
+        return
+    end
+    st.rest = true
+    self.app.jobs:submit({
+        name = "book.rest." .. ref,
+        timeout = TIMEOUT,
+        fn = function(_, report)
+            return self:fetch_rest(ref, report)
+        end,
+        on_progress = function()
+            self.app.events:emit("book_parts", ref)
+        end,
+        on_done = function(res)
+            st.rest = false
+            if res and res.fetched > 0 then
+                self.app.events:emit("book_parts", ref)
+            end
+            if res and res.complete then
+                self.app.events:emit("book_whole", ref)
+            end
+        end,
+    })
+end
+
+-- A newer build from what is here, without network; cb(stubs of it).
+function Books:rebuild(ref, cb)
+    local base = self:base(ref)
+    self.app.jobs:submit({
+        name = "book.build." .. ref,
+        timeout = TIMEOUT,
+        fn = function()
+            local meta = self:read_json(base .. "/book.json")
+            if type(meta) ~= "table" then
+                return nil, Err.new("invalid", "no book.json")
+            end
+            return { stubs = stubs_list(self:build(base, meta, "book.epub.next", "next.json")) }
+        end,
+        on_done = function(res, err)
+            cb(res and stubs_of(res) or nil, err)
+        end,
+    })
+end
+
+-- Whether the part at `path` of the book is on the device (a stub's chapter has come).
+function Books:arrived(ref, path)
+    return self:has(self:base(ref), path)
+end
+
+return Books
