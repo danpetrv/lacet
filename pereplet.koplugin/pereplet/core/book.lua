@@ -47,6 +47,9 @@ function Book.new(f)
     if f.shelf_state ~= nil and not SHELF[f.shelf_state] then
         return invalid("book shelf_state " .. tostring(f.shelf_state))
     end
+    if f.read_at ~= nil and type(f.read_at) ~= "number" then
+        return invalid("book read_at " .. tostring(f.read_at))
+    end
     return {
         ref = Book.ref(f.provider, f.id),
         provider = f.provider,
@@ -59,6 +62,8 @@ function Book.new(f)
         shelf_state = f.shelf_state,
         progress = f.progress,
         in_library = f.in_library == true,
+        read_at = f.read_at, -- unix time it was last opened, anywhere
+        downloaded = f.downloaded == true, -- its file is on the device
         series = f.series,
         extra = f.extra or {},
     }

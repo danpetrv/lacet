@@ -1,10 +1,12 @@
 -- What every provider must do. Each provider's spec calls this with a function that makes
 -- a fresh, signed-in provider (backed by recorded answers or a mock server).
+-- opts.positions = false: the provider does not keep positions yet (Yandex until step 2b).
 local Book = require("pereplet.core.book")
 local Err = require("pereplet.core.err")
 local Provider = require("pereplet.core.provider")
 
-return function(make_provider)
+return function(make_provider, opts)
+    opts = opts or {}
     it("has every required field", function()
         local ok, missing = Provider.check(make_provider())
         expect(ok):to_be(true)
@@ -49,6 +51,10 @@ return function(make_provider)
             expect(Err.is(err)):to_be(true)
         end
     end)
+
+    if opts.positions == false then
+        return
+    end
 
     it("keeps a pushed position", function()
         local p = make_provider()

@@ -37,6 +37,20 @@ describe("Book.new", function()
         expect(b.title):to_be("Задача трех тел")
         expect(b.authors):to_equal({})
         expect(b.in_library):to_be(false)
+        expect(b.downloaded):to_be(false)
+        expect(b.read_at):to_be_nil()
+    end)
+
+    it("keeps when it was last read and whether it is on the device", function()
+        local f = valid()
+        f.read_at, f.downloaded = 1764400000, true
+        local b = assert(Book.new(f))
+        expect(b.read_at):to_be(1764400000)
+        expect(b.downloaded):to_be(true)
+        f.read_at = "yesterday"
+        local bad, err = Book.new(f)
+        expect(bad):to_be_nil()
+        expect(err.kind):to_be("invalid")
     end)
 
     it("defaults kind to book", function()

@@ -1,0 +1,72 @@
+-- A Yandex library card (the book on someone's shelf, with their state and progress) as a
+-- Book. The card's own uuid is kept in extra: later steps change the card through it.
+local Book = require("pereplet.core.book")
+local Err = require("pereplet.core.err")
+
+local Cards = {}
+
+local function authors(b)
+    local out = {}
+    if type(b.authors_objects) == "table" and #b.authors_objects > 0 then
+        for _, a in ipairs(b.authors_objects) do
+            if type(a) == "table" and type(a.name) == "string" then
+                out[#out + 1] = {
+                    name = a.name,
+                    ref = type(a.uuid) == "string" and ("yandex:author:" .. a.uuid) or nil,
+                }
+            end
+        end
+    elseif type(b.authors) == "string" then
+        for name in b.authors:gmatch("[^,]+") do
+            name = name:match("^%s*(.-)%s*$")
+            if name ~= "" then
+                out[#out + 1] = { name = name }
+            end
+        end
+    end
+    return out
+end
+
+local function shelf_state(card, percent)
+    if card.state == "finished" then
+        return "finished"
+    end
+    -- A book begun here may stay "pending" at Yandex: it is being read all the same.
+    if card.state == "reading" or (percent or 0) > 0 then
+        return "reading"
+    end
+    return "want"
+end
+
+-- Returns Book; nil for an episode of a serial (the serial stands for it); nil, Err for
+-- something that is not a card.
+function Cards.to_book(card)
+    if type(card) ~= "table" or type(card.book) ~= "table" then
+        return nil, Err.new("invalid", "a card without a book")
+    end
+    local b = card.book
+    if b.parent_uuid ~= nil then
+        return nil
+    end
+    local percent
+    if type(card.progress) == "number" then
+        percent = math.max(0, math.min(100, math.floor(card.progress)))
+    end
+    local cover = type(b.cover) == "table" and (b.cover.large or b.cover.small) or nil
+    return Book.new({
+        provider = "yandex",
+        id = b.uuid,
+        title = b.title,
+        authors = authors(b),
+        cover = type(cover) == "string" and { url = cover } or nil,
+        kind = b.source_type == "serial" and "serial" or "book",
+        access = "subscription",
+        shelf_state = shelf_state(card, percent),
+        progress = percent and { percent = percent } or nil,
+        read_at = type(card.accessed_at) == "number" and card.accessed_at or nil,
+        in_library = true,
+        extra = { card = card.uuid },
+    })
+end
+
+return Cards
