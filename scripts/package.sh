@@ -38,6 +38,7 @@ mkdir -p "$PLUGIN/launcher"
 for f in run.sh apply-update.sh seed.lua settings.seed.lua; do
     cp "$REPO/kual/pereplet/$f" "$PLUGIN/launcher/"
 done
+cp "$REPO/scriptlet/pereplet.sh" "$PLUGIN/launcher/"
 
 (cd "$PLUGIN" && tar -cf "$OUT/pereplet-update.tar" .)
 DIGEST=$(sha256sum "$OUT/pereplet-update.tar" | cut -d' ' -f1)

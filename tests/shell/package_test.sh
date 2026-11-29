@@ -31,6 +31,7 @@ done
 for f in run.sh apply-update.sh seed.lua settings.seed.lua; do
     cmp -s "$PL/launcher/$f" "$REPO/kual/pereplet/$f" && pass "plugin carries launcher/$f" || fail "launcher/$f"
 done
+cmp -s "$PL/launcher/pereplet.sh" "$REPO/scriptlet/pereplet.sh" && pass "plugin carries the shortcut" || fail "launcher/pereplet.sh"
 [ -f "$PL/main.lua" ] && [ -f "$PL/pereplet/core/book.lua" ] && pass "plugin code in place" || fail "plugin code missing"
 
 M="$d/out/manifest.json"

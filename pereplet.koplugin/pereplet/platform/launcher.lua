@@ -8,15 +8,17 @@ local Launcher = {}
 
 Launcher.FILES = { "seed.lua", "settings.seed.lua", "apply-update.sh", "run.sh" }
 
--- opts: from (plugin's launcher dir), to (extension dir), files (in order), fs.
+-- opts: from (plugin's launcher dir), to (extension dir), files (in order), fs,
+-- only_existing (refresh files that are there, create none).
 -- Returns the list of copied files, or nil, Err at the first failure.
 function Launcher.install(opts)
     local fs, copied = opts.fs, {}
     for _, name in ipairs(opts.files or Launcher.FILES) do
         local src = opts.from .. "/" .. name
+        local dst = opts.to .. "/" .. name
         local data = fs:exists(src) and fs:read(src)
-        if data then
-            local dst = opts.to .. "/" .. name
+        -- only_existing: refresh, never create (the user may have removed it on purpose)
+        if data and (not opts.only_existing or fs:exists(dst)) then
             if fs:read(dst) ~= data then
                 local tmp = dst .. ".new"
                 local ok, err = fs:write(tmp, data)

@@ -103,13 +103,21 @@ function Pereplet:init()
         app:start()
         local ext = os.getenv("PEREPLET_DIR")
         if AppMode.enabled() and ext then
+            local log = function(msg)
+                logger.warn("pereplet:", msg)
+            end
+            Launcher.attach(
+                app.events,
+                { from = PLUGIN_DIR .. "/launcher", to = ext, fs = Fs.new(), log = log }
+            )
+            -- The shortcut among the books (its cover too), if the user keeps one.
             Launcher.attach(app.events, {
                 from = PLUGIN_DIR .. "/launcher",
-                to = ext,
+                to = ext .. "/../../documents",
+                files = { "pereplet.sh" },
+                only_existing = true,
                 fs = Fs.new(),
-                log = function(msg)
-                    logger.warn("pereplet:", msg)
-                end,
+                log = log,
             })
         end
     end

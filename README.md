@@ -69,6 +69,7 @@ sh scripts/bootstrap-luajit.sh                     # LuaJIT into .tools/
 .tools/luajit/bin/luajit tests/run.lua             # unit and contract tests
 for t in tests/shell/*_test.sh; do sh "$t"; done   # start-up, updates, packaging
 bun test tests/release                             # release notes script
+bun scripts/cover/make-cover.ts                    # shortcut cover (scripts/cover/cover.svg) into scriptlet/pereplet.sh
 sh tests/ui/run.sh <koreader-linux>/lib/koreader /tmp/ui   # real KOReader under xvfb (needs bun)
 ```
 
@@ -85,4 +86,6 @@ publishes a GitHub release with notes built from the commits.
 
 ## License
 
-[MIT](LICENSE).
+[MIT](LICENSE). Icons from [Lucide](https://lucide.dev) (ISC, see
+`pereplet.koplugin/pereplet/icons/LICENSE.lucide`); the cover uses PT Serif (SIL OFL, see
+`scripts/cover/fonts/OFL.txt`).
