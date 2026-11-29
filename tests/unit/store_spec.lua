@@ -75,4 +75,21 @@ describe("Store", function()
         expect(ok):to_be_nil()
         expect(err.kind):to_be("invalid")
     end)
+
+    it("each write has a temporary file of its own (the app and a job may write one file at once)", function()
+        local fs = tmp.fs()
+        local names = {}
+        local write = fs.write
+        fs.write = function(self, path, data)
+            names[#names + 1] = path
+            return write(self, path, data)
+        end
+        local s = make(fs)
+        s:write("accounts.json", { a = 1 })
+        s:write("accounts.json", { a = 2 })
+        expect(#names):to_be(2)
+        expect(names[1] ~= names[2]):to_be(true)
+        expect(names[1]:find(s:path("accounts.json") .. ".tmp", 1, true) == 1):to_be(true)
+        expect(s:read("accounts.json")):to_equal({ a = 2 })
+    end)
 end)

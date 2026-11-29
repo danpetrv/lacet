@@ -1,6 +1,8 @@
 -- JSON files under one root directory. A write never leaves a half-written file: it goes to
--- "<name>.tmp" first and is renamed over the old one, so a power cut keeps the old version.
+-- "<name>.tmp.<random>" first and is renamed over the old one, so a power cut keeps the old
+-- version. The random part keeps two writers (the app and a job, a copy of it) apart.
 local Err = require("pereplet.core.err")
+local Random = require("pereplet.infra.random")
 
 local Store = {}
 Store.__index = Store
@@ -54,7 +56,11 @@ function Store:write(rel, value)
     if not ok then
         return nil, Err.new("io", err or ("cannot create " .. dir))
     end
-    local tmp = path .. ".tmp"
+    local tmp = path
+        .. ".tmp."
+        .. Random.bytes(4):gsub(".", function(c)
+            return string.format("%02x", c:byte())
+        end)
     ok, err = self.fs:write(tmp, data)
     if ok then
         ok, err = self.fs:rename(tmp, path)
