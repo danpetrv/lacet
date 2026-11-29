@@ -24,6 +24,13 @@ jobs:
         run: .tools/luajit/bin/luajit tests/run.lua
       - name: Shell tests
         run: for t in tests/shell/*_test.sh; do sh "$t" || exit 1; done
+      - name: Busybox
+        run: sudo apt-get update && sudo apt-get install -y busybox
+      - name: Shell tests under busybox, as on the Kindle
+        run: |
+          bb="$RUNNER_TEMP/busybox" && mkdir -p "$bb" && busybox --install -s "$bb"
+          for s in kual/pereplet/*.sh scriptlet/*.sh; do busybox sh -n "$s" || exit 1; done
+          for t in tests/shell/*_test.sh; do PATH="$bb:$PATH" busybox sh "$t" || exit 1; done
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4 # pin; keep in sync with release.yml

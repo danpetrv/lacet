@@ -6,6 +6,7 @@ REPO=$(CDPATH='' cd "$(dirname "$0")/../.." && pwd)
 APPLY="$REPO/kual/pereplet/apply-update.sh"
 fails=0
 pass() { echo "ok   $1"; }
+skip() { echo "skip $1"; }
 fail() { echo "FAIL $1"; fails=$((fails + 1)); }
 
 # A fresh extension with the given installed version; prints its dir.
@@ -92,6 +93,27 @@ d=$(ext 0.1.0); echo 0.2.0 > "$(U "$d")/bad"; stage "$d" 0.2.0; apply "$d"
 [ "$(installed "$d")" = 0.1.0 ] && pass "a bad version is not installed again" || fail "bad installed"
 rm -rf "$d"
 
+# A step file that lost its content (an interrupted write) is finished forward, never rolled back.
+d=$(ext 0.1.0); stage "$d" 0.2.0; apply "$d"; u=$(U "$d"); : > "$u/step"; apply "$d"
+[ "$(installed "$d")" = 0.2.0 ] && [ ! -f "$u/bad" ] && [ ! -f "$u/step" ] && pass "empty step: no rollback" || fail "empty step: $(installed "$d"), bad=$(cat "$u/bad" 2>/dev/null)"
+rm -rf "$d"
+
+# Stubs on PATH: a busybox shell runs its own applets and never looks at them.
+stubs_work() {
+    t=$(mktemp -d)
+    mkdir "$t/bin" && printf '#!/bin/sh\ntouch "%s/hit"\n' "$t" > "$t/bin/sync" && chmod +x "$t/bin/sync"
+    PATH="$t/bin:$PATH" sh -c sync
+    [ -f "$t/hit" ]
+    r=$?
+    rm -rf "$t"
+    return $r
+}
+if ! stubs_work; then
+    skip "sync and failing renames: this shell ignores stubs on PATH (busybox applets)"
+    [ $fails -eq 0 ] && echo "apply_test: all passed" || echo "apply_test: $fails failed"
+    exit $fails
+fi
+
 # Every write and move of the journal reaches the disk: sync is called (a stub counts calls).
 d=$(ext 0.1.0); stage "$d" 0.2.0; mkdir -p "$d/bin"
 printf '#!/bin/sh\necho x >> "%s/synced"\n' "$d" > "$d/bin/sync"; chmod +x "$d/bin/sync"
@@ -99,10 +121,6 @@ PATH="$d/bin:$PATH" PEREPLET_DIR=$d KO_HOME=$d/home sh "$APPLY"
 [ "$(wc -l < "$d/synced" 2>/dev/null || echo 0)" -ge 3 ] && pass "the swap is synced to disk" || fail "sync called $(cat "$d/synced" 2>/dev/null | wc -l) times"
 rm -rf "$d"
 
-# A step file that lost its content (an interrupted write) is finished forward, never rolled back.
-d=$(ext 0.1.0); stage "$d" 0.2.0; apply "$d"; u=$(U "$d"); : > "$u/step"; apply "$d"
-[ "$(installed "$d")" = 0.2.0 ] && [ ! -f "$u/bad" ] && [ ! -f "$u/step" ] && pass "empty step: no rollback" || fail "empty step: $(installed "$d"), bad=$(cat "$u/bad" 2>/dev/null)"
-rm -rf "$d"
 
 # mv_failing DIR PATTERN: a mv that refuses to move onto a target matching PATTERN.
 mv_failing() {
