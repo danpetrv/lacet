@@ -1,0 +1,301 @@
+local Updater = require("pereplet.platform.updater")
+local Jobs = require("pereplet.infra.jobs")
+local JobsSync = require("pereplet.infra.jobs_sync")
+local Http = require("pereplet.infra.http")
+local Clock = require("support.clock")
+local tmp = require("support.tmp")
+local json = require("support.json")
+
+local DIGEST = string.rep("ab", 32)
+local URL = "https://github.com/me/pereplet/releases/latest/download"
+
+local function manifest(over)
+    local m = { version = "0.2.0", koreader = "v2026.07.1", sha256 = DIGEST, files = { "main.lua", "_meta.lua", "pereplet/VERSION" } }
+    for k, v in pairs(over or {}) do
+        m[k] = v
+    end
+    return m
+end
+
+-- A plugin archive the fake unpack "extracts": writes the given files into dest.
+local function plugin_files(version, missing)
+    local files = {
+        ["main.lua"] = "return {}",
+        ["_meta.lua"] = "return {}",
+        ["pereplet/VERSION"] = version .. "\n",
+    }
+    if missing then
+        files[missing] = nil
+    end
+    return files
+end
+
+local function setup(opts)
+    opts = opts or {}
+    local clock = Clock.new()
+    local dir = tmp.dir()
+    local served = {
+        [URL .. "/manifest.json"] = { 200, {}, json.encode(opts.manifest or manifest()) },
+        [URL .. "/pereplet-update.tar"] = { 200, {}, opts.archive or "ARCHIVE" },
+    }
+    local http = Http.new({
+        transport = function(req)
+            local r = served[req.url]
+            if not r then
+                return nil, "refused"
+            end
+            return r[1], r[2], r[3]
+        end,
+    })
+    local u = Updater.new({
+        http = http,
+        jobs = Jobs.new({ runner = JobsSync.new(), scheduler = clock, clock = clock }),
+        json = json,
+        fs = tmp.fs(),
+        version = opts.version or "0.1.0",
+        koreader = "v2026.07.1",
+        releases_url = URL,
+        dir = dir,
+        sha256 = function(data)
+            return data == (opts.archive or "ARCHIVE") and DIGEST or string.rep("00", 32)
+        end,
+        unpack = function(_, dest)
+            for path, body in pairs(opts.files or plugin_files("0.2.0")) do
+                local full = dest .. "/" .. path
+                os.execute("mkdir -p '" .. full:match("^(.*)/") .. "'")
+                tmp.write(full, body)
+            end
+            return true
+        end,
+    })
+    return u, clock, dir
+end
+
+describe("Updater.decide", function()
+    local state = { version = "0.1.0", koreader = "v2026.07.1" }
+
+    it("decide download for a newer version", function()
+        expect(Updater.decide(manifest(), state)):to_be("download")
+    end)
+
+    it("decide none for the same or older version", function()
+        expect(Updater.decide(manifest({ version = "0.1.0" }), state)):to_be("none")
+        expect(Updater.decide(manifest({ version = "0.0.9" }), state)):to_be("none")
+    end)
+
+    it("decide none for the version that failed here before", function()
+        expect(Updater.decide(manifest(), { version = "0.1.0", koreader = "v2026.07.1", bad = "0.2.0" })):to_be("none")
+    end)
+
+    it("decide manual when the release needs another KOReader", function()
+        expect(Updater.decide(manifest({ koreader = "v2027.01" }), state)):to_be("manual")
+    end)
+
+    it("decide none on a development build, which has no version", function()
+        expect(Updater.decide(manifest(), { version = "dev", koreader = "v2026.07.1" })):to_be("none")
+    end)
+end)
+
+describe("Updater.validate", function()
+    it("accepts a full manifest", function()
+        expect(Updater.validate(manifest())):to_be(true)
+    end)
+
+    it("validate rejects bad sha", function()
+        local ok, err = Updater.validate(manifest({ sha256 = "xyz" }))
+        expect(ok):to_be_nil()
+        expect(err.kind):to_be("invalid")
+    end)
+
+    it("rejects a bad version, a missing KOReader or file list", function()
+        expect((Updater.validate(manifest({ version = "latest" })))):to_be_nil()
+        expect((Updater.validate(manifest({ koreader = 5 })))):to_be_nil()
+        expect((Updater.validate(manifest({ files = {} })))):to_be_nil()
+        expect((Updater.validate(manifest({ files = { "../evil" } })))):to_be_nil()
+        expect((Updater.validate("nope"))):to_be_nil()
+    end)
+end)
+
+describe("Updater check and download", function()
+    it("check fetches and validates the manifest", function()
+        local u, clock = setup()
+        local got
+        u:check(function(m, err)
+            got = { m = m, err = err }
+        end)
+        clock:advance(1)
+        expect(got.err):to_be_nil()
+        expect(got.m.version):to_be("0.2.0")
+    end)
+
+    it("download stages the new version and marks it ready", function()
+        local u, clock, dir = setup()
+        local got
+        u:download(manifest(), function(ok, err)
+            got = { ok = ok, err = err }
+        end)
+        clock:advance(1)
+        expect(got.err):to_be_nil()
+        expect(got.ok):to_be(true)
+        expect(tmp.read(dir .. "/pending/ready")):to_be("0.2.0\n")
+        expect(tmp.read(dir .. "/pending/main.lua")):to_be("return {}")
+        expect(tmp.read(dir .. "/staging/main.lua")):to_be_nil()
+    end)
+
+    it("download digest mismatch", function()
+        local u, clock, dir = setup()
+        local got
+        u:download(manifest({ sha256 = string.rep("cd", 32) }), function(ok, err)
+            got = { ok = ok, err = err }
+        end)
+        clock:advance(1)
+        expect(got.ok):to_be_nil()
+        expect(got.err.kind):to_be("invalid")
+        expect(tmp.read(dir .. "/pending/ready")):to_be_nil()
+    end)
+
+    it("stage rejects missing files", function()
+        local u, clock, dir = setup({ files = plugin_files("0.2.0", "_meta.lua") })
+        local got
+        u:download(manifest(), function(ok, err)
+            got = { ok = ok, err = err }
+        end)
+        clock:advance(1)
+        expect(got.ok):to_be_nil()
+        expect(got.err.detail:find("_meta.lua", 1, true) ~= nil):to_be(true)
+        expect(tmp.read(dir .. "/pending/ready")):to_be_nil()
+    end)
+
+    it("stage rejects an archive whose VERSION disagrees with the manifest", function()
+        local u, clock = setup({ files = plugin_files("0.3.0") })
+        local got
+        u:download(manifest(), function(ok, err)
+            got = { ok = ok, err = err }
+        end)
+        clock:advance(1)
+        expect(got.ok):to_be_nil()
+        expect(got.err.kind):to_be("invalid")
+    end)
+
+    it("stage rejects a main.lua that does not load", function()
+        local files = plugin_files("0.2.0")
+        files["main.lua"] = "return {"
+        local u, clock = setup({ files = files })
+        local got
+        u:download(manifest(), function(ok, err)
+            got = { ok = ok, err = err }
+        end)
+        clock:advance(1)
+        expect(got.ok):to_be_nil()
+        expect(got.err.detail:find("main.lua", 1, true) ~= nil):to_be(true)
+    end)
+end)
+
+describe("Updater confirmation", function()
+    it("confirm on healthy: a trial version becomes the version", function()
+        local u, _, dir = setup()
+        tmp.write(dir .. "/trial", "0.2.0\n")
+        expect(u:confirm()):to_be("0.2.0")
+        expect(tmp.read(dir .. "/trial")):to_be_nil()
+        expect(u:confirm()):to_be_nil()
+    end)
+
+    it("confirm on clean exit is the same call: nothing left to roll back", function()
+        local u, _, dir = setup()
+        tmp.write(dir .. "/trial", "0.2.0\n")
+        u:confirm()
+        expect(tmp.read(dir .. "/trial")):to_be_nil()
+    end)
+
+    it("reads the version that failed here before", function()
+        local u, _, dir = setup()
+        expect(u:state().bad):to_be_nil()
+        tmp.write(dir .. "/bad", "0.2.0\n")
+        expect(u:state().bad):to_be("0.2.0")
+        expect(u:state().version):to_be("0.1.0")
+    end)
+end)
+
+describe("Updater.attach", function()
+    local Events = require("pereplet.core.events")
+
+    local function attached(opts)
+        local u, clock, dir = setup(opts)
+        local events, notes = Events.new(), {}
+        local online = true
+        u:attach(events, {
+            online = function()
+                return online
+            end,
+            notify = function(text)
+                notes[#notes + 1] = text
+            end,
+            now = function()
+                return clock:now()
+            end,
+        })
+        return { u = u, clock = clock, dir = dir, events = events, notes = notes, offline = function()
+            online = false
+        end }
+    end
+
+    it("confirm on healthy, and says which version is now installed", function()
+        local t = attached()
+        tmp.write(t.dir .. "/trial", "0.1.0\n")
+        t.events:emit("healthy")
+        expect(tmp.read(t.dir .. "/trial")):to_be_nil()
+        expect(t.notes[1]):to_be("Установлена версия 0.1.0")
+    end)
+
+    it("confirm on clean exit", function()
+        local t = attached()
+        tmp.write(t.dir .. "/trial", "0.1.0\n")
+        t.events:emit("exit", true)
+        expect(tmp.read(t.dir .. "/trial")):to_be_nil()
+    end)
+
+    it("an unclean exit confirms nothing", function()
+        local t = attached()
+        tmp.write(t.dir .. "/trial", "0.1.0\n")
+        t.events:emit("exit", false)
+        expect(tmp.read(t.dir .. "/trial")):to_be("0.1.0\n")
+    end)
+
+    it("a healthy start online checks, downloads and says it will install next time", function()
+        local t = attached()
+        t.events:emit("healthy")
+        t.clock:advance(1)
+        expect(tmp.read(t.dir .. "/pending/ready")):to_be("0.2.0\n")
+        expect(t.notes[#t.notes]):to_be("Скачана версия 0.2.0: она установится при следующем запуске")
+    end)
+
+    it("checks at most once a day", function()
+        local t = attached({ manifest = manifest({ version = "0.1.0" }) })
+        t.events:emit("healthy")
+        t.clock:advance(1)
+        local first = tmp.read(t.dir .. "/checked")
+        expect(first ~= nil):to_be(true)
+        t.u:maybe_check()
+        t.clock:advance(3600)
+        expect(tmp.read(t.dir .. "/checked")):to_be(first)
+        t.clock:advance(86400)
+        t.u:maybe_check()
+        expect(tmp.read(t.dir .. "/checked") ~= first):to_be(true)
+    end)
+
+    it("does not turn Wi-Fi on for a check", function()
+        local t = attached()
+        t.offline()
+        t.events:emit("healthy")
+        t.clock:advance(1)
+        expect(tmp.read(t.dir .. "/checked")):to_be_nil()
+    end)
+
+    it("a release for another KOReader is announced, not downloaded", function()
+        local t = attached({ manifest = manifest({ koreader = "v2027.01" }) })
+        t.events:emit("healthy")
+        t.clock:advance(1)
+        expect(tmp.read(t.dir .. "/pending/ready")):to_be_nil()
+        expect(t.notes[#t.notes]):to_be("Вышла версия 0.2.0: её нужно установить заново, вручную")
+    end)
+end)

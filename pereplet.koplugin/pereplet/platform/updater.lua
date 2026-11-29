@@ -1,0 +1,261 @@
+-- Updates over the air from the project's GitHub releases. The app only downloads and stages
+-- a new version (in a background job); apply-update.sh puts it in place on the next start,
+-- and this module confirms it once the new version has shown it works.
+--
+-- A release carries manifest.json { version, koreader, sha256, files } and the plugin as
+-- pereplet-update.tar.
+local Err = require("pereplet.core.err")
+local Version = require("pereplet.core.version")
+
+local Updater = {}
+Updater.__index = Updater
+
+local MAX_ARCHIVE = 20 * 1024 * 1024
+
+local function safe_path(p)
+    if type(p) ~= "string" or p == "" or p:sub(1, 1) == "/" then
+        return false
+    end
+    for part in p:gmatch("[^/]+") do
+        if part == ".." then
+            return false
+        end
+    end
+    return true
+end
+
+function Updater.validate(m)
+    if type(m) ~= "table" then
+        return nil, Err.new("invalid", "manifest is not an object")
+    end
+    if not Version.parse(m.version) then
+        return nil, Err.new("invalid", "manifest version " .. tostring(m.version))
+    end
+    if type(m.koreader) ~= "string" or m.koreader == "" then
+        return nil, Err.new("invalid", "manifest without koreader")
+    end
+    if type(m.sha256) ~= "string" or not m.sha256:match("^%x+$") or #m.sha256 ~= 64 then
+        return nil, Err.new("invalid", "manifest sha256")
+    end
+    if type(m.files) ~= "table" or #m.files == 0 then
+        return nil, Err.new("invalid", "manifest without files")
+    end
+    for _, f in ipairs(m.files) do
+        if not safe_path(f) then
+            return nil, Err.new("invalid", "manifest file " .. tostring(f))
+        end
+    end
+    return true
+end
+
+-- state: { version, koreader, bad } -> "none" | "manual" | "download"
+function Updater.decide(m, state)
+    if not Version.parse(state.version) or not Version.newer(m.version, state.version) then
+        return "none"
+    end
+    if m.version == state.bad then
+        return "none"
+    end
+    if m.koreader ~= state.koreader then
+        -- The release needs another KOReader: only a full reinstall brings it.
+        return "manual"
+    end
+    return "download"
+end
+
+-- deps: http, jobs, json (codec with encode/decode), fs, version, koreader, releases_url,
+-- dir (the update directory), sha256(data) -> hex, unpack(tar_path, dest) -> true | nil, msg.
+function Updater.new(deps)
+    local self = setmetatable({}, Updater)
+    for k, v in pairs(deps) do
+        self[k] = v
+    end
+    self.unpack = self.unpack
+        or function(tar, dest)
+            local code = os.execute("tar -xf '" .. tar .. "' -C '" .. dest .. "' 2>/dev/null")
+            if code ~= 0 and code ~= true then
+                return nil, "tar failed: " .. tostring(code)
+            end
+            return true
+        end
+    return self
+end
+
+local function read_line(fs, path)
+    local s = fs:exists(path) and fs:read(path)
+    return s and s:match("^%s*(.-)%s*$") or nil
+end
+
+function Updater:state()
+    return { version = self.version, koreader = self.koreader, bad = read_line(self.fs, self.dir .. "/bad") }
+end
+
+function Updater:check(cb)
+    local http, json, url = self.http, self.json, self.releases_url .. "/manifest.json"
+    self.jobs:submit({
+        name = "update-check",
+        timeout = 60,
+        fn = function()
+            local res, err = http:request({ url = url, max_bytes = 64 * 1024 })
+            if not res then
+                return nil, err
+            end
+            if res.status ~= 200 then
+                return nil, Err.new("server", "manifest: HTTP " .. res.status)
+            end
+            local m = json.decode(res.body)
+            local ok, verr = Updater.validate(m)
+            if not ok then
+                return nil, verr
+            end
+            return m
+        end,
+        on_done = cb,
+    })
+end
+
+-- Downloads, checks and stages the plugin of manifest m into <dir>/pending.
+function Updater:download(m, cb)
+    local self_ = self
+    self.jobs:submit({
+        name = "update-download",
+        timeout = 600,
+        fn = function()
+            return self_:fetch_and_stage(m)
+        end,
+        on_done = cb,
+    })
+end
+
+local function rm_rf(path)
+    os.execute("rm -rf '" .. path .. "'")
+end
+
+function Updater:fetch_and_stage(m)
+    local ok, err = Updater.validate(m)
+    if not ok then
+        return nil, err
+    end
+    local res
+    res, err = self.http:request({ url = self.releases_url .. "/pereplet-update.tar", max_bytes = MAX_ARCHIVE })
+    if not res then
+        return nil, err
+    end
+    if res.status ~= 200 then
+        return nil, Err.new("server", "archive: HTTP " .. res.status)
+    end
+    if self.sha256(res.body):lower() ~= m.sha256:lower() then
+        return nil, Err.new("invalid", "archive digest does not match the manifest")
+    end
+    local fs, dir = self.fs, self.dir
+    local staging, tar = dir .. "/staging", dir .. "/pereplet-update.tar"
+    rm_rf(staging)
+    rm_rf(dir .. "/pending")
+    local made, merr = fs:mkdir_p(staging)
+    if not made then
+        return nil, Err.new("io", merr)
+    end
+    local wrote, werr = fs:write(tar, res.body)
+    if not wrote then
+        return nil, Err.new("io", werr)
+    end
+    local unpacked, uerr = self.unpack(tar, staging)
+    fs:remove(tar)
+    if not unpacked then
+        rm_rf(staging)
+        return nil, Err.new("io", uerr)
+    end
+    -- A digest that matches does not prove the disk took every file.
+    for _, f in ipairs(m.files) do
+        if not fs:exists(staging .. "/" .. f) then
+            rm_rf(staging)
+            return nil, Err.new("io", "missing after unpacking: " .. f)
+        end
+    end
+    if read_line(fs, staging .. "/pereplet/VERSION") ~= m.version then
+        rm_rf(staging)
+        return nil, Err.new("invalid", "archive VERSION differs from the manifest")
+    end
+    if not loadfile(staging .. "/main.lua") then
+        rm_rf(staging)
+        return nil, Err.new("invalid", "main.lua of the new version does not load")
+    end
+    local moved, mverr = fs:rename(staging, dir .. "/pending")
+    if not moved then
+        rm_rf(staging)
+        return nil, Err.new("io", mverr)
+    end
+    local marked, rerr = fs:write(dir .. "/pending/ready", m.version .. "\n")
+    if not marked then
+        return nil, Err.new("io", rerr)
+    end
+    return true
+end
+
+local DAY = 24 * 60 * 60
+
+-- Hooks the updater to the app's events. opts: online() (cheap, never turns Wi-Fi on),
+-- notify(text), now() (seconds).
+function Updater:attach(events, opts)
+    self.opts = opts
+    events:on("healthy", function()
+        local version = self:confirm()
+        if version then
+            opts.notify("Установлена версия " .. version)
+        end
+        self:maybe_check()
+    end)
+    events:on("exit", function(clean)
+        if clean then
+            self:confirm()
+        end
+    end)
+end
+
+-- Once a day, if the network is already up: look for a release and stage it.
+function Updater:maybe_check()
+    local opts = self.opts
+    if not opts.online() then
+        return
+    end
+    local path = self.dir .. "/checked"
+    local now = opts.now()
+    local last = tonumber(read_line(self.fs, path) or "")
+    if last and now - last < DAY then
+        return
+    end
+    self.fs:mkdir_p(self.dir)
+    self.fs:write(path, tostring(now) .. "\n")
+    self:check(function(m, err)
+        if not m then
+            print("pereplet: update check failed: " .. tostring(err))
+            return
+        end
+        local what = Updater.decide(m, self:state())
+        if what == "download" then
+            self:download(m, function(ok, derr)
+                if ok then
+                    opts.notify("Скачана версия " .. m.version .. ": она установится при следующем запуске")
+                else
+                    print("pereplet: update download failed: " .. tostring(derr))
+                end
+            end)
+        elseif what == "manual" then
+            opts.notify("Вышла версия " .. m.version .. ": её нужно установить заново, вручную")
+        end
+    end)
+end
+
+-- The running version works: nothing for the next start to roll back.
+-- Returns the confirmed version, or nil if there was nothing on trial.
+function Updater:confirm()
+    local path = self.dir .. "/trial"
+    local version = read_line(self.fs, path)
+    if not version then
+        return nil
+    end
+    self.fs:remove(path)
+    return version
+end
+
+return Updater

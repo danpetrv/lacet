@@ -1,0 +1,108 @@
+#!/bin/sh
+# Puts a downloaded version of the plugin in place before KOReader starts, and takes it back
+# if it never proved itself. Every move is a rename, and the step about to happen is written
+# down first, so a power cut at any point is finished on the next start.
+#
+# In $KO_HOME/pereplet/update:
+#   pending/   the new version, complete once pending/ready (its version) exists
+#   previous/  the version before the last swap
+#   trial      a swapped-in version that has not yet shown it works (the app removes it)
+#   bad        a version that failed here; it is not installed again
+#   step       old-out | new-in | back: the move in progress
+DIR=${PEREPLET_DIR:-/mnt/us/extensions/pereplet}
+KO_HOME=${KO_HOME:-$DIR/home}
+P="$DIR/koreader/plugins/pereplet.koplugin"
+U="$KO_HOME/pereplet/update"
+[ -d "$U" ] || exit 0
+
+# newer A B: A is a release version greater than B (B may be anything, such as "dev").
+newer() {
+    awk -v a="$1" -v b="$2" 'BEGIN {
+        if (a !~ /^[0-9]+\.[0-9]+\.[0-9]+$/) exit 1
+        if (b !~ /^[0-9]+\.[0-9]+\.[0-9]+$/) exit 0
+        split(a, x, "."); split(b, y, ".")
+        for (i = 1; i <= 3; i++) {
+            if (x[i] + 0 > y[i] + 0) exit 0
+            if (x[i] + 0 < y[i] + 0) exit 1
+        }
+        exit 1
+    }'
+}
+
+# The new version goes in; the old one is already in previous/.
+move_new_in() {
+    if [ ! -d "$U/pending" ]; then
+        # Nothing to put in: bring the old one back.
+        [ -d "$P" ] || mv "$U/previous" "$P"
+        rm -f "$U/trial" "$U/step"
+        return
+    fi
+    cat "$U/pending/ready" > "$U/trial" 2>/dev/null
+    echo new-in > "$U/step"
+    mv "$U/pending" "$P" || mv "$U/previous" "$P"
+    rm -f "$P/ready" "$U/step"
+}
+
+# The version on trial failed: the previous one comes back.
+roll_back() {
+    echo back > "$U/step"
+    if [ -d "$P" ]; then
+        rm -rf "$U/failed"
+        mv "$P" "$U/failed"
+    fi
+    mv "$U/previous" "$P"
+    [ -f "$U/trial" ] && mv "$U/trial" "$U/bad"
+    rm -rf "$U/failed"
+    rm -f "$U/step"
+}
+
+# 1. Finish a move a power cut interrupted. A swap finished here has not run yet, so it is
+# not taken for one that failed.
+step=$(cat "$U/step" 2>/dev/null)
+case $step in
+    old-out)
+        if [ -d "$P" ]; then
+            rm -rf "$U/previous"
+            mv "$P" "$U/previous"
+        fi
+        move_new_in
+        ;;
+    new-in)
+        if [ ! -d "$P" ]; then
+            if [ -d "$U/pending" ]; then mv "$U/pending" "$P"; else mv "$U/previous" "$P"; fi
+        fi
+        rm -f "$P/ready" "$U/step"
+        ;;
+    back)
+        if [ -d "$U/previous" ]; then
+            roll_back
+        else
+            [ -f "$U/trial" ] && mv "$U/trial" "$U/bad"
+            rm -rf "$U/failed"
+            rm -f "$U/step"
+        fi
+        ;;
+esac
+
+# 2. The version on trial never confirmed it works: take it back.
+if [ -f "$U/trial" ] && [ "$step" != old-out ] && [ "$step" != new-in ]; then
+    if [ -d "$U/previous" ]; then
+        roll_back
+    else
+        rm -f "$U/trial"
+    fi
+fi
+
+# 3. A complete, newer, not-known-bad download goes in.
+[ -d "$U/pending" ] || exit 0
+version=$(cat "$U/pending/ready" 2>/dev/null)
+installed=$(cat "$P/pereplet/VERSION" 2>/dev/null)
+if [ -z "$version" ] || [ ! -f "$U/pending/pereplet/VERSION" ] ||
+    [ "$version" = "$(cat "$U/bad" 2>/dev/null)" ] || ! newer "$version" "${installed:-none}"; then
+    rm -rf "$U/pending"
+    exit 0
+fi
+rm -rf "$U/previous"
+echo old-out > "$U/step"
+mv "$P" "$U/previous"
+move_new_in

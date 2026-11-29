@@ -8,7 +8,12 @@ local App = require("pereplet.app.app")
 local AppMode = require("pereplet.platform.appmode")
 local Fs = require("pereplet.infra.fs")
 local Jobs = require("pereplet.infra.jobs")
+local Http = require("pereplet.infra.http")
+local HttpKo = require("pereplet.infra.http_ko")
 local Launcher = require("pereplet.platform.launcher")
+local NetworkMgr = require("ui/network/manager")
+local Notification = require("ui/widget/notification")
+local Updater = require("pereplet.platform.updater")
 local logger = require("logger")
 local JobsFork = require("pereplet.infra.jobs_fork")
 local Json = require("pereplet.core.json")
@@ -40,13 +45,47 @@ local function build()
         clock = scheduler,
         mem_ok = Memory.checker(),
     })
-    return App.new({
+    local version = read_line(PLUGIN_DIR .. "/pereplet/VERSION") or "dev"
+    local app = App.new({
         scheduler = scheduler,
         clock = scheduler,
         jobs = jobs,
         store = store,
-        version = read_line(PLUGIN_DIR .. "/pereplet/VERSION") or "dev",
+        version = version,
     })
+    -- Updates only in the app: in someone's own KOReader nothing would put them in place.
+    local override = os.getenv("PEREPLET_UPDATE_URL")
+    local releases = override or read_line(PLUGIN_DIR .. "/pereplet/RELEASES")
+    if AppMode.enabled() and releases then
+        local updater = Updater.new({
+            http = Http.new({
+                transport = HttpKo.transport,
+                user_agent = "Pereplet/" .. version,
+                allow_local = override ~= nil,
+            }),
+            jobs = jobs,
+            json = require("rapidjson"),
+            fs = fs,
+            version = version,
+            koreader = read_line(PLUGIN_DIR .. "/pereplet/KOREADER"),
+            releases_url = releases,
+            dir = root .. "/update",
+            sha256 = function(data)
+                return require("ffi/sha2").sha256(data)
+            end,
+        })
+        updater:attach(app.events, {
+            online = function()
+                return NetworkMgr:isConnected()
+            end,
+            notify = function(text)
+                UIManager:show(Notification:new({ text = text }))
+            end,
+            now = os.time,
+        })
+        app.updater = updater
+    end
+    return app
 end
 
 local Pereplet = WidgetContainer:extend({
