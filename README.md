@@ -8,8 +8,16 @@ the reading position synced both ways and with search and showcases right on the
 
 The app's interface is in Russian.
 
-> **Work in progress.** The skeleton is done: the app installs, starts and updates itself over
-> the air, but shows no books yet. What comes next is below.
+> **Work in progress.** The app installs, updates itself over the air, signs in to Yandex Books
+> and shows your library (reading, all books, finished, with covers). Opening books comes next;
+> the rest of the plan is below.
+
+## Signing in to Yandex Books
+
+Settings → «Аккаунт» → «Яндекс Книги» → «Войти». The Kindle shows a QR code: scan it with the
+phone camera, sign in to Yandex there, and type the code Yandex shows on the phone. The session
+renews itself; if it ever ends, the library stays on screen and the settings say «Сессия
+истекла».
 
 ## What it will do
 
@@ -46,7 +54,7 @@ after that brings the previous one back.
 ## Privacy
 
 Everything stays on the Kindle, in `extensions/pereplet/home`: settings, downloaded books and
-the sign-in data of the services. For LitRes this includes the session and the password, so
+the sign-in data of the services (`pereplet/accounts.json`: the Yandex tokens). For LitRes this includes the session and the password, so
 that the app can sign in again by itself. The Kindle's drive is FAT32 and has no file
 permissions: anyone who connects the Kindle to a computer can read these files.
 
@@ -74,6 +82,10 @@ sh tests/ui/run.sh <koreader-linux>/lib/koreader /tmp/ui   # real KOReader under
 ```
 
 ## Releasing
+
+The package needs the Yandex OAuth client id: CI takes it from the `YANDEX_CLIENT_ID` secret
+(register your own app at oauth.yandex.ru for a fork). Without it `scripts/package.sh` stops,
+unless `PEREPLET_ALLOW_NO_CLIENT_ID=1` (a package that cannot sign in to Yandex).
 
 Commit subjects follow `feat:` / `fix:` / `docs:` / `ci:` / `build:`. A release is a tag:
 
