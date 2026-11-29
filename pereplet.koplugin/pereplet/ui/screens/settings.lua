@@ -1,6 +1,6 @@
 -- «Настройки». For now: the heading, the version, and the power button that closes the app
 -- (in app mode KOReader's own menus are out of sight, so this is the way out).
-local IconButton = require("ui/widget/iconbutton")
+local IconButton = require("pereplet.ui.kit.iconbutton")
 local Screen = require("device").screen
 local Placeholder = require("pereplet.ui.screens.placeholder")
 
@@ -9,10 +9,8 @@ return {
     build = function(ctx, width, height)
         local size = Screen:scaleBySize(36)
         local power = IconButton:new({
-            icon = "exit",
-            width = size,
-            height = size,
-            show_parent = ctx.shell,
+            name = "power",
+            size = size,
             callback = function()
                 ctx.shell:close_app()
             end,

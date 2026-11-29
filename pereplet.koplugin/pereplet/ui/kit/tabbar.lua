@@ -1,12 +1,72 @@
--- The bottom tabs: Библиотека · Витрины · Поиск · Настройки. The selected one is bold.
+-- The bottom tabs: Библиотека · Витрины · Поиск · Настройки, an icon over a caption.
+-- The selected one is black and bold, the others grey.
 local Blitbuffer = require("ffi/blitbuffer")
-local Button = require("ui/widget/button")
+local CenterContainer = require("ui/widget/container/centercontainer")
+local Device = require("device")
+local Font = require("ui/font")
 local Geom = require("ui/geometry")
+local GestureRange = require("ui/gesturerange")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
+local ImageWidget = require("ui/widget/imagewidget")
+local InputContainer = require("ui/widget/container/inputcontainer")
 local LineWidget = require("ui/widget/linewidget")
 local Size = require("ui/size")
+local TextWidget = require("ui/widget/textwidget")
 local VerticalGroup = require("ui/widget/verticalgroup")
+local VerticalSpan = require("ui/widget/verticalspan")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
+
+local ICONS = (debug.getinfo(1, "S").source:match("^@(.*)/ui/kit/[^/]*$") or ".") .. "/icons"
+
+local Cell = InputContainer:extend({
+    tab = nil,
+    selected = false,
+    width = nil,
+    callback = nil,
+})
+
+function Cell:init()
+    local screen = Device.screen
+    local side = screen:scaleBySize(30)
+    local icon = ImageWidget:new({
+        file = ICONS .. "/tab." .. self.tab.id .. (self.selected and "" or ".idle") .. ".svg",
+        width = side,
+        height = side,
+        alpha = true,
+    })
+    local caption = TextWidget:new({
+        text = self.tab.text,
+        face = Font:getFace("cfont", 14),
+        bold = self.selected,
+        fgcolor = self.selected and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_DARK_GRAY,
+    })
+    local content = VerticalGroup:new({
+        VerticalSpan:new({ width = Size.padding.default }),
+        icon,
+        VerticalSpan:new({ width = Size.padding.small }),
+        caption,
+        VerticalSpan:new({ width = Size.padding.default }),
+    })
+    self.dimen = Geom:new({ w = self.width, h = content:getSize().h })
+    self[1] = CenterContainer:new({ dimen = self.dimen:copy(), content })
+    self.ges_events = {
+        TapTab = {
+            GestureRange:new({
+                ges = "tap",
+                range = function()
+                    return self.dimen
+                end,
+            }),
+        },
+    }
+end
+
+function Cell:onTapTab()
+    if self.callback then
+        self.callback()
+    end
+    return true
+end
 
 local TabBar = WidgetContainer:extend({
     tabs = nil, -- { { id = "library", text = "Библиотека" }, ... }
@@ -20,17 +80,10 @@ function TabBar:init()
     local row = HorizontalGroup:new({})
     local cell = math.floor(self.width / #self.tabs)
     for _, tab in ipairs(self.tabs) do
-        local selected = tab.id == self.selected
-        row[#row + 1] = Button:new({
-            text = tab.text,
+        row[#row + 1] = Cell:new({
+            tab = tab,
+            selected = tab.id == self.selected,
             width = cell,
-            bordersize = 0,
-            margin = 0,
-            padding = Size.padding.large,
-            text_font_bold = selected,
-            text_font_size = 16,
-            fgcolor = selected and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_DARK_GRAY,
-            show_parent = self.show_parent,
             callback = function()
                 if self.on_select then
                     self.on_select(tab.id)
