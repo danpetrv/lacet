@@ -8,6 +8,7 @@ local Accounts = require("pereplet.app.accounts")
 local Books = require("pereplet.app.books")
 local View = require("pereplet.reader.view")
 local Session = require("pereplet.reader.session")
+local SyncView = require("pereplet.reader.sync_view")
 local App = require("pereplet.app.app")
 local AppMode = require("pereplet.platform.appmode")
 local Covers = require("pereplet.app.covers")
@@ -34,6 +35,7 @@ local Json = require("pereplet.core.json")
 local Memory = require("pereplet.infra.memory")
 local Scheduler = require("pereplet.infra.scheduler")
 local Store = require("pereplet.infra.store")
+local Sync = require("pereplet.app.sync")
 
 local PLUGIN_DIR = debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$") or "."
 
@@ -117,6 +119,7 @@ local function build()
     app.library = Library.new({ app = app })
     app.accounts = Accounts.new({ app = app })
     app.books = Books.new({ app = app, dir = root .. "/books", fs = fs, json = json })
+    app.sync = Sync.new({ app = app, store = store })
     app.covers = Covers.new({
         app = app,
         -- No service's credentials ever go with this one.
@@ -215,8 +218,14 @@ function Pereplet:onReaderReady()
         app.reading_view = nil
     end
     -- Only the app's books get its reading screen: someone's own books stay KOReader's.
+    if app.reading_sync then
+        app.reading_sync:close()
+        app.reading_sync = nil
+    end
     if app.reading_session then
         app.reading_view = View.attach(self.ui, { app = app, session = app.reading_session })
+        app.reading_sync =
+            SyncView.attach(self.ui, { app = app, session = app.reading_session, view = app.reading_view })
     end
     if app.shell and UIManager:isWidgetShown(app.shell) then
         UIManager:close(app.shell)
@@ -236,6 +245,10 @@ function Pereplet:onPageUpdate()
     if s and s.ui == self.ui then
         s:check()
     end
+    local sync = self.app.reading_sync
+    if sync and sync.ui == self.ui then
+        sync:turned()
+    end
 end
 
 function Pereplet:onCloseDocument()
@@ -248,6 +261,11 @@ function Pereplet:onCloseDocument()
     if v and v.ui == self.ui then
         v:close()
         self.app.reading_view = nil
+    end
+    local sync = self.app.reading_sync
+    if sync and sync.ui == self.ui then
+        sync:close()
+        self.app.reading_sync = nil
     end
 end
 

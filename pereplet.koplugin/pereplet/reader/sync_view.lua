@@ -1,0 +1,133 @@
+-- The reading position of an app's book in KOReader's reader. Every page turn goes to the
+-- outbox (app/sync.lua) as the CFI of the page's first character and of the next page's. On
+-- opening and on waking up the service's position is read: a book with no place here goes
+-- there silently; if someone moved it elsewhere, far from here, the reader is asked
+-- «Перейти туда?». Either answer makes that position the agreed one.
+local ConfirmBox = require("ui/widget/confirmbox")
+local UIManager = require("ui/uimanager")
+
+local Positions = require("pereplet.app.positions")
+
+local SyncView = {}
+SyncView.__index = SyncView
+
+-- ui: the ReaderUI; opts: app (sync, books, events), session (reader/session.lua), view
+-- (reader/view.lua, for the percent). Nil if the app has no sync.
+function SyncView.attach(ui, opts)
+    local app = opts.app
+    if not (app.sync and opts.session) then
+        return nil
+    end
+    local self = setmetatable({
+        ui = ui,
+        app = app,
+        view = opts.view,
+        ref = opts.session.ref,
+        -- KOReader keeps the place of a book it has open before: none means it is new here.
+        has_local = ui.doc_settings:readSetting("last_xpointer") ~= nil,
+        tokens = {},
+    }, SyncView)
+    app.sync:begin(self.ref)
+    self.tokens[1] = app.events:on("resume", function()
+        self:check()
+    end)
+    self:check()
+    return self
+end
+
+function SyncView:ratio()
+    if self.view then
+        return self.view:place()
+    end
+    local doc = self.ui.document
+    return doc:getCurrentPage() / math.max(1, doc:getPageCount())
+end
+
+-- A page turn: where the page starts and where the next one does.
+function SyncView:turned()
+    if self.closed then
+        return
+    end
+    local doc = self.ui.document
+    local page, pages = doc:getCurrentPage(), doc:getPageCount()
+    local next_xp = page < pages and doc:getPageXPointer(page + 1) or nil
+    local cfi = Positions.to_cfi(self.app.books, self.ref, doc:getXPointer(), next_xp)
+    if cfi then
+        self.app.sync:put(self.ref, { cfi = cfi, percent = math.floor(self:ratio() * 100 + 0.5) })
+    end
+end
+
+function SyncView:go(xp)
+    self.ui.rolling:onGotoXPointer(xp, xp)
+end
+
+-- The service's position against this one.
+function SyncView:check()
+    self.app.sync:pull(self.ref, function(server)
+        if self.closed or not (server and server.start) then
+            return
+        end
+        local there = Positions.to_xpointer(self.app.books, self.ref, server.start)
+        if not there then
+            return
+        end
+        local doc = self.ui.document
+        local apart = math.abs((doc:getPageFromXPointer(there) or 0) - doc:getCurrentPage())
+        local choice = self.app.sync:choice(self.ref, server.start, self.has_local, apart)
+        if choice == "go" then
+            self:go(there)
+            self.app.sync:agree(self.ref, server.start, "go")
+        elseif choice == "ask" then
+            self:ask(server, there)
+        else
+            self.app.sync:agree(self.ref, server.start, "stay")
+        end
+        self.has_local = true
+    end)
+end
+
+function SyncView:ask(server, there)
+    if self.box then
+        UIManager:close(self.box)
+    end
+    local here = math.floor(self:ratio() * 100 + 0.5)
+    local text = "Эту книгу читали на другом устройстве. Там "
+        .. math.floor((server.percent or 0) + 0.5)
+        .. "%, здесь "
+        .. here
+        .. "%. Перейти туда?"
+    self.box = ConfirmBox:new({
+        text = text,
+        ok_text = "Перейти",
+        cancel_text = "Остаться",
+        ok_callback = function()
+            self.box = nil
+            self:go(there)
+            self.app.sync:agree(self.ref, server.start, "go")
+        end,
+        cancel_callback = function()
+            self.box = nil
+            self.app.sync:agree(self.ref, server.start, "stay")
+        end,
+    })
+    UIManager:show(self.box)
+end
+
+-- The book closes: what was read goes now.
+function SyncView:close()
+    if self.closed then
+        return
+    end
+    self.closed = true
+    for _, token in ipairs(self.tokens) do
+        self.app.events:off(token)
+    end
+    self.tokens = {}
+    if self.box then
+        UIManager:close(self.box)
+        self.box = nil
+    end
+    self.app.sync:send(self.ref)
+end
+
+return SyncView
