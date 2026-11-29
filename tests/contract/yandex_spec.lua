@@ -51,6 +51,7 @@ describe("Yandex provider", function()
         expect(p.id):to_be("yandex")
         expect(p.title):to_be("Яндекс Книги")
         expect(p.badge):to_be("Я")
+        expect(p.title_genitive):to_be("Яндекс Книг")
     end)
 
     it("the whole library at once: 12 books, the serial's episode hidden", function()

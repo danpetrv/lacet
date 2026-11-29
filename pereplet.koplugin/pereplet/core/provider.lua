@@ -2,6 +2,7 @@
 -- beyond them it lists in `capabilities` (a set), and screens show only those.
 --
 --   id, title, badge                      "litres", "Литрес", "Л"
+--   title_genitive (optional)             "Литреса", for «Выйти из …?»
 --   account()                             -> object with state() "signed_in" | "signed_out" and sign-in/out
 --   library(cursor, report)               -> { items = {Book}, next = cursor|nil } | nil, Err
 --                                            (report(n), optional: progress while it reads)

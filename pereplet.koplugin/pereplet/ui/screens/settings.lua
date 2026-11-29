@@ -21,6 +21,10 @@ local PAD = 24
 
 local Settings = { title = "Настройки", listens = { account_changed = true, signed_out = true } }
 
+function Settings.sign_out_question(p)
+    return "Выйти из " .. (p.title_genitive or p.title) .. "?"
+end
+
 -- What a tap on a row does; the UI scenarios call these too.
 Settings.actions = {}
 
@@ -37,7 +41,7 @@ function Settings.actions.sign_out(ctx, id, confirm)
         return go()
     end
     UIManager:show(ConfirmBox:new({
-        text = "Выйти из " .. p.title .. "?",
+        text = Settings.sign_out_question(p),
         ok_text = "Выйти",
         ok_callback = go,
     }))

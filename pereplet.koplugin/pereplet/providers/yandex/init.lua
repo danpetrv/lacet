@@ -50,7 +50,13 @@ function Yandex.new(deps)
         return credentials:clear(ID)
     end
 
-    local p = { id = ID, title = "Яндекс Книги", badge = "Я", capabilities = {} }
+    local p = {
+        id = ID,
+        title = "Яндекс Книги",
+        title_genitive = "Яндекс Книг",
+        badge = "Я",
+        capabilities = {},
+    }
 
     function p.account()
         return account

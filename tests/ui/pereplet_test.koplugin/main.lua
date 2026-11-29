@@ -394,6 +394,8 @@ scenarios[#scenarios + 1] = {
     run = function(done)
         local res, err = pcall(function()
             app().shell:show("settings")
+            local question = settings_screen().sign_out_question(app().providers:get("yandex"))
+            check(question == "Выйти из Яндекс Книг?", question)
             settings_screen().actions.sign_out(ctx(), "yandex", false)
             check(app().providers:get("yandex").account():state() == "signed_out", "still signed in")
             check(app().credentials:get("yandex") == nil, "credentials kept")
