@@ -44,7 +44,12 @@ if grep -q '^TOGGLED_SERVICES="' "$KO_SH" 2>/dev/null; then
     if cmp -s "$KO_SH" "$KO_SH.new"; then
         rm -f "$KO_SH.new"
     else
-        cat "$KO_SH.new" > "$KO_SH" && rm -f "$KO_SH.new"
+        # Replaced by a rename, never rewritten in place: a power cut here must not leave
+        # KOReader's start script cut short.
+        chmod +x "$KO_SH.new"
+        sync
+        mv -f "$KO_SH.new" "$KO_SH"
+        sync
     fi
 fi
 
