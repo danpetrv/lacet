@@ -4,6 +4,7 @@ local Device = require("device")
 local FrameContainer = require("ui/widget/container/framecontainer")
 local Geom = require("ui/geometry")
 local InputContainer = require("ui/widget/container/inputcontainer")
+local Notification = require("ui/widget/notification")
 local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
 
@@ -43,7 +44,20 @@ function Shell:init()
             end
         end)
     end
+    -- A session that ended by itself is news the person must hear, whatever screen is up.
+    self.app.events:on("signed_out", function(id)
+        local p = self.app.providers:get(id)
+        self:notify(
+            (p and p.title or id)
+                .. ": сессия истекла. Войдите снова в Настройках"
+        )
+    end)
     self:build()
+end
+
+function Shell:notify(text)
+    self.last_notice = text
+    UIManager:show(Notification:new({ text = text }))
 end
 
 function Shell:top()

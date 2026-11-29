@@ -80,6 +80,66 @@ local function expired_providers(app)
     return out
 end
 
+local function button(text, callback)
+    return Button:new({ text = text, text_font_size = 18, radius = Base.px(8), callback = callback })
+end
+
+-- What an empty library says: why it is empty, and what to do about it.
+local function empty_lines(ctx, signed, expired)
+    local app = ctx.app
+    local open_settings = function()
+        ctx.shell:show("settings")
+    end
+    if #expired > 0 then
+        return {
+            Base.text(expired[1].title .. ": сессия истекла", 18),
+            Base.gap(Base.px(20)),
+            button("Войти снова", open_settings),
+        }
+    end
+    if not signed then
+        return {
+            Base.text("Войдите в " .. service_names(app) .. " в Настройках", 18),
+            Base.gap(Base.px(20)),
+            button("Открыть настройки", open_settings),
+        }
+    end
+    if app.library:refreshing() then
+        return { Base.text("Загружаем библиотеку…", 18, { color = Base.GREY }) }
+    end
+    for _, p in ipairs(app.providers:connected()) do
+        local err = app.library:last_error(p.id)
+        if err then
+            return {
+                Base.text("Не удалось загрузить библиотеку", 18),
+                Base.gap(Base.px(8)),
+                Base.text(
+                    err.kind == "network" and "Нет связи. Проверьте Wi-Fi"
+                        or "Сервис не отвечает, попробуйте позже",
+                    15,
+                    {
+                        color = Base.GREY,
+                    }
+                ),
+                Base.gap(Base.px(20)),
+                button("Повторить", function()
+                    app.library:refresh({ force = true })
+                    ctx.shell:refresh()
+                end),
+            }
+        end
+    end
+    return {
+        Base.text("Здесь пока пусто", 18),
+        Base.gap(Base.px(8)),
+        Base.text(
+            "Книги, добавленные в телефоне, появятся здесь",
+            15,
+            { color = Base.GREY }
+        ),
+    }
+end
+
 local function build(ctx, width, height)
     local app = ctx.app
     local heading = FrameContainer:new({
@@ -93,44 +153,15 @@ local function build(ctx, width, height)
     local shelves = app.library and app.library:shelves() or { reading = {}, all = {}, finished = {} }
     local signed = #app.providers:connected() > 0 or #expired_providers(app) > 0
 
+    local expired = expired_providers(app)
     if #shelves.all == 0 then
-        local lines
-        if not signed then
-            lines = {
-                Base.text("Войдите в " .. service_names(app) .. " в Настройках", 18),
-                Base.gap(Base.px(20)),
-                Button:new({
-                    text = "Открыть настройки",
-                    text_font_size = 18,
-                    radius = Base.px(8),
-                    callback = function()
-                        ctx.shell:show("settings")
-                    end,
-                }),
-            }
-        elseif app.library:refreshing() then
-            lines = { Base.text("Загружаем библиотеку…", 18, { color = Base.GREY }) }
-        else
-            lines = {
-                Base.text("Здесь пока пусто", 18),
-                Base.gap(Base.px(8)),
-                Base.text(
-                    "Книги, добавленные в телефоне, появятся здесь",
-                    15,
-                    { color = Base.GREY }
-                ),
-            }
-        end
-        body[#body + 1] = centered(width, rest, lines)
+        body[#body + 1] = centered(width, rest, empty_lines(ctx, signed, expired))
         return body
     end
 
-    for _, p in ipairs(expired_providers(app)) do
-        local note = Base.text(
-            "Сессия " .. p.title .. " истекла · войдите снова ›",
-            16,
-            { bold = true }
-        )
+    for _, p in ipairs(expired) do
+        local note =
+            Base.text(p.title .. ": сессия истекла · войти ›", 16, { bold = true })
         body[#body + 1] = Base.tap(
             FrameContainer:new({ bordersize = 0, padding = 0, padding_left = Base.px(PAD), note }),
             function()

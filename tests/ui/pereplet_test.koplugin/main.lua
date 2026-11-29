@@ -398,6 +398,74 @@ scenarios[#scenarios + 1] = {
     end,
 }
 
+-- Nothing on the device yet: the screen says why, not «Здесь пока пусто».
+scenarios[#scenarios + 1] = {
+    name = "library_tells_why_empty",
+    run = function(done)
+        local res, err = pcall(function()
+            app().credentials:set("yandex", { expired = true })
+            app().shell:show("library")
+            check(
+                shows("Яндекс Книги: сессия истекла"),
+                table.concat(texts(app().shell[1]), " | ")
+            )
+            check(shows("Войти снова"), "no «Войти снова»")
+            shot("library-expired-empty")
+            -- Signed in, but the first fetch fails.
+            app().credentials:set("yandex", { access = "mock-access", refresh = "mock-refresh" })
+            mock("POST", "/test/down")
+            app().library:refresh({ force = true })
+        end)
+        if not res then
+            mock("POST", "/test/up")
+            return done(res, err)
+        end
+        after(
+            function()
+                return app().library:last_error("yandex") ~= nil and not app().library:refreshing()
+            end,
+            30,
+            "the fetch never failed",
+            function()
+                mock("POST", "/test/up")
+                app().shell:show("library")
+                check(
+                    shows("Не удалось загрузить библиотеку"),
+                    table.concat(texts(app().shell[1]), " | ")
+                )
+                check(shows("Повторить"), "no «Повторить»")
+                shot("library-failed-empty")
+            end
+        )(done)
+    end,
+}
+
+-- The session ends by itself (the refresh token is refused): the person is told.
+scenarios[#scenarios + 1] = {
+    name = "session_end_is_announced",
+    run = function(done)
+        app().credentials:set("yandex", { access = "stale", refresh = "refused" })
+        app().shell.last_notice = nil
+        app().library:refresh({ force = true })
+        after(
+            function()
+                return app().shell.last_notice ~= nil
+            end,
+            30,
+            "no notice of the ended session",
+            function()
+                check(
+                    app().shell.last_notice
+                        == "Яндекс Книги: сессия истекла. Войдите снова в Настройках",
+                    tostring(app().shell.last_notice)
+                )
+                check(app().providers:get("yandex").account():state() == "expired", "not expired")
+                app().credentials:clear("yandex")
+            end
+        )(done)
+    end,
+}
+
 scenarios[#scenarios + 1] = {
     name = "check_updates_now",
     run = function(done)
