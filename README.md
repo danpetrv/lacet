@@ -23,6 +23,12 @@ A tap on a book opens it as soon as its first chapter has arrived; the rest down
 read, and a chapter that is still on its way says «Глава загружается…» until it comes. A book
 downloaded in full opens without Wi-Fi.
 
+The reading screen works as in the Yandex Books app: the left and right thirds turn pages, a tap in
+the middle (or at the top) brings up the panels — the book and the way back, the chapter with the
+pages left in it, a slider, the progress, and «Оглавление», «Заметки», «Поиск», «Текст». «Текст»
+sets the light and its warmth, the font and its size, spacing, margins, alignment, hyphenation and
+how pages turn.
+
 ## What it will do
 
 - One library across services: «Читаю» (reading), all books, finished, on the device, shelves.

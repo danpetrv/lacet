@@ -112,7 +112,10 @@ function Session:refresh(path)
         end
         if changed and not still then
             self:close()
-            self.ui:reloadDocument()
+            -- On the next tick: whatever asked (a page turn, the slider) ends with its document.
+            self.app.scheduler:next_tick(function()
+                self.ui:reloadDocument()
+            end)
             return true
         end
         return false

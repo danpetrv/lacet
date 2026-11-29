@@ -493,10 +493,503 @@ scenarios[#scenarios + 1] = {
     end,
 }
 
+-- The reading screen. ------------------------------------------------------------------
+local Geom = require("ui/geometry")
+local Event = require("ui/event")
+
+local function screen_size()
+    local screen = require("device").screen
+    return screen:getWidth(), screen:getHeight()
+end
+
+local function tap_at(x, y)
+    UIManager:forceRePaint()
+    UIManager:sendEvent(Event:new("Gesture", {
+        ges = "tap",
+        pos = Geom:new({ x = math.floor(x), y = math.floor(y), w = 0, h = 0 }),
+        time = require("ui/time").now(),
+    }))
+    UIManager:forceRePaint()
+end
+
+-- Counts the panels asked for, instead of showing them.
+local function spy_chrome()
+    local view = app().reading_view
+    check(view, "no reading view on the book")
+    local spy = { n = 0 }
+    view.open_panels = function()
+        spy.n = spy.n + 1
+    end
+    return spy
+end
+
+local function quick(name, body)
+    scenarios[#scenarios + 1] = {
+        name = name,
+        run = function(done)
+            done(pcall(body))
+        end,
+    }
+end
+
+quick("tap_center_opens_chrome", function()
+    local W, H = screen_size()
+    local spy = spy_chrome()
+    local page = reader().document:getCurrentPage()
+    tap_at(W / 2, H / 2)
+    check(spy.n == 1, "panels asked " .. spy.n .. " times")
+    check(reader().document:getCurrentPage() == page, "the page turned")
+end)
+
+quick("tap_sides_turn_pages", function()
+    local W, H = screen_size()
+    spy_chrome()
+    local doc = reader().document
+    local page = doc:getCurrentPage()
+    tap_at(W * 0.9, H / 2)
+    check(doc:getCurrentPage() == page + 1, "right third: page " .. doc:getCurrentPage())
+    tap_at(W * 0.1, H / 2)
+    check(doc:getCurrentPage() == page, "left: page " .. doc:getCurrentPage())
+    tap_at(W * 0.9, H / 2)
+    tap_at(W * 0.29, H / 2)
+    check(doc:getCurrentPage() == page, "between a quarter and a third: page " .. doc:getCurrentPage())
+end)
+
+quick("tap_top_opens_chrome", function()
+    local W, H = screen_size()
+    local spy = spy_chrome()
+    tap_at(W * 0.85, H * 0.1)
+    check(spy.n == 1, "top: panels asked " .. spy.n .. " times")
+end)
+
+quick("tap_corner_bookmarks", function()
+    local W, H = screen_size()
+    spy_chrome()
+    local ui = reader()
+    check(not ui.bookmark:isPageBookmarked(), "already bookmarked")
+    tap_at(W * 0.97, H * 0.02)
+    check(ui.bookmark:isPageBookmarked(), "no bookmark after the tap")
+    shot("reader-bookmark")
+    tap_at(W * 0.97, H * 0.02)
+    check(not ui.bookmark:isPageBookmarked(), "the bookmark stayed")
+end)
+
+quick("tap_footer_cycles_progress", function()
+    local W, H = screen_size()
+    spy_chrome()
+    G_reader_settings:saveSetting("pereplet_progress", "percent")
+    local footer = reader().view.footer
+    check(footer:genFooterText():match("^%d+%%$"), "percent: " .. tostring(footer:genFooterText()))
+    tap_at(W / 2, H - 3)
+    check(
+        G_reader_settings:readSetting("pereplet_progress") == "page",
+        tostring(G_reader_settings:readSetting("pereplet_progress"))
+    )
+    check(footer:genFooterText():match("^%d+$"), "page: " .. tostring(footer:genFooterText()))
+    G_reader_settings:saveSetting("pereplet_progress", "percent")
+end)
+
+quick("tap_link_still_follows", function()
+    local spy = spy_chrome()
+    local ui = reader()
+    ui.rolling:onGotoXPointer("/body/DocFragment[3]")
+    UIManager:forceRePaint()
+    local link
+    for _, l in ipairs(ui.document:getPageLinks() or {}) do
+        link = link or l
+    end
+    check(link, "no link on the chapter's page")
+    local page = ui.document:getCurrentPage()
+    -- The middle of the link's first line (start_y / end_y are the top of it).
+    local seg = link.segments and link.segments[1]
+    local x = seg and (seg.x0 + seg.x1) / 2 or (link.start_x + link.end_x) / 2
+    local y = seg and (seg.y0 + seg.y1) / 2 or link.start_y + 5
+    tap_at(x, y)
+    local found = ui.document:getLinkFromPosition({ x = math.floor(x), y = math.floor(y) })
+    check(
+        spy.n == 0,
+        string.format(
+            "the panels came instead of the link at %d,%d (document sees a link there: %s)",
+            x,
+            y,
+            tostring(found and found ~= "" and found)
+        )
+    )
+    check(ui.document:getCurrentPage() ~= page, "the link was not followed")
+    ui.link:onGoBackLink()
+end)
+
+quick("menu_key_opens_chrome", function()
+    local spy = spy_chrome()
+    reader().menu:onPressMenu()
+    check(spy.n == 1, "Menu: panels asked " .. spy.n .. " times")
+end)
+
+-- The panels. ---------------------------------------------------------------------------
+local function topmost()
+    local stack = UIManager._window_stack
+    for i = #stack, 1, -1 do
+        local w = stack[i].widget
+        if not w.toast then
+            return w
+        end
+    end
+end
+
+local function says(widget, text)
+    for _, t in ipairs(texts(widget)) do
+        if t == text then
+            return true
+        end
+    end
+    return false
+end
+
+local function open_chrome()
+    app().reading_view.open_panels = nil -- back to the real panels after the spies
+    app().reading_view:panels()
+    UIManager:forceRePaint()
+    local chrome = topmost()
+    check(chrome and chrome.name == "PerepletChrome", "no panels: " .. tostring(chrome and chrome.name))
+    return chrome
+end
+
+quick("chrome_layout", function()
+    local W, H = screen_size()
+    app().reading_view.open_panels = nil -- the real panels, after the spies
+    tap_at(W / 2, H / 2)
+    local chrome = topmost()
+    check(chrome and chrome.name == "PerepletChrome", "a tap in the middle did not bring the panels")
+    for _, t in ipairs({
+        "Оглавление",
+        "Заметки",
+        "Поиск",
+        "Текст",
+        "Маяк на краю карты",
+        "Тестовый Автор",
+    }) do
+        check(says(chrome, t), "no «" .. t .. "» in " .. table.concat(texts(chrome), " | "))
+    end
+    local found
+    for _, t in ipairs(texts(chrome)) do
+        found = found or t:match("^%d+%% книги$")
+    end
+    check(found, "no «N% книги»")
+    shot("reader-chrome")
+    tap_at(W / 2, H / 2) -- between the panels: they go
+    check(topmost() ~= chrome, "the panels stayed after a tap on the page")
+end)
+
+quick("chrome_menu_bookmark", function()
+    local chrome = open_chrome()
+    chrome:show_menu()
+    UIManager:forceRePaint()
+    local menu = topmost()
+    check(
+        says(menu, "Поставить закладку")
+            and says(menu, "Перейти на страницу")
+            and says(menu, "Настройки"),
+        "menu: " .. table.concat(texts(menu), " | ")
+    )
+    shot("reader-menu")
+    UIManager:close(menu)
+    chrome:menu_action("bookmark")
+    check(reader().bookmark:isPageBookmarked(), "not bookmarked")
+    reader().bookmark:onToggleBookmark()
+end)
+
+quick("chrome_slider_jumps", function()
+    local chrome = open_chrome()
+    local doc = reader().document
+    local before = doc:getCurrentPage()
+    chrome:jump(0.9)
+    check(doc:getCurrentPage() > before, "the slider did not move the book: " .. doc:getCurrentPage())
+    chrome:jump(0)
+    check(doc:getCurrentPage() <= 2, "back to the start: page " .. doc:getCurrentPage())
+    chrome:close()
+end)
+
+quick("chrome_settings_window", function()
+    local chrome = open_chrome()
+    chrome:menu_action("settings")
+    UIManager:forceRePaint()
+    local window = topmost()
+    check(
+        window and window.name == "PerepletWindow",
+        "no settings window: " .. tostring(window and window.name)
+    )
+    check(
+        says(window, "Настройки") and says(window, "Проверить сейчас"),
+        table.concat(texts(window), " | ")
+    )
+    shot("reader-settings")
+    window:close()
+    check(topmost() ~= window, "the window stayed")
+end)
+
+quick("toc_opens_and_jumps", function()
+    app().reading_view:show_toc()
+    UIManager:forceRePaint()
+    local toc = topmost()
+    check(toc and toc.name == "PerepletToc", "no table of contents: " .. tostring(toc and toc.name))
+    for _, t in ipairs({
+        "Оглавление",
+        "Глава первая. Берег",
+        "Глава третья. Огонь",
+    }) do
+        check(says(toc, t), "no «" .. t .. "» in " .. table.concat(texts(toc), " | "))
+    end
+    shot("reader-toc")
+    local ch3
+    for i, row in ipairs(toc.rows) do
+        if row.title == "Глава третья. Огонь" then
+            ch3 = i
+        end
+    end
+    toc:choose(ch3)
+    check(topmost() ~= toc, "the table of contents stayed")
+    check(current_fragment() == 5, "not at chapter 3: fragment " .. tostring(current_fragment()))
+end)
+
+quick("notes_list_and_delete", function()
+    local ui = reader()
+    local annotations = ui.annotation.annotations
+    while #annotations > 0 do
+        ui.bookmark:removeItemByIndex(1)
+    end
+    ui.rolling:onGotoXPointer("/body/DocFragment[2]")
+    ui.bookmark:onToggleBookmark()
+    ui.rolling:onGotoXPointer("/body/DocFragment[3]")
+    ui.bookmark:onToggleBookmark()
+    check(#annotations == 2, "two bookmarks: " .. #annotations)
+    app().reading_view:show_notes()
+    UIManager:forceRePaint()
+    local notes = topmost()
+    check(notes and notes.name == "PerepletNotes", "no notes: " .. tostring(notes and notes.name))
+    check(says(notes, "Заметки"), table.concat(texts(notes), " | "))
+    local pages = 0
+    for _, t in ipairs(texts(notes)) do
+        pages = pages + (t:find("стр. %d+") and 1 or 0)
+    end
+    check(pages == 2, "rows with a page: " .. pages .. " in " .. table.concat(texts(notes), " | "))
+    shot("reader-notes")
+    notes:remove(1, false)
+    check(#annotations == 1, "after the delete: " .. #annotations)
+    notes:close()
+    ui.bookmark:removeItemByIndex(1)
+end)
+
+local function open_text_panel()
+    app().reading_view:show_text_panel()
+    UIManager:forceRePaint()
+    local panel = topmost()
+    check(panel and panel.name == "PerepletTextPanel", "no «Аа»: " .. tostring(panel and panel.name))
+    return panel
+end
+
+quick("text_panel_size_and_font", function()
+    local ui = reader()
+    local panel = open_text_panel()
+    check(says(panel, "ДОПОЛНИТЕЛЬНЫЕ НАСТРОЙКИ"), table.concat(texts(panel), " | "))
+    shot("reader-text-panel")
+    local size = ui.document.configurable.font_size
+    panel:step_size(1)
+    check(
+        ui.document.configurable.font_size == size + 1,
+        "size " .. tostring(ui.document.configurable.font_size)
+    )
+    panel:step_size(-1)
+    local face = ui.font.font_face
+    panel:step_font(1)
+    check(ui.font.font_face ~= face, "the font stayed " .. tostring(face))
+    panel:step_font(-1)
+    check(ui.font.font_face == face, "the font did not come back: " .. tostring(ui.font.font_face))
+    panel:set_spacing(3)
+    check(
+        ui.document.configurable.line_spacing == 130,
+        "spacing " .. tostring(ui.document.configurable.line_spacing)
+    )
+    panel:set_spacing(2)
+    panel:set_margins(3)
+    check(
+        ui.document.configurable.h_page_margins[1] == 35,
+        "margins " .. tostring(ui.document.configurable.h_page_margins[1])
+    )
+    panel:set_margins(2)
+    panel:close()
+end)
+
+quick("text_panel_more_page", function()
+    local Style = require("pereplet.reader.style")
+    local panel = open_text_panel()
+    panel:show_more()
+    for _, t in ipairs({
+        "Выравнивание",
+        "Переносы",
+        "Листание",
+        "Экран",
+        "НАЗАД",
+        "ПАНЕЛЬ KOREADER",
+        "МЕНЮ KOREADER",
+    }) do
+        check(says(panel, t), "no «" .. t .. "» in " .. table.concat(texts(panel), " | "))
+    end
+    panel:set_alignment("left")
+    check(Style.alignment(reader()) == "left", "align " .. Style.alignment(reader()))
+    shot("reader-text-more")
+    panel:set_alignment("book")
+    check(Style.alignment(reader()) == "book", "align " .. Style.alignment(reader()))
+    panel:set_hyphenation(false)
+    check(not Style.hyphenation(reader()), "hyphenation still on")
+    panel:set_hyphenation(true)
+    panel:set_page_turns("top_bottom")
+    check(Style.page_turns() == "top_bottom", "page turns " .. Style.page_turns())
+    panel:set_page_turns("sides")
+    panel:show_main()
+    check(says(panel, "ДОПОЛНИТЕЛЬНЫЕ НАСТРОЙКИ"), "not back on the first page")
+    panel:close()
+end)
+
+quick("text_panel_no_light", function()
+    local Device = require("device")
+    local panel = open_text_panel()
+    check(panel.light_shown == (Device:hasFrontlight() and true or false), "light row vs the device")
+    check(panel.warmth_shown == (Device:hasNaturalLight() and true or false), "warmth row vs the device")
+    panel:close()
+end)
+
+quick("text_panel_landscape", function()
+    local Device = require("device")
+    local panel = open_text_panel()
+    panel:show_more()
+    panel:set_rotation(1)
+    UIManager:forceRePaint()
+    local W = Device.screen:getWidth()
+    check(W > Device.screen:getHeight(), "the screen did not turn")
+    panel = open_text_panel()
+    check(panel[1]:getSize().w <= W, "the panel is wider than the turned screen")
+    shot("reader-text-landscape")
+    panel:show_more()
+    panel:set_rotation(0)
+    UIManager:forceRePaint()
+    check(Device.screen:getWidth() < Device.screen:getHeight(), "the screen did not turn back")
+    local top = topmost()
+    if top and top.name == "PerepletTextPanel" then
+        top:close()
+    end
+end)
+
+quick("zones_after_rotation", function()
+    local Style = require("pereplet.reader.style")
+    local Device = require("device")
+    local view = app().reading_view
+    view.open_panels = function() end
+    Style.set_rotation(reader(), 1)
+    UIManager:forceRePaint()
+    local W, H = screen_size()
+    check(W > H, "not turned")
+    local footer_h = math.max(
+        reader().view.footer:getHeight() + Device.screen:scaleBySize(12),
+        Device.screen:scaleBySize(44)
+    )
+    local progress
+    for _, z in ipairs(view.layout) do
+        if z.id == "progress" then
+            progress = z
+        end
+    end
+    check(
+        math.abs(progress.h * H - footer_h) < 2,
+        "the progress band is " .. progress.h * H .. " px, wanted " .. footer_h
+    )
+    -- The last line of text turns the page, the band under it changes the progress.
+    local page = reader().document:getCurrentPage()
+    tap_at(W * 0.9, H - footer_h - Device.screen:scaleBySize(20))
+    check(reader().document:getCurrentPage() == page + 1, "a tap above the band did not turn the page")
+    reader().rolling:onGotoViewRel(-1)
+    Style.set_rotation(reader(), 0)
+    UIManager:forceRePaint()
+    view.open_panels = nil
+end)
+
+quick("reload_closes_overlays", function()
+    local view = app().reading_view
+    view:panels()
+    view:show_toc()
+    UIManager:forceRePaint()
+    local toc = topmost()
+    check(toc and toc.name == "PerepletToc", "no table of contents")
+    view:close() -- what a reload or closing the book does
+    check(not UIManager:isWidgetShown(toc), "the table of contents stayed over the book")
+    -- A new view for the book still open, as after a reload.
+    app().reading_view =
+        require("pereplet.reader.view").attach(reader(), { app = app(), session = app().reading_session })
+end)
+
+quick("slider_swipe", function()
+    local chrome = open_chrome()
+    local doc = reader().document
+    local before = doc:getCurrentPage()
+    UIManager:forceRePaint()
+    local d = chrome.slider.dimen
+    UIManager:sendEvent(Event:new("Gesture", {
+        ges = "swipe",
+        direction = "east",
+        distance = math.floor(d.w * 0.8),
+        pos = Geom:new({ x = d.x + 5, y = d.y + math.floor(d.h / 2), w = 0, h = 0 }),
+        time = require("ui/time").now(),
+    }))
+    UIManager:forceRePaint()
+    check(doc:getCurrentPage() > before, "a swipe along the slider did not move the book")
+    check(UIManager:isWidgetShown(chrome), "the swipe put the panels away")
+    chrome:jump(0)
+    chrome:close()
+end)
+
+quick("text_panel_without_light", function()
+    local Device = require("device")
+    local has, natural = Device.hasFrontlight, Device.hasNaturalLight
+    Device.hasFrontlight = function()
+        return false
+    end
+    Device.hasNaturalLight = function()
+        return false
+    end
+    local ok, err = pcall(function()
+        local panel = open_text_panel()
+        check(
+            panel.light_shown == false and panel.warmth_shown == false,
+            "light rows on a Kindle without light"
+        )
+        panel:close()
+    end)
+    Device.hasFrontlight, Device.hasNaturalLight = has, natural
+    check(ok, tostring(err))
+end)
+
+quick("power_over_a_book_closes_it_first", function()
+    local Window = require("pereplet.ui.window")
+    local order = {}
+    local ui = reader()
+    local close, quit = ui.onClose, app().shell.close_app
+    ui.onClose = function()
+        order[#order + 1] = "book"
+    end
+    app().shell.close_app = function()
+        order[#order + 1] = "app"
+    end
+    local w = Window:new({ app = app(), screen = require("pereplet.ui.screens.settings") })
+    UIManager:show(w)
+    w:close_app()
+    ui.onClose, app().shell.close_app = close, quit
+    check(table.concat(order, ",") == "book,app", "order: " .. table.concat(order, ","))
+end)
+
 scenarios[#scenarios + 1] = {
-    name = "back_to_library",
+    name = "chrome_back_to_library",
     run = function(done)
-        reader():onClose()
+        local chrome = open_chrome()
+        chrome:go_back()
         after(
             function()
                 return not reader() and UIManager:isWidgetShown(app().shell)

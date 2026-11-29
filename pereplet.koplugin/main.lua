@@ -6,6 +6,7 @@ local WidgetContainer = require("ui/widget/container/widgetcontainer")
 
 local Accounts = require("pereplet.app.accounts")
 local Books = require("pereplet.app.books")
+local View = require("pereplet.reader.view")
 local Session = require("pereplet.reader.session")
 local App = require("pereplet.app.app")
 local AppMode = require("pereplet.platform.appmode")
@@ -206,8 +207,24 @@ function Pereplet:onReaderReady()
         app.reading_session:close()
     end
     app.reading_session = Session.attach(self.ui, app)
+    if app.reading_view then
+        app.reading_view:close()
+        app.reading_view = nil
+    end
+    -- Only the app's books get its reading screen: someone's own books stay KOReader's.
+    if app.reading_session then
+        app.reading_view = View.attach(self.ui, { app = app, session = app.reading_session })
+    end
     if app.shell and UIManager:isWidgetShown(app.shell) then
         UIManager:close(app.shell)
+    end
+end
+
+-- The screen turned (or changed size): the zones are laid out for it again.
+function Pereplet:onSetDimensions()
+    local v = self.app.reading_view
+    if v and v.ui == self.ui then
+        v:lay_out()
     end
 end
 
@@ -223,6 +240,11 @@ function Pereplet:onCloseDocument()
     if s and s.ui == self.ui then
         s:close()
         self.app.reading_session = nil
+    end
+    local v = self.app.reading_view
+    if v and v.ui == self.ui then
+        v:close()
+        self.app.reading_view = nil
     end
 end
 

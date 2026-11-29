@@ -49,7 +49,17 @@ local function fake_ui(xp, saved, exists)
 end
 
 local function fake_app(opts)
-    local app = { events = Events.new(), rest_started = 0, swapped = 0, rebuilt = 0 }
+    local app = { events = Events.new(), rest_started = 0, swapped = 0, rebuilt = 0, ticks = {} }
+    -- What waits for the next tick runs at once, unless a test holds it.
+    app.scheduler = {
+        next_tick = function(_, fn)
+            if app.hold then
+                app.ticks[#app.ticks + 1] = fn
+            else
+                fn()
+            end
+        end,
+    }
     app.books = {
         ref_of = function()
             return "yandex:b"
@@ -206,4 +216,23 @@ describe("Reader session", function()
         whole.events:emit("network")
         expect(whole.rest_started):to_be(0)
     end)
+
+    it(
+        "the reload waits for the next tick: what asked for it finishes with the document still there",
+        function()
+            local app = fake_app({
+                stubs = { [3] = "OEBPS/Text/ch2.xhtml" },
+                arrived = { ["OEBPS/Text/ch2.xhtml"] = true },
+            })
+            app.hold = true
+            local ui = fake_ui("/body/DocFragment[2]", "/body/DocFragment[2]")
+            local s = Session.attach(ui, app)
+            s:check()
+            expect(ui.reloads):to_be(0)
+            for _, fn in ipairs(app.ticks) do
+                fn()
+            end
+            expect(ui.reloads):to_be(1)
+        end
+    )
 end)
