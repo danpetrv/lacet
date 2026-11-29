@@ -9,7 +9,8 @@ Http.__index = Http
 local MAX_REDIRECTS = 5
 local REDIRECT = { [301] = true, [302] = true, [303] = true, [307] = true, [308] = true }
 
--- opts: transport, user_agent, max_bytes (50 MB), timeout {block, total}, allow_local.
+-- opts: transport, user_agent, max_bytes (50 MB), timeout {block, total}, allow_local,
+-- hosts (optional: the only hosts to talk to, "example.com" or "*.example.com").
 function Http.new(opts)
     return setmetatable({
         transport = opts.transport,
@@ -17,15 +18,27 @@ function Http.new(opts)
         max_bytes = opts.max_bytes or 50 * 1024 * 1024,
         timeout = opts.timeout or { block = 10, total = 30 },
         allow_local = opts.allow_local == true,
+        hosts = opts.hosts,
     }, Http)
+end
+
+local function host_listed(hosts, host)
+    for _, pattern in ipairs(hosts) do
+        local suffix = pattern:match("^%*%.(.+)$")
+        if host == pattern or (suffix and host:sub(-#suffix - 1) == "." .. suffix) then
+            return true
+        end
+    end
+    return false
 end
 
 function Http:allowed(url)
     if type(url) ~= "string" then
         return false
     end
-    if url:match("^https://[^/]+") then
-        return true
+    local host = url:match("^https://([^/:?#]+)")
+    if host then
+        return not self.hosts or host_listed(self.hosts, host:lower())
     end
     return self.allow_local and url:match("^http://127%.0%.0%.1[:/]") ~= nil
 end
@@ -54,7 +67,7 @@ end
 function Http:request(req)
     local url = req.url
     if not self:allowed(url) then
-        return nil, Err.new("invalid", "not an https address: " .. tostring(url))
+        return nil, Err.new("invalid", "not an allowed https address: " .. tostring(url))
     end
     local method = req.method or "GET"
     local body = req.body
@@ -88,7 +101,7 @@ function Http:request(req)
         end
         url = resolve(url, location)
         if not self:allowed(url) then
-            return nil, Err.new("invalid", "redirect to a non-https address: " .. url)
+            return nil, Err.new("invalid", "redirect to an address not allowed: " .. url)
         end
         if status == 303 then
             method, body = "GET", nil

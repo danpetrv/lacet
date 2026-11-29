@@ -129,4 +129,32 @@ describe("Http", function()
         Http.new({ transport = t, timeout = { block = 3, total = 9 } }):request({ url = "https://a.test/x" })
         expect(calls[1].timeout):to_equal({ block = 3, total = 9 })
     end)
+
+    it("with a host list, goes only to those hosts, redirects included", function()
+        local t = transport({
+            ["https://github.com/r/latest/download/m.json"] = {
+                302,
+                { location = "https://objects.githubusercontent.com/x" },
+            },
+            ["https://objects.githubusercontent.com/x"] = { 200, {}, "ok" },
+            ["https://github.com/r/evil"] = { 302, { location = "https://evil.example/x" } },
+        })
+        local http = Http.new({ transport = t, hosts = { "github.com", "*.githubusercontent.com" } })
+        expect(http:request({ url = "https://github.com/r/latest/download/m.json" }).body):to_be("ok")
+        local res, err = http:request({ url = "https://github.com/r/evil" })
+        expect(res):to_be_nil()
+        expect(err.kind):to_be("invalid")
+        local res2 = http:request({ url = "https://evil.example/x" })
+        expect(res2):to_be_nil()
+    end)
+
+    it("a host pattern does not match look-alikes", function()
+        local t = transport({
+            ["https://notgithub.com/"] = { 200 },
+            ["https://github.com.evil.example/"] = { 200 },
+        })
+        local http = Http.new({ transport = t, hosts = { "github.com", "*.githubusercontent.com" } })
+        expect((http:request({ url = "https://notgithub.com/" }))):to_be_nil()
+        expect((http:request({ url = "https://github.com.evil.example/" }))):to_be_nil()
+    end)
 end)

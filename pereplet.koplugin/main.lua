@@ -62,6 +62,8 @@ local function build()
                 transport = HttpKo.transport,
                 user_agent = "Pereplet/" .. version,
                 allow_local = override ~= nil,
+                -- Releases live on GitHub; nothing else may answer for them.
+                hosts = not override and { "github.com", "*.githubusercontent.com" } or nil,
             }),
             jobs = jobs,
             json = require("rapidjson"),
