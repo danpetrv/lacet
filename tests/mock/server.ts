@@ -9,8 +9,14 @@
 //   POST /yandex/oauth/token                          code abc123 + the matching verifier, or a refresh
 //   GET  /yandex/api/v5/profile/library_cards?page=N  needs Auth-Token: mock-access
 //   GET  /yandex/assets/books-covers/<n>/<name>       a PNG made here; 400 if a token comes along
+//   GET  /yandex/api/v5/books/book-01/metadata/v4     the test book's description, encrypted
+//                                                    (book-05: 403, no subscription)
+//   GET  /yandex/api/v5/metadata_secret               the key, base64
+//   GET  /yandex/api/v5/documents/doc-01/content?path=  a file of the test book, as it is
 //   POST /yandex/test/down, /yandex/test/up           every Yandex route answers 503 while down
+//   POST /yandex/test/slow?ms=N                       book files come N ms late (0: at once)
 //   GET  /yandex/test/requests                        what came in, for the driver to check
+import { createCipheriv, randomBytes } from "node:crypto";
 import { deflateSync } from "node:zlib";
 
 const port = Number(process.argv[2] ?? 18766);
@@ -28,9 +34,13 @@ const ACCESS = "mock-access";
 const REFRESH = "mock-refresh";
 const CODE = "abc123";
 
+const SECRET = randomBytes(32);
+const BOOK = `${fixtures}/yandex/book-01`;
+
 const state = {
   challenge: null as string | null,
   down: false,
+  slow: 0,
   requests: [] as { method: string; path: string; token: string | null }[],
 };
 
@@ -93,6 +103,23 @@ function png(n: number, width = 200, height = 300): Uint8Array {
   return out;
 }
 
+// AES-256-CBC with a fresh IV in front, as a JSON array of bytes: how Yandex sends them.
+function encrypted(plain: Buffer): number[] {
+  const iv = randomBytes(16);
+  const c = createCipheriv("aes-256-cbc", SECRET, iv);
+  return [...Buffer.concat([iv, c.update(plain), c.final()])];
+}
+
+async function metadata(): Promise<unknown> {
+  const read = async (p: string) => Buffer.from(await Bun.file(`${BOOK}/${p}`).arrayBuffer());
+  return {
+    document_uuid: "doc-01",
+    opf: encrypted(await read("OEBPS/content.opf")),
+    container: encrypted(await read("META-INF/container.xml")),
+    ncx: encrypted(await read("OEBPS/toc.ncx")),
+  };
+}
+
 async function cardsPage(page: number): Promise<unknown> {
   const file = Bun.file(`${fixtures}/yandex/library_cards-${page}.json`);
   if (!(await file.exists())) return { library_cards: [] };
@@ -109,6 +136,10 @@ async function yandex(req: Request, url: URL, path: string): Promise<Response> {
     return json({ down: state.down });
   }
   if (path === "/test/requests") return json(state.requests);
+  if (path === "/test/slow") {
+    state.slow = Number(url.searchParams.get("ms") ?? 0);
+    return json({ slow: state.slow });
+  }
   if (state.down) return new Response("unavailable", { status: 503 });
 
   if (path === "/oauth/authorize" && req.method === "GET") {
@@ -142,6 +173,17 @@ async function yandex(req: Request, url: URL, path: string): Promise<Response> {
     if (token !== ACCESS) return json({ error: "unauthorized" }, 401);
     if (path === "/api/v5/profile/library_cards" && req.method === "GET") {
       return json(await cardsPage(Number(url.searchParams.get("page") ?? 1)));
+    }
+    if (path === "/api/v5/metadata_secret") return json({ secret: SECRET.toString("base64") });
+    if (path === "/api/v5/books/book-05/metadata/v4") return json({ error: "no subscription" }, 403);
+    if (path === "/api/v5/books/book-01/metadata/v4") return json(await metadata());
+    if (path === "/api/v5/documents/doc-01/content") {
+      const file = url.searchParams.get("path") ?? "";
+      if (!file || file.split("/").includes("..") || file.startsWith("/")) return new Response("bad path", { status: 400 });
+      if (state.slow > 0) await Bun.sleep(state.slow);
+      const f = Bun.file(`${BOOK}/${file}`);
+      if (!(await f.exists())) return new Response("not found", { status: 404 });
+      return new Response(f);
     }
   }
   return new Response("not found", { status: 404 });
