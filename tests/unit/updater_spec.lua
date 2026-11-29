@@ -56,6 +56,7 @@ local function setup(opts)
         koreader = "v2026.07.1",
         releases_url = URL,
         dir = dir,
+        sync = opts.sync,
         sha256 = function(data)
             return data == (opts.archive or "ARCHIVE") and DIGEST or string.rep("00", 32)
         end,
@@ -188,6 +189,23 @@ describe("Updater check and download", function()
         clock:advance(1)
         expect(got.ok):to_be_nil()
         expect(got.err.detail:find("main.lua", 1, true) ~= nil):to_be(true)
+    end)
+end)
+
+describe("Updater staging reaches the disk", function()
+    it("syncs the staged files before marking them ready, and the mark after", function()
+        local seen = {}
+        local dir
+        local u, clock, d = setup({
+            sync = function()
+                seen[#seen + 1] = tmp.read(dir .. "/pending/ready") and "ready" or "not ready"
+            end,
+        })
+        dir = d
+        u:download(manifest(), function() end)
+        clock:advance(1)
+        expect(seen[1]):to_be("not ready")
+        expect(seen[#seen]):to_be("ready")
     end)
 end)
 

@@ -70,6 +70,9 @@ function Updater.new(deps)
     for k, v in pairs(deps) do
         self[k] = v
     end
+    self.sync = self.sync or function()
+        os.execute("sync")
+    end
     self.unpack = self.unpack
         or function(tar, dest)
             local code = os.execute("tar -xf '" .. tar .. "' -C '" .. dest .. "' 2>/dev/null")
@@ -180,6 +183,9 @@ function Updater:fetch_and_stage(m)
         rm_rf(staging)
         return nil, Err.new("invalid", "main.lua of the new version does not load")
     end
+    -- Every file on the disk before "ready" says so: a hard reset must not install a copy
+    -- whose files never left the page cache.
+    self.sync()
     local moved, mverr = fs:rename(staging, dir .. "/pending")
     if not moved then
         rm_rf(staging)
@@ -189,6 +195,7 @@ function Updater:fetch_and_stage(m)
     if not marked then
         return nil, Err.new("io", rerr)
     end
+    self.sync()
     return true
 end
 

@@ -29,6 +29,15 @@ newer() {
     }'
 }
 
+# note FILE TEXT: writes FILE whole or not at all, and makes it reach the disk. A Kindle can
+# lose its page cache to a hard reset; FAT32 has no journal of its own.
+note() {
+    printf '%s\n' "$2" > "$1.tmp"
+    sync
+    mv "$1.tmp" "$1"
+    sync
+}
+
 # The new version goes in; the old one is already in previous/.
 move_new_in() {
     if [ ! -d "$U/pending" ]; then
@@ -37,23 +46,27 @@ move_new_in() {
         rm -f "$U/trial" "$U/step"
         return
     fi
-    cat "$U/pending/ready" > "$U/trial" 2>/dev/null
-    echo new-in > "$U/step"
+    note "$U/trial" "$(cat "$U/pending/ready" 2>/dev/null)"
+    note "$U/step" new-in
     mv "$U/pending" "$P" || mv "$U/previous" "$P"
+    sync
     rm -f "$P/ready" "$U/step"
+    sync
 }
 
 # The version on trial failed: the previous one comes back.
 roll_back() {
-    echo back > "$U/step"
+    note "$U/step" back
     if [ -d "$P" ]; then
         rm -rf "$U/failed"
         mv "$P" "$U/failed"
     fi
     mv "$U/previous" "$P"
     [ -f "$U/trial" ] && mv "$U/trial" "$U/bad"
+    sync
     rm -rf "$U/failed"
     rm -f "$U/step"
+    sync
 }
 
 # 1. Finish a move a power cut interrupted. A swap finished here has not run yet, so it is
@@ -82,10 +95,22 @@ case $step in
             rm -f "$U/step"
         fi
         ;;
+    *)
+        # A step we cannot read (an empty file, say): put a version in place if there is
+        # none, and roll nothing back on a guess.
+        if [ -f "$U/step" ]; then
+            if [ ! -d "$P" ]; then
+                if [ -d "$U/pending" ]; then mv "$U/pending" "$P"; else mv "$U/previous" "$P"; fi
+            fi
+            rm -f "$P/ready" "$U/step"
+            sync
+            step=unknown
+        fi
+        ;;
 esac
 
 # 2. The version on trial never confirmed it works: take it back.
-if [ -f "$U/trial" ] && [ "$step" != old-out ] && [ "$step" != new-in ]; then
+if [ -f "$U/trial" ] && [ "$step" != old-out ] && [ "$step" != new-in ] && [ "$step" != unknown ]; then
     if [ -d "$U/previous" ]; then
         roll_back
     else
@@ -103,6 +128,7 @@ if [ -z "$version" ] || [ ! -f "$U/pending/pereplet/VERSION" ] ||
     exit 0
 fi
 rm -rf "$U/previous"
-echo old-out > "$U/step"
+note "$U/step" old-out
 mv "$P" "$U/previous"
+sync
 move_new_in
