@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
+  <head><meta name="dtb:uid" content="urn:uuid:book-01"/></head>
+  <docTitle><text>Маяк на краю карты</text></docTitle>
+  <navMap>
+    <navPoint id="n1" playOrder="1"><navLabel><text>Глава первая. Берег</text></navLabel><content src="Text/ch%201.xhtml"/></navPoint>
+    <navPoint id="n2" playOrder="2"><navLabel><text>Глава вторая. Смотритель</text></navLabel><content src="Text/ch2.xhtml"/></navPoint>
+    <navPoint id="n3" playOrder="3"><navLabel><text>Глава третья. Огонь</text></navLabel><content src="Text/ch3.xhtml"/></navPoint>
+    <navPoint id="n4" playOrder="4"><navLabel><text>Глава четвёртая. Туман</text></navLabel><content src="Text/ch4.xhtml"/></navPoint>
+    <navPoint id="n5" playOrder="5"><navLabel><text>Глава пятая. Утро</text></navLabel><content src="Text/ch5.xhtml"/></navPoint>
+  </navMap>
+</ncx>
