@@ -102,5 +102,30 @@ d=$(ext 0.1.0); stage "$d" 0.2.0; apply "$d"; u=$(U "$d"); : > "$u/step"; apply 
 [ "$(installed "$d")" = 0.2.0 ] && [ ! -f "$u/bad" ] && [ ! -f "$u/step" ] && pass "empty step: no rollback" || fail "empty step: $(installed "$d"), bad=$(cat "$u/bad" 2>/dev/null)"
 rm -rf "$d"
 
+# mv_failing DIR PATTERN: a mv that refuses to move onto a target matching PATTERN.
+mv_failing() {
+    mkdir -p "$1/bin"
+    real=$(command -v mv)
+    printf '#!/bin/sh\ncase "$2" in %s) echo "mv: refused" >&2; exit 1 ;; esac\nexec %s "$@"\n' "$2" "$real" > "$1/bin/mv"
+    chmod +x "$1/bin/mv"
+}
+
+# The old version cannot be moved aside: the update waits, nothing is lost or half-done.
+d=$(ext 0.1.0); stage "$d" 0.2.0; mv_failing "$d" '*/previous'
+PATH="$d/bin:$PATH" PEREPLET_DIR=$d KO_HOME=$d/home sh "$APPLY"
+u=$(U "$d")
+[ "$(installed "$d")" = 0.1.0 ] && [ -f "$u/pending/ready" ] && [ ! -f "$u/step" ] && [ ! -f "$u/trial" ] && pass "old version cannot move: update kept for later" || fail "old version cannot move: $(installed "$d"), pending=$(cat "$u/pending/ready" 2>/dev/null)"
+[ ! -d "$d/koreader/plugins/pereplet.koplugin/pending" ] && pass "pending not moved inside the plugin" || fail "pending moved inside the plugin"
+rm -rf "$d"
+
+# The new version cannot be moved in: the old one comes back, and is not taken for the new.
+d=$(ext 0.1.0); stage "$d" 0.2.0; mv_failing "$d" '*/pereplet.koplugin'
+PATH="$d/bin:$PATH" PEREPLET_DIR=$d KO_HOME=$d/home sh "$APPLY" 2>/dev/null
+u=$(U "$d")
+rm -rf "$d/bin"
+[ -d "$d/koreader/plugins/pereplet.koplugin" ] || mv "$u/previous" "$d/koreader/plugins/pereplet.koplugin"
+[ ! -f "$u/trial" ] && pass "failed swap leaves no trial behind" || fail "failed swap left trial $(cat "$u/trial")"
+rm -rf "$d"
+
 [ $fails -eq 0 ] && echo "apply_test: all passed" || echo "apply_test: $fails failed"
 exit $fails

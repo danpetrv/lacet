@@ -48,7 +48,11 @@ move_new_in() {
     fi
     note "$U/trial" "$(cat "$U/pending/ready" 2>/dev/null)"
     note "$U/step" new-in
-    mv "$U/pending" "$P" || mv "$U/previous" "$P"
+    if ! mv "$U/pending" "$P"; then
+        # The new version cannot go in: the old one comes back, and is not on trial.
+        rm -f "$U/trial"
+        mv "$U/previous" "$P"
+    fi
     sync
     rm -f "$P/ready" "$U/step"
     sync
@@ -129,6 +133,11 @@ if [ -z "$version" ] || [ ! -f "$U/pending/pereplet/VERSION" ] ||
 fi
 rm -rf "$U/previous"
 note "$U/step" old-out
-mv "$P" "$U/previous"
+if ! mv "$P" "$U/previous"; then
+    # The old version cannot be moved aside: leave everything as it was, try next start.
+    rm -f "$U/step"
+    sync
+    exit 0
+fi
 sync
 move_new_in
