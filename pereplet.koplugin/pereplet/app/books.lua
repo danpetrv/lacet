@@ -266,11 +266,17 @@ function Books:build(base, meta, name, state_name)
 end
 
 -- The open job: the description, the chapter to open at, its styles and first pictures.
-function Books:prepare(book)
+function Books:prepare(book, report)
+    report = report or function() end
     local base = self:base(book.ref)
     local p = self.app.providers:get(book.provider)
     local meta = self:read_json(base .. "/book.json")
     local src, err
+    local done = 0
+    local function step()
+        done = done + 1
+        report(done)
+    end
     if type(meta) == "table" and meta.format == FORMAT then
         src = p.open(book.id, meta.state)
     else
@@ -278,6 +284,7 @@ function Books:prepare(book)
         if not meta then
             return nil, src
         end
+        step()
     end
     if not meta.target then
         local first
@@ -287,6 +294,7 @@ function Books:prepare(book)
                 if not ok then
                     return nil, ferr
                 end
+                step()
                 first = first or i
                 if Assemble.has_text(self.fs:read(part(base, path))) then
                     meta.target = i
@@ -311,6 +319,7 @@ function Books:prepare(book)
         if not ok and err.kind == "auth" then
             return nil, err
         end
+        step()
     end
     self:build(base, meta, "book.epub", "epub.json")
     return { file = base .. "/book.epub" }
@@ -424,8 +433,8 @@ function Books:open(book, cb)
     self.app.jobs:submit({
         name = "book.open." .. ref,
         timeout = TIMEOUT,
-        fn = function()
-            return self:prepare(book)
+        fn = function(_, report)
+            return self:prepare(book, report)
         end,
         on_done = function(res, err)
             local waiters = st.waiters

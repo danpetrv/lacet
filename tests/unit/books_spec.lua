@@ -379,4 +379,13 @@ describe("Books", function()
         expect(got.err):to_be_nil()
         expect(again.calls):to_equal({})
     end)
+
+    it("opening reports each file, so a slow first chapter is not cut off by the job's timeout", function()
+        local books = make(service())
+        local reports = 0
+        assert(books:prepare(BOOK, function()
+            reports = reports + 1
+        end))
+        expect(reports >= 3):to_be(true) -- the description, the cover page, chapter 1, its style
+    end)
 end)

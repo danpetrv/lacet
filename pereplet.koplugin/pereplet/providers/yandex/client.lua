@@ -9,6 +9,8 @@ Client.__index = Client
 
 local PROVIDER = "yandex"
 local MAX_PAGES = 200
+-- A book's file (a big picture, a long chapter) on slow Kindle Wi-Fi: minutes, not seconds.
+local FILE_TIMEOUT = { block = 20, total = 300 }
 
 -- deps: http, json (core Json), base (REST root), credentials, oauth.
 function Client.new(deps)
@@ -112,6 +114,7 @@ function Client:send(req)
             url = self.base .. path,
             headers = self:headers(access, req.headers),
             body = req.body,
+            timeout = req.timeout,
         })
     end
     local res, err = call(creds.access)
@@ -154,7 +157,7 @@ function Client:raw(path, query)
     if query and next(query) ~= nil and type(path) == "string" then
         path = path .. "?" .. Url.form(query)
     end
-    return self:send({ path = path, raw = true })
+    return self:send({ path = path, raw = true, timeout = FILE_TIMEOUT })
 end
 
 function Client:form(method, path, fields)
