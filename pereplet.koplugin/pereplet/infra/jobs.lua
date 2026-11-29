@@ -62,6 +62,23 @@ function Jobs:cancel(id)
     end
 end
 
+-- The device goes to sleep: remember when, so the time asleep is not counted against the
+-- timeouts of the jobs in progress.
+function Jobs:suspend()
+    self.asleep_since = self.clock:now()
+end
+
+function Jobs:resume()
+    if not self.asleep_since then
+        return
+    end
+    local slept = self.clock:now() - self.asleep_since
+    self.asleep_since = nil
+    for _, job in ipairs(self.active) do
+        job.started = job.started + slept
+    end
+end
+
 function Jobs:running()
     return #self.active
 end

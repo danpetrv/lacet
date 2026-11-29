@@ -217,4 +217,27 @@ describe("Jobs", function()
         clock:advance(5)
         expect(clock:pending()):to_be(0)
     end)
+
+    it("time asleep does not count towards a timeout", function()
+        local r = held_runner()
+        local jobs = Jobs.new({ runner = r, scheduler = clock, clock = clock })
+        local err
+        jobs:submit({
+            name = "download",
+            timeout = 10,
+            fn = function() end,
+            on_done = function(_, e)
+                err = e
+            end,
+        })
+        clock:advance(5)
+        jobs:suspend()
+        clock.t = clock.t + 3600 -- the Kindle slept an hour; nothing ran
+        jobs:resume()
+        clock:advance(3)
+        expect(err):to_be_nil()
+        expect(r.killed):to_equal({})
+        clock:advance(3)
+        expect(err.detail):to_be("timeout")
+    end)
 end)

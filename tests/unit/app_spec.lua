@@ -60,4 +60,21 @@ describe("App", function()
         App.set_instance(nil)
         expect(App.instance()):to_be_nil()
     end)
+
+    it("tells the job queue when the device sleeps and wakes", function()
+        local clock = Clock.new()
+        local calls = {}
+        local jobs = {
+            suspend = function()
+                calls[#calls + 1] = "suspend"
+            end,
+            resume = function()
+                calls[#calls + 1] = "resume"
+            end,
+        }
+        local app = App.new({ scheduler = clock, clock = clock, jobs = jobs, version = "0.1.0" })
+        app:on_suspend()
+        app:on_resume()
+        expect(calls):to_equal({ "suspend", "resume" })
+    end)
 end)

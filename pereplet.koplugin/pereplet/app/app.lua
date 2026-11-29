@@ -40,10 +40,16 @@ function App:start()
 end
 
 function App:on_suspend()
+    if self.jobs then
+        self.jobs:suspend()
+    end
     self.events:emit("suspend")
 end
 
 function App:on_resume()
+    if self.jobs then
+        self.jobs:resume()
+    end
     self.events:emit("resume")
 end
 
