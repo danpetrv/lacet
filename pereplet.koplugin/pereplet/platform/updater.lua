@@ -285,47 +285,86 @@ function Updater:attach(events, opts)
     end)
 end
 
--- Once a day, if the network is already up: look for a release and stage it.
-function Updater:maybe_check()
-    local opts = self.opts
-    if not opts.online() then
-        return
-    end
-    local path = self.dir .. "/checked"
-    local now = opts.now()
-    local last = tonumber(read_line(self.fs, path) or "")
-    if (last and now - last < DAY) or self.checking then
+-- Looks for a release and acts on it. report(text) gets what to tell the person; stamp: write
+-- the day's mark (automatic checks), so the next one waits a day.
+function Updater:run_check(report, stamp)
+    if self.checking then
+        report(nil, "Проверка уже идёт")
         return
     end
     self.checking = true
+    local now = self.opts and self.opts.now() or os.time()
     self:check(function(m, err)
         self.checking = false
         if not m then
             -- Not stamped: the next chance (network, waking, start) tries again.
             print("pereplet: update check failed: " .. tostring(err))
+            report(nil, "Не удалось проверить обновления")
             return
         end
-        self.fs:mkdir_p(self.dir)
-        self.fs:write(path, tostring(now) .. "\n")
+        if stamp then
+            self.fs:mkdir_p(self.dir)
+            self.fs:write(self.dir .. "/checked", tostring(now) .. "\n")
+        end
         local what = Updater.decide(m, self:state())
         if what == "download" then
             self:download(m, function(ok, derr)
                 if ok then
-                    opts.notify(
+                    report(
                         "Скачана версия "
                             .. m.version
                             .. ", встанет при перезапуске"
                     )
                 else
                     print("pereplet: update download failed: " .. tostring(derr))
+                    report(nil, "Не удалось скачать версию " .. m.version)
                 end
             end)
         elseif what == "manual" then
-            opts.notify(
-                "Вышла версия " .. m.version .. ": установите её вручную"
-            )
+            report("Вышла версия " .. m.version .. ": установите её вручную")
+        else
+            report(nil, "Установлена последняя версия")
         end
     end)
+end
+
+-- Once a day, if the network is already up and checks are on: look for a release and stage it.
+-- Only news is shown; "nothing new" and failures stay quiet.
+function Updater:maybe_check()
+    local opts = self.opts
+    if not self:enabled() or not opts.online() then
+        return
+    end
+    local last = tonumber(read_line(self.fs, self.dir .. "/checked") or "")
+    if last and opts.now() - last < DAY then
+        return
+    end
+    self:run_check(function(news)
+        if news then
+            opts.notify(news)
+        end
+    end, true)
+end
+
+-- «Проверить сейчас»: whatever the day's mark; answer(text) always gets a word.
+function Updater:check_now(answer)
+    self:run_check(function(news, quiet)
+        answer(news or quiet)
+    end, true)
+end
+
+-- Automatic checks are on unless the person switched them off (a mark in the update directory).
+function Updater:enabled()
+    return not self.fs:exists(self.dir .. "/off")
+end
+
+function Updater:set_enabled(on)
+    if on then
+        self.fs:remove(self.dir .. "/off")
+    else
+        self.fs:mkdir_p(self.dir)
+        self.fs:write(self.dir .. "/off", "off\n")
+    end
 end
 
 -- The running version works: nothing for the next start to roll back.

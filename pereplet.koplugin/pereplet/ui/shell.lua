@@ -7,6 +7,8 @@ local InputContainer = require("ui/widget/container/inputcontainer")
 local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
 
+local TopContainer = require("ui/widget/container/topcontainer")
+
 local TabBar = require("pereplet.ui.kit.tabbar")
 
 local TABS = {
@@ -97,20 +99,17 @@ function Shell:build()
     })
     local tabs_h = self.tabbar:getSize().h
     local body = self:top().build({ app = self.app, shell = self }, w, h - tabs_h)
+    -- The screen's area has a fixed size: a short screen must not pull the tabs up and leave
+    -- what was painted before showing under it.
     self[1] = FrameContainer:new({
-        dimen = self.dimen:copy(),
+        width = w,
+        height = h,
         background = Blitbuffer.COLOR_WHITE,
         bordersize = 0,
         padding = 0,
         VerticalGroup:new({
             align = "left",
-            FrameContainer:new({
-                bordersize = 0,
-                padding = 0,
-                width = w,
-                height = h - tabs_h,
-                body,
-            }),
+            TopContainer:new({ dimen = Geom:new({ w = w, h = h - tabs_h }), body }),
             self.tabbar,
         }),
     })

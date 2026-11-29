@@ -128,6 +128,11 @@ scenarios[#scenarios + 1] = {
                         shell:show(id)
                         check(shell.current == id, "tab " .. id .. " not current")
                         check(shell:title() == titles[id], id .. " title is " .. tostring(shell:title()))
+                        -- The window covers the whole screen whatever the screen's height:
+                        -- otherwise what was there before stays under a short one.
+                        local h = shell[1]:getSize().h
+                        local sh = require("device").screen:getHeight()
+                        check(h == sh, id .. ": the window is " .. h .. " high of " .. sh)
                         UIManager:forceRePaint()
                         require("device").screen:shot(OUT .. "/tab-" .. id .. ".png")
                     end
@@ -179,7 +184,84 @@ scenarios[#scenarios + 1] = {
     end,
 }
 
--- Signed in as if by the sign-in screen: the library comes from the mock, covers too.
+local function settings_screen()
+    return require("pereplet.ui.screens.settings")
+end
+
+local function ctx()
+    return { app = app(), shell = app().shell }
+end
+
+-- The phone's part: open the sign-in link (the mock remembers the PKCE challenge).
+local function phone_opens(url)
+    local http = require("socket.http")
+    local _, code = http.request(url)
+    return code
+end
+
+scenarios[#scenarios + 1] = {
+    name = "signin_bad_code",
+    run = function(done)
+        app().shell:show("settings")
+        check(shows("Войти ›"), "no «Войти ›» in settings")
+        settings_screen().actions.sign_in(ctx())
+        local screen = app().shell:top()
+        local res, err = pcall(function()
+            check(
+                screen.url and screen.url:find("code_challenge=", 1, true),
+                "no sign-in link: " .. tostring(screen.url)
+            )
+            check(phone_opens(screen.url) == 200, "the mock did not take the link")
+            shot("signin-qr")
+            screen.submit(ctx(), "zzz999")
+        end)
+        if not res then
+            return done(res, err)
+        end
+        after(
+            function()
+                return screen.status == "Код не подошёл"
+            end,
+            30,
+            "no «Код не подошёл»",
+            function()
+                check(shows("Код не подошёл"), table.concat(texts(app().shell[1]), " | "))
+                check(
+                    app().providers:get("yandex").account():state() == "signed_out",
+                    "signed in with a bad code"
+                )
+                shot("signin-bad-code")
+            end
+        )(done)
+    end,
+}
+
+scenarios[#scenarios + 1] = {
+    name = "signin_with_code",
+    run = function(done)
+        local screen = app().shell:top()
+        screen.submit(ctx(), " ABC 123 ")
+        after(
+            function()
+                return #app().library:books() == 12 and app().shell.current == "library"
+            end,
+            40,
+            "not signed in, or no library after it",
+            function()
+                local creds = app().credentials:get("yandex")
+                check(creds.access == "mock-access" and creds.refresh == "mock-refresh", "tokens not kept")
+                app().shell:show("settings")
+                check(
+                    shows("Вход выполнен") and shows("Выйти"),
+                    table.concat(texts(app().shell[1]), " | ")
+                )
+                shot("settings-signed-in")
+            end
+        )(done)
+    end,
+}
+
+-- Signed in (again) as if by the sign-in screen: the library comes from the mock, covers too.
 scenarios[#scenarios + 1] = {
     name = "library_shows_cards",
     run = function(done)
@@ -280,6 +362,76 @@ scenarios[#scenarios + 1] = {
                 check(#app().library:books() == 12, "books after the failure " .. #app().library:books())
                 check(shows("Все книги · 12"), table.concat(texts(app().shell[1]), " | "))
                 shot("library-offline")
+            end
+        )(done)
+    end,
+}
+
+scenarios[#scenarios + 1] = {
+    name = "sign_out_clears_library",
+    run = function(done)
+        local res, err = pcall(function()
+            app().shell:show("settings")
+            settings_screen().actions.sign_out(ctx(), "yandex", false)
+            check(app().providers:get("yandex").account():state() == "signed_out", "still signed in")
+            check(app().credentials:get("yandex") == nil, "credentials kept")
+            check(#app().library:books() == 0, "books left: " .. #app().library:books())
+        end)
+        if not res then
+            return done(res, err)
+        end
+        -- The settings repaint on the account event, a moment later.
+        after(
+            function()
+                return shows("Войти ›")
+            end,
+            5,
+            "settings still say signed in",
+            function()
+                app().shell:show("library")
+                check(
+                    shows("Войдите в Яндекс Книги в Настройках"),
+                    table.concat(texts(app().shell[1]), " | ")
+                )
+            end
+        )(done)
+    end,
+}
+
+scenarios[#scenarios + 1] = {
+    name = "check_updates_now",
+    run = function(done)
+        app().shell:show("settings")
+        local answer
+        local res, err = pcall(function()
+            check(
+                shows("Проверить сейчас") and shows("Вкл"),
+                table.concat(texts(app().shell[1]), " | ")
+            )
+            settings_screen().actions.toggle_updates(ctx())
+            check(shows("Выкл") and not app().updater:enabled(), "the switch did not turn off")
+            settings_screen().actions.toggle_updates(ctx())
+            check(app().updater:enabled(), "the switch did not turn back on")
+            shot("settings")
+            settings_screen().actions.check_now(ctx(), function(text)
+                answer = text
+            end)
+        end)
+        if not res then
+            return done(res, err)
+        end
+        after(
+            function()
+                return answer ~= nil
+            end,
+            60,
+            "no answer from the check",
+            function()
+                local known = {
+                    ["Скачана версия 0.2.0, встанет при перезапуске"] = true,
+                    ["Проверка уже идёт"] = true,
+                }
+                check(known[answer], "answer: " .. tostring(answer))
             end
         )(done)
     end,

@@ -4,6 +4,7 @@ local DataStorage = require("datastorage")
 local UIManager = require("ui/uimanager")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 
+local Accounts = require("pereplet.app.accounts")
 local App = require("pereplet.app.app")
 local AppMode = require("pereplet.platform.appmode")
 local Covers = require("pereplet.app.covers")
@@ -102,6 +103,7 @@ local function build()
     app.credentials = Credentials.new({ store = store })
     local mock = add_yandex(app, app.credentials, json, version)
     app.library = Library.new({ app = app })
+    app.accounts = Accounts.new({ app = app })
     app.covers = Covers.new({
         app = app,
         -- No service's credentials ever go with this one.

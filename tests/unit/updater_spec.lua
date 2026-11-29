@@ -450,4 +450,69 @@ describe("Updater.attach", function()
         t.clock:advance(1)
         expect(tmp.read(t.dir .. "/checked")):to_be_nil()
     end)
+
+    it("check now: ignores the daily stamp, answers what it found", function()
+        local t = attached({ manifest = manifest({ version = "0.1.0" }) })
+        t.events:emit("healthy")
+        t.clock:advance(1)
+        local answer
+        t.u:check_now(function(text)
+            answer = text
+        end)
+        t.clock:advance(1)
+        expect(answer):to_be("Установлена последняя версия")
+    end)
+
+    it("check now downloads a newer version and says when it will be in place", function()
+        local t = attached()
+        local answer
+        t.u:check_now(function(text)
+            answer = text
+        end)
+        t.clock:advance(1)
+        expect(answer):to_be(
+            "Скачана версия 0.2.0, встанет при перезапуске"
+        )
+        expect(tmp.read(t.dir .. "/pending/ready")):to_be("0.2.0\n")
+    end)
+
+    it("check now: a failure is said, not hidden", function()
+        local t = attached({ manifest = "not json" })
+        local answer
+        t.u:check_now(function(text)
+            answer = text
+        end)
+        t.clock:advance(1)
+        expect(answer):to_be("Не удалось проверить обновления")
+    end)
+
+    it("automatic checks can be switched off, and back on", function()
+        local t = attached()
+        expect(t.u:enabled()):to_be(true)
+        t.u:set_enabled(false)
+        expect(t.u:enabled()):to_be(false)
+        t.events:emit("healthy")
+        t.events:emit("network")
+        t.clock:advance(1)
+        expect(tmp.read(t.dir .. "/checked")):to_be_nil()
+        -- By hand it still works.
+        local answer
+        t.u:check_now(function(text)
+            answer = text
+        end)
+        t.clock:advance(1)
+        expect(answer ~= nil):to_be(true)
+        t.u:set_enabled(true)
+        expect(t.u:enabled()):to_be(true)
+    end)
+
+    it("check now while a check is running still answers", function()
+        local t = attached()
+        t.u.checking = true
+        local answer
+        t.u:check_now(function(text)
+            answer = text
+        end)
+        expect(answer):to_be("Проверка уже идёт")
+    end)
 end)
