@@ -51,8 +51,13 @@ function Oauth:token(fields, refused)
     if not res then
         return nil, err
     end
-    if res.status >= 400 and res.status < 500 then
+    -- Only these say "this code / this refresh token is no good". A 403 (a firewall) or a 429
+    -- (throttling) is about the moment, and must not end a session.
+    if res.status == 400 or res.status == 401 then
         return nil, Err.new("auth", refused)
+    end
+    if res.status == 429 then
+        return nil, Err.new("rate_limit", "token: HTTP 429")
     end
     if res.status ~= 200 then
         return nil, Err.new("server", "token: HTTP " .. res.status)

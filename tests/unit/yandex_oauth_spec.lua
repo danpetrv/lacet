@@ -131,4 +131,14 @@ describe("Yandex OAuth", function()
         local none = make({})
         expect(select(2, none:refresh({ access = "a" })).kind):to_be("auth")
     end)
+
+    it("only 400/401 from /token end a session; throttling or a firewall do not", function()
+        for status, kind in pairs({ [401] = "auth", [403] = "server", [408] = "server", [429] = "rate_limit" }) do
+            local oauth = make({ ["POST " .. TOKEN] = { status, "" } })
+            expect(select(2, oauth:refresh({ refresh = "r1" })).kind):to_be(kind)
+            oauth:authorize_url()
+            local _, err = oauth:exchange("abc")
+            expect(err.kind):to_be(kind)
+        end
+    end)
 end)
