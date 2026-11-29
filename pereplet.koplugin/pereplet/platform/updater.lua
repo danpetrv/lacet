@@ -333,6 +333,7 @@ function Updater:confirm()
         return nil
     end
     self.fs:remove(path)
+    self.fs:remove(path .. ".retry")
     return version
 end
 

@@ -7,6 +7,7 @@
 #   pending/   the new version, complete once pending/ready (its version) exists
 #   previous/  the version before the last swap
 #   trial      a swapped-in version that has not yet shown it works (the app removes it)
+#   trial.retry  that version already had one unconfirmed start; the next one rolls it back
 #   bad        a version that failed here; it is not installed again
 #   step       old-out | new-in | back: the move in progress
 DIR=${PEREPLET_DIR:-/mnt/us/extensions/pereplet}
@@ -46,6 +47,7 @@ move_new_in() {
         rm -f "$U/trial" "$U/step"
         return
     fi
+    rm -f "$U/trial.retry"
     note "$U/trial" "$(cat "$U/pending/ready" 2>/dev/null)"
     note "$U/step" new-in
     if ! mv "$U/pending" "$P"; then
@@ -67,6 +69,7 @@ roll_back() {
     fi
     mv "$U/previous" "$P"
     [ -f "$U/trial" ] && mv "$U/trial" "$U/bad"
+    rm -f "$U/trial.retry"
     sync
     rm -rf "$U/failed"
     rm -f "$U/step"
@@ -115,7 +118,11 @@ esac
 
 # 2. The version on trial never confirmed it works: take it back.
 if [ -f "$U/trial" ] && [ "$step" != old-out ] && [ "$step" != new-in ] && [ "$step" != unknown ]; then
-    if [ -d "$U/previous" ]; then
+    if [ -d "$U/previous" ] && [ ! -f "$U/trial.retry" ]; then
+        # One more try first: a dead battery or a hard reset on the first start is no proof
+        # the version is broken, and a version marked bad is never offered again.
+        note "$U/trial.retry" 1
+    elif [ -d "$U/previous" ]; then
         roll_back
     else
         rm -f "$U/trial"
