@@ -42,8 +42,13 @@ done
 (cd "$PLUGIN" && tar -cf "$OUT/pereplet-update.tar" .)
 DIGEST=$(sha256sum "$OUT/pereplet-update.tar" | cut -d' ' -f1)
 FILES=$(cd "$PLUGIN" && find . -type f | sed 's|^\./||' | sort | jq -R . | jq -s -c .)
-jq -n --arg v "$VERSION" --arg k "$KO_VERSION" --arg s "$DIGEST" --argjson f "$FILES" \
-    '{version: $v, koreader: $k, sha256: $s, files: $f}' > "$OUT/manifest.json"
+# The archive of this very release, so a release published meanwhile cannot get in between.
+case "$RELEASES" in
+    */releases/latest/download) ARCHIVE="${RELEASES%/latest/download}/download/v$VERSION/pereplet-update.tar" ;;
+    *) ARCHIVE="$RELEASES/pereplet-update.tar" ;;
+esac
+jq -n --arg v "$VERSION" --arg k "$KO_VERSION" --arg s "$DIGEST" --argjson f "$FILES" --arg a "$ARCHIVE" \
+    '{version: $v, koreader: $k, sha256: $s, files: $f, archive: $a}' > "$OUT/manifest.json"
 
 if command -v zip > /dev/null; then
     (cd "$PKG" && zip -qr "$OUT/pereplet-kindlehf.zip" extensions documents)

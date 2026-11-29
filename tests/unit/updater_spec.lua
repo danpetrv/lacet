@@ -46,6 +46,11 @@ local function setup(opts)
             type(opts.manifest) == "string" and opts.manifest or json.encode(opts.manifest or manifest()),
         },
         [URL .. "/pereplet-update.tar"] = { 200, {}, opts.archive or "ARCHIVE" },
+        ["https://github.com/me/pereplet/releases/download/v0.2.0/pereplet-update.tar"] = {
+            200,
+            {},
+            opts.archive or "ARCHIVE",
+        },
     }
     local http = Http.new({
         transport = function(req)
@@ -210,6 +215,35 @@ describe("Updater check and download", function()
         clock:advance(1)
         expect(got.ok):to_be_nil()
         expect(got.err.detail:find("main.lua", 1, true) ~= nil):to_be(true)
+    end)
+end)
+
+describe("Updater archive of the release", function()
+    it("downloads the archive the manifest names, not whatever is latest by then", function()
+        local u, clock, dir = setup()
+        local asked = {}
+        local request = u.http.request
+        u.http.request = function(self, req)
+            asked[#asked + 1] = req.url
+            return request(self, req)
+        end
+        local got
+        u:download(
+            manifest({
+                archive = "https://github.com/me/pereplet/releases/download/v0.2.0/pereplet-update.tar",
+            }),
+            function(ok, err)
+                got = { ok = ok, err = err }
+            end
+        )
+        clock:advance(1)
+        expect(got.ok):to_be(true)
+        expect(asked[1]):to_be("https://github.com/me/pereplet/releases/download/v0.2.0/pereplet-update.tar")
+        expect(tmp.read(dir .. "/pending/ready")):to_be("0.2.0\n")
+    end)
+
+    it("refuses an archive address that is not a string", function()
+        expect((Updater.validate(manifest({ archive = 5 })))):to_be_nil()
     end)
 end)
 

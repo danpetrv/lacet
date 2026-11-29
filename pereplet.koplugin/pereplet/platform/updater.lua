@@ -3,7 +3,7 @@
 -- and this module confirms it once the new version has shown it works.
 --
 -- A release carries manifest.json { version, koreader, sha256, files } and the plugin as
--- pereplet-update.tar.
+-- pereplet-update.tar ("archive" in the manifest: its address in that very release).
 local Err = require("pereplet.core.err")
 local Version = require("pereplet.core.version")
 
@@ -36,6 +36,9 @@ function Updater.validate(m)
     end
     if type(m.sha256) ~= "string" or not m.sha256:match("^%x+$") or #m.sha256 ~= 64 then
         return nil, Err.new("invalid", "manifest sha256")
+    end
+    if m.archive ~= nil and (type(m.archive) ~= "string" or not m.archive:match("^https?://")) then
+        return nil, Err.new("invalid", "manifest archive " .. tostring(m.archive))
     end
     if type(m.files) ~= "table" or #m.files == 0 then
         return nil, Err.new("invalid", "manifest without files")
@@ -184,8 +187,9 @@ function Updater:fetch_and_stage(m)
         return nil, err
     end
     local res
-    res, err =
-        self.http:request({ url = self.releases_url .. "/pereplet-update.tar", max_bytes = MAX_ARCHIVE })
+    -- The archive of the manifest's own release: "latest" may have moved on since.
+    local archive = m.archive or (self.releases_url .. "/pereplet-update.tar")
+    res, err = self.http:request({ url = archive, max_bytes = MAX_ARCHIVE })
     if not res then
         return nil, err
     end

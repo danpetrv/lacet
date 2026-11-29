@@ -35,6 +35,7 @@ done
 
 M="$d/out/manifest.json"
 [ "$(jq -r .version "$M")" = 1.2.3 ] && [ "$(jq -r .koreader "$M")" = v2026.07.1 ] && pass "manifest version and koreader" || fail "manifest fields"
+[ "$(jq -r .archive "$M")" = "https://github.com/me/pereplet/releases/download/v1.2.3/pereplet-update.tar" ] && pass "manifest names the archive of its own release" || fail "archive: $(jq -r .archive "$M")"
 [ "$(jq -r .sha256 "$M")" = "$(sha256sum "$d/out/pereplet-update.tar" | cut -d' ' -f1)" ] && pass "manifest digest matches the archive" || fail "digest"
 mkdir "$d/unpacked" && tar -xf "$d/out/pereplet-update.tar" -C "$d/unpacked"
 missing=0
