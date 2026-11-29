@@ -35,7 +35,11 @@ local function setup(opts)
     local clock = Clock.new()
     local dir = tmp.dir()
     local served = {
-        [URL .. "/manifest.json"] = { 200, {}, json.encode(opts.manifest or manifest()) },
+        [URL .. "/manifest.json"] = {
+            200,
+            {},
+            type(opts.manifest) == "string" and opts.manifest or json.encode(opts.manifest or manifest()),
+        },
         [URL .. "/pereplet-update.tar"] = { 200, {}, opts.archive or "ARCHIVE" },
     }
     local http = Http.new({
@@ -298,6 +302,7 @@ describe("Updater.attach", function()
         expect(tmp.read(t.dir .. "/checked")):to_be(first)
         t.clock:advance(86400)
         t.u:maybe_check()
+        t.clock:advance(1)
         expect(tmp.read(t.dir .. "/checked") ~= first):to_be(true)
     end)
 
@@ -315,5 +320,31 @@ describe("Updater.attach", function()
         t.clock:advance(1)
         expect(tmp.read(t.dir .. "/pending/ready")):to_be_nil()
         expect(t.notes[#t.notes]):to_be("Вышла версия 0.2.0: её нужно установить заново, вручную")
+    end)
+
+    it("checks when the network comes up and on waking, not only at start", function()
+        local t = attached()
+        t.offline()
+        t.events:emit("healthy")
+        t.clock:advance(1)
+        expect(tmp.read(t.dir .. "/checked")):to_be_nil()
+        t.u.opts.online = function()
+            return true
+        end
+        t.events:emit("network")
+        t.clock:advance(1)
+        expect(tmp.read(t.dir .. "/pending/ready")):to_be("0.2.0\n")
+        os.remove(t.dir .. "/checked")
+        os.execute("rm -rf '" .. t.dir .. "/pending'")
+        t.events:emit("resume")
+        t.clock:advance(1)
+        expect(tmp.read(t.dir .. "/checked") ~= nil):to_be(true)
+    end)
+
+    it("a failed check is not stamped, so the next chance tries again", function()
+        local t = attached({ manifest = "not json" })
+        t.events:emit("healthy")
+        t.clock:advance(1)
+        expect(tmp.read(t.dir .. "/checked")):to_be_nil()
     end)
 end)

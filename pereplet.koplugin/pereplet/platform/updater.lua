@@ -217,6 +217,13 @@ function Updater:attach(events, opts)
             self:confirm()
         end
     end)
+    -- A Kindle can stay up for weeks: look again whenever the network comes up or it wakes.
+    events:on("network", function()
+        self:maybe_check()
+    end)
+    events:on("resume", function()
+        self:maybe_check()
+    end)
 end
 
 -- Once a day, if the network is already up: look for a release and stage it.
@@ -228,16 +235,19 @@ function Updater:maybe_check()
     local path = self.dir .. "/checked"
     local now = opts.now()
     local last = tonumber(read_line(self.fs, path) or "")
-    if last and now - last < DAY then
+    if (last and now - last < DAY) or self.checking then
         return
     end
-    self.fs:mkdir_p(self.dir)
-    self.fs:write(path, tostring(now) .. "\n")
+    self.checking = true
     self:check(function(m, err)
+        self.checking = false
         if not m then
+            -- Not stamped: the next chance (network, waking, start) tries again.
             print("pereplet: update check failed: " .. tostring(err))
             return
         end
+        self.fs:mkdir_p(self.dir)
+        self.fs:write(path, tostring(now) .. "\n")
         local what = Updater.decide(m, self:state())
         if what == "download" then
             self:download(m, function(ok, derr)
