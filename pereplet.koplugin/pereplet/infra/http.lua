@@ -1,5 +1,6 @@
 -- HTTP with the app's rules on top of a transport: https only, redirects only to https and
--- at most five, a cap on the body size, timeouts always set. Statuses are answers, not
+-- at most five (a redirect to another host goes without the request's credentials), a cap on
+-- the body size, timeouts always set. Statuses are answers, not
 -- errors: the caller decides what a 404 means. Only a failed connection is an Err here.
 local Err = require("pereplet.core.err")
 
@@ -55,6 +56,13 @@ local function resolve(base, location)
     return dir .. location
 end
 
+-- What signs a request in: it stays with the host it was meant for.
+local CREDENTIALS = { ["auth-token"] = true, authorization = true, cookie = true, ["session-id"] = true }
+
+local function host_of(url)
+    return (url:match("^%a[%w+.-]*://([^/?#]+)") or ""):lower()
+end
+
 local function lower_keys(t)
     local out = {}
     for k, v in pairs(t or {}) do
@@ -99,10 +107,20 @@ function Http:request(req)
         if not (REDIRECT[status] and location) then
             return { status = status, headers = res_headers, body = res_body }
         end
-        url = resolve(url, location)
-        if not self:allowed(url) then
-            return nil, Err.new("invalid", "redirect to an address not allowed: " .. url)
+        local next_url = resolve(url, location)
+        if not self:allowed(next_url) then
+            return nil, Err.new("invalid", "redirect to an address not allowed: " .. next_url)
         end
+        if host_of(next_url) ~= host_of(url) then
+            local kept = {}
+            for k, v in pairs(headers) do
+                if not CREDENTIALS[k] then
+                    kept[k] = v
+                end
+            end
+            headers = kept
+        end
+        url = next_url
         if status == 303 then
             method, body = "GET", nil
         end

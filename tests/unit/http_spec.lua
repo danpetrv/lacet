@@ -157,4 +157,28 @@ describe("Http", function()
         expect((http:request({ url = "https://notgithub.com/" }))):to_be_nil()
         expect((http:request({ url = "https://github.com.evil.example/" }))):to_be_nil()
     end)
+
+    it("a redirect to another host drops the headers that carry credentials", function()
+        local t, calls = transport({
+            ["https://api.test/1"] = { 302, { location = "https://api.test/2" } },
+            ["https://api.test/2"] = { 302, { location = "https://cdn.test/3" } },
+            ["https://cdn.test/3"] = { 200 },
+        })
+        Http.new({ transport = t }):request({
+            url = "https://api.test/1",
+            headers = {
+                ["Auth-Token"] = "secret",
+                Authorization = "OAuth x",
+                Cookie = "SID=1",
+                ["Session-Id"] = "s",
+                Accept = "*/*",
+            },
+        })
+        expect(calls[2].headers["auth-token"]):to_be("secret")
+        expect(calls[3].headers["auth-token"]):to_be_nil()
+        expect(calls[3].headers["authorization"]):to_be_nil()
+        expect(calls[3].headers["cookie"]):to_be_nil()
+        expect(calls[3].headers["session-id"]):to_be_nil()
+        expect(calls[3].headers["accept"]):to_be("*/*")
+    end)
 end)
