@@ -1,6 +1,7 @@
 -- Book covers on disk: covers/<provider>/<id>.jpg|.png. Screens ask for the file and show a
 -- plain stand-in until "cover_ready"(ref) comes. Downloads are jobs, two at a time; whatever is
--- not a JPEG or PNG, or is bigger than 6 MB, is dropped and not asked for again this run.
+-- not a JPEG or PNG, or is bigger than 6 MB, is dropped and not asked for again this run; one
+-- missed for lack of network is asked for again after the network comes back or the Kindle wakes.
 -- The http given here carries no credentials of any service.
 local Err = require("pereplet.core.err")
 
@@ -13,15 +14,26 @@ local TIMEOUT = 60
 
 -- deps: app (events, jobs), http, dir, fs.
 function Covers.new(deps)
-    return setmetatable({
+    local self = setmetatable({
         app = deps.app,
         http = deps.http,
         dir = deps.dir,
         fs = deps.fs,
         queue = {},
-        known = {}, -- ref -> "queued" | "loading" | "failed"
+        known = {}, -- ref -> "queued" | "loading" | "failed" | "offline"
         active = 0,
     }, Covers)
+    -- Covers missed for lack of network get another chance when it is back.
+    local retry = function()
+        for ref, state in pairs(self.known) do
+            if state == "offline" then
+                self.known[ref] = nil
+            end
+        end
+    end
+    self.app.events:on("network", retry)
+    self.app.events:on("resume", retry)
+    return self
 end
 
 local function safe(s)
@@ -95,11 +107,13 @@ function Covers:start(book)
         fn = function()
             return download(http, fs, url, base)
         end,
-        on_done = function(res)
+        on_done = function(res, err)
             self.active = self.active - 1
             if res then
                 self.known[book.ref] = nil
                 self.app.events:emit("cover_ready", book.ref)
+            elseif err and err.kind == "network" then
+                self.known[book.ref] = "offline"
             else
                 self.known[book.ref] = "failed"
             end
