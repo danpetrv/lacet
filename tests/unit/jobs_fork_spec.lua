@@ -116,4 +116,28 @@ describe("JobsFork", function()
         r:poll(h)
         expect((st:read("jobs/6.result"))):to_be_nil()
     end)
+
+    it("a fork that failed is an error at once, and nothing is ever killed", function()
+        local killed = {}
+        local r = JobsFork.new({
+            store = store(),
+            spawn = function()
+                return false
+            end,
+            is_done = function()
+                error("must not wait on a process that does not exist")
+            end,
+            kill = function(pid)
+                killed[#killed + 1] = pid
+            end,
+        })
+        local h = r:start({ id = 7, fn = function() end })
+        local state, res, err = r:poll(h)
+        expect(state):to_be("done")
+        expect(res):to_be_nil()
+        expect(err.kind):to_be("io")
+        expect(err.detail):to_be("fork failed")
+        r:kill(h)
+        expect(killed):to_equal({})
+    end)
 end)

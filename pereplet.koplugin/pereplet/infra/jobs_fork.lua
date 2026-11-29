@@ -51,10 +51,18 @@ function JobsFork:start(job)
         local ok, res, err = pcall(job.fn, job.args, report)
         store:write(rel, to_wire(ok, res, err, job.name or tostring(job.id)))
     end)
+    -- No memory for a child, say: runInSubProcess returns false. Never wait on or kill a
+    -- pid we do not have — kill(-0) would hit KOReader's own process group.
+    if type(pid) ~= "number" or pid <= 0 then
+        return { failed = true }
+    end
     return { pid = pid, rel = rel, prel = prel }
 end
 
 function JobsFork:poll(h)
+    if h.failed then
+        return "done", nil, Err.new("io", "fork failed")
+    end
     if not self.is_done(h.pid) then
         local p = self.store:read(h.prel)
         return "running", p and p.p
@@ -73,6 +81,9 @@ function JobsFork:poll(h)
 end
 
 function JobsFork:kill(h)
+    if h.failed then
+        return
+    end
     self.kill_pid(h.pid)
     self.store:remove(h.rel)
     self.store:remove(h.prel)
