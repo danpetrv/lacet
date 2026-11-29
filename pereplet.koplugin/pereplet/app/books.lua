@@ -525,6 +525,15 @@ function Books:build_next(ref)
     })
 end
 
+-- The part at `path` of the book as it came (a chapter's XHTML), or nil.
+function Books:read_part(ref, path)
+    local base = self:base(ref)
+    if not self:has(base, path) then
+        return nil
+    end
+    return self.fs:read(part(base, path))
+end
+
 -- Whether the part at `path` of the book is on the device (a stub's chapter has come).
 function Books:arrived(ref, path)
     return self:has(self:base(ref), path)
