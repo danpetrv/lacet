@@ -1,0 +1,284 @@
+{
+ "library_cards": [
+  {
+   "uuid": "card-01",
+   "state": "reading",
+   "progress": 17,
+   "cfi": null,
+   "public": true,
+   "is_in_child_library": false,
+   "accessed_at": 1764400000,
+   "finished_at": null,
+   "book": {
+    "uuid": "book-01",
+    "title": "Анна Каренина",
+    "authors": "Лев Толстой",
+    "authors_objects": [
+     {
+      "uuid": "author-d182d0be",
+      "name": "Лев Толстой"
+     }
+    ],
+    "annotation": null,
+    "cover": {
+     "small": "https://api.bookmate.ru/assets/books-covers/01/c01-small.jpeg",
+     "large": "https://api.bookmate.ru/assets/books-covers/01/c01-large.jpeg"
+    },
+    "source_type": "html",
+    "can_be_read": true
+   }
+  },
+  {
+   "uuid": "card-02",
+   "state": "reading",
+   "progress": 54,
+   "cfi": null,
+   "public": true,
+   "is_in_child_library": false,
+   "accessed_at": 1764300000,
+   "finished_at": null,
+   "book": {
+    "uuid": "book-02",
+    "title": "Вишнёвый сад",
+    "authors": "Антон Чехов",
+    "authors_objects": [
+     {
+      "uuid": "author-d187d0b5",
+      "name": "Антон Чехов"
+     }
+    ],
+    "annotation": null,
+    "cover": {
+     "small": "https://api.bookmate.ru/assets/books-covers/02/c02-small.jpeg",
+     "large": "https://api.bookmate.ru/assets/books-covers/02/c02-large.jpeg"
+    },
+    "source_type": "html",
+    "can_be_read": true
+   }
+  },
+  {
+   "uuid": "card-03",
+   "state": "pending",
+   "progress": 8,
+   "cfi": null,
+   "public": true,
+   "is_in_child_library": false,
+   "accessed_at": 1764200000,
+   "finished_at": null,
+   "book": {
+    "uuid": "book-03",
+    "title": "Мёртвые души",
+    "authors": "Николай Гоголь",
+    "authors_objects": [
+     {
+      "uuid": "author-d0b3d0be",
+      "name": "Николай Гоголь"
+     }
+    ],
+    "annotation": null,
+    "cover": {
+     "small": "https://api.bookmate.ru/assets/books-covers/03/c03-small.jpeg",
+     "large": "https://api.bookmate.ru/assets/books-covers/03/c03-large.jpeg"
+    },
+    "source_type": "html",
+    "can_be_read": true
+   }
+  },
+  {
+   "uuid": "card-04",
+   "state": "reading",
+   "progress": 91,
+   "cfi": null,
+   "public": true,
+   "is_in_child_library": false,
+   "accessed_at": 1764100000,
+   "finished_at": null,
+   "book": {
+    "uuid": "book-04",
+    "title": "Капитанская дочка",
+    "authors": "Александр Пушкин",
+    "authors_objects": [
+     {
+      "uuid": "author-d0bfd183",
+      "name": "Александр Пушкин"
+     }
+    ],
+    "annotation": null,
+    "cover": {
+     "small": "https://api.bookmate.ru/assets/books-covers/04/c04-small.jpeg",
+     "large": "https://api.bookmate.ru/assets/books-covers/04/c04-large.jpeg"
+    },
+    "source_type": "html",
+    "can_be_read": true
+   }
+  },
+  {
+   "uuid": "card-05",
+   "state": "finished",
+   "progress": 100,
+   "cfi": null,
+   "public": true,
+   "is_in_child_library": false,
+   "accessed_at": 1763000000,
+   "finished_at": 1763000000,
+   "book": {
+    "uuid": "book-05",
+    "title": "Отцы и дети",
+    "authors": "Иван Тургенев",
+    "authors_objects": [
+     {
+      "uuid": "author-d182d183",
+      "name": "Иван Тургенев"
+     }
+    ],
+    "annotation": null,
+    "cover": {
+     "small": "https://api.bookmate.ru/assets/books-covers/05/c05-small.jpeg",
+     "large": "https://api.bookmate.ru/assets/books-covers/05/c05-large.jpeg"
+    },
+    "source_type": "html",
+    "can_be_read": true
+   }
+  },
+  {
+   "uuid": "card-06",
+   "state": "finished",
+   "progress": 100,
+   "cfi": null,
+   "public": true,
+   "is_in_child_library": false,
+   "accessed_at": 1762000000,
+   "finished_at": 1763000000,
+   "book": {
+    "uuid": "book-06",
+    "title": "Бедные люди",
+    "authors": "Фёдор Достоевский",
+    "authors_objects": [
+     {
+      "uuid": "author-d0b4d0be",
+      "name": "Фёдор Достоевский"
+     }
+    ],
+    "annotation": null,
+    "cover": {
+     "small": "https://api.bookmate.ru/assets/books-covers/06/c06-small.jpeg",
+     "large": "https://api.bookmate.ru/assets/books-covers/06/c06-large.jpeg"
+    },
+    "source_type": "html",
+    "can_be_read": true
+   }
+  },
+  {
+   "uuid": "card-07",
+   "state": "pending",
+   "progress": 0,
+   "cfi": null,
+   "public": true,
+   "is_in_child_library": false,
+   "accessed_at": 1761000000,
+   "finished_at": null,
+   "book": {
+    "uuid": "book-07",
+    "title": "Обломов",
+    "authors": "Иван Гончаров",
+    "authors_objects": [
+     {
+      "uuid": "author-d0b3d0be",
+      "name": "Иван Гончаров"
+     }
+    ],
+    "annotation": null,
+    "cover": {
+     "small": "https://api.bookmate.ru/assets/books-covers/07/c07-small.jpeg",
+     "large": "https://api.bookmate.ru/assets/books-covers/07/c07-large.jpeg"
+    },
+    "source_type": "html",
+    "can_be_read": true
+   }
+  },
+  {
+   "uuid": "card-08",
+   "state": "pending",
+   "progress": 0,
+   "cfi": null,
+   "public": true,
+   "is_in_child_library": false,
+   "accessed_at": null,
+   "finished_at": null,
+   "book": {
+    "uuid": "book-08",
+    "title": "Герой нашего времени",
+    "authors": "Михаил Лермонтов",
+    "authors_objects": [
+     {
+      "uuid": "author-d0bbd0b5",
+      "name": "Михаил Лермонтов"
+     }
+    ],
+    "annotation": null,
+    "cover": {
+     "small": "https://api.bookmate.ru/assets/books-covers/08/c08-small.jpeg",
+     "large": "https://api.bookmate.ru/assets/books-covers/08/c08-large.jpeg"
+    },
+    "source_type": "html",
+    "can_be_read": true
+   }
+  },
+  {
+   "uuid": "card-09",
+   "state": "pending",
+   "progress": 0,
+   "cfi": null,
+   "public": true,
+   "is_in_child_library": false,
+   "accessed_at": null,
+   "finished_at": null,
+   "book": {
+    "uuid": "book-09",
+    "title": "Война и мир",
+    "authors": "Лев Толстой",
+    "authors_objects": [
+     {
+      "uuid": "author-d182d0be",
+      "name": "Лев Толстой"
+     }
+    ],
+    "annotation": null,
+    "cover": {
+     "small": "https://api.bookmate.ru/assets/books-covers/09/c09-small.jpeg",
+     "large": "https://api.bookmate.ru/assets/books-covers/09/c09-large.jpeg"
+    },
+    "source_type": "html",
+    "can_be_read": true
+   }
+  },
+  {
+   "uuid": "card-10",
+   "state": "pending",
+   "progress": 0,
+   "cfi": null,
+   "public": true,
+   "is_in_child_library": false,
+   "accessed_at": null,
+   "finished_at": null,
+   "book": {
+    "uuid": "book-10",
+    "title": "Палата № 6",
+    "authors": "Антон Чехов",
+    "authors_objects": [
+     {
+      "uuid": "author-d187d0b5",
+      "name": "Антон Чехов"
+     }
+    ],
+    "annotation": null,
+    "cover": {
+     "small": "https://api.bookmate.ru/assets/books-covers/10/c10-small.jpeg",
+     "large": "https://api.bookmate.ru/assets/books-covers/10/c10-large.jpeg"
+    },
+    "source_type": "html",
+    "can_be_read": true
+   }
+  }
+ ]
+}

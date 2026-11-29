@@ -1,0 +1,90 @@
+{
+ "library_cards": [
+  {
+   "uuid": "card-11",
+   "state": "pending",
+   "progress": 0,
+   "cfi": null,
+   "public": true,
+   "is_in_child_library": false,
+   "accessed_at": null,
+   "finished_at": null,
+   "book": {
+    "uuid": "book-11",
+    "title": "Евгений Онегин",
+    "authors": "Александр Пушкин",
+    "authors_objects": [
+     {
+      "uuid": "author-d0bfd183",
+      "name": "Александр Пушкин"
+     }
+    ],
+    "annotation": null,
+    "cover": {
+     "small": "https://api.bookmate.ru/assets/books-covers/11/c11-small.jpeg",
+     "large": "https://api.bookmate.ru/assets/books-covers/11/c11-large.jpeg"
+    },
+    "source_type": "html",
+    "can_be_read": true
+   }
+  },
+  {
+   "uuid": "card-12",
+   "state": "pending",
+   "progress": 0,
+   "cfi": null,
+   "public": true,
+   "is_in_child_library": false,
+   "accessed_at": null,
+   "finished_at": null,
+   "book": {
+    "uuid": "book-12",
+    "title": "Записки охотника",
+    "authors": "Иван Тургенев",
+    "authors_objects": [
+     {
+      "uuid": "author-d182d183",
+      "name": "Иван Тургенев"
+     }
+    ],
+    "annotation": null,
+    "cover": {
+     "small": "https://api.bookmate.ru/assets/books-covers/12/c12-small.jpeg",
+     "large": "https://api.bookmate.ru/assets/books-covers/12/c12-large.jpeg"
+    },
+    "source_type": "serial",
+    "can_be_read": true,
+    "episodes_count": 3
+   }
+  },
+  {
+   "uuid": "card-13",
+   "state": "reading",
+   "progress": 40,
+   "cfi": null,
+   "public": true,
+   "is_in_child_library": false,
+   "accessed_at": 1764500000,
+   "finished_at": null,
+   "book": {
+    "uuid": "book-13",
+    "title": "Записки охотника. Хорь и Калиныч",
+    "authors": "Иван Тургенев",
+    "authors_objects": [
+     {
+      "uuid": "author-d182d183",
+      "name": "Иван Тургенев"
+     }
+    ],
+    "annotation": null,
+    "cover": {
+     "small": "https://api.bookmate.ru/assets/books-covers/13/c13-small.jpeg",
+     "large": "https://api.bookmate.ru/assets/books-covers/13/c13-large.jpeg"
+    },
+    "source_type": "serial_episode",
+    "can_be_read": true,
+    "parent_uuid": "book-12"
+   }
+  }
+ ]
+}
