@@ -310,7 +310,7 @@ function Updater:maybe_check()
                     opts.notify(
                         "Скачана версия "
                             .. m.version
-                            .. ": она установится при следующем запуске"
+                            .. ", встанет при перезапуске"
                     )
                 else
                     print("pereplet: update download failed: " .. tostring(derr))
@@ -318,9 +318,7 @@ function Updater:maybe_check()
             end)
         elseif what == "manual" then
             opts.notify(
-                "Вышла версия "
-                    .. m.version
-                    .. ": её нужно установить заново, вручную"
+                "Вышла версия " .. m.version .. ": установите её вручную"
             )
         end
     end)

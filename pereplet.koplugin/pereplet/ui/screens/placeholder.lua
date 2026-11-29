@@ -11,8 +11,9 @@ local OverlapGroup = require("ui/widget/overlapgroup")
 
 local Placeholder = {}
 
--- title: the screen's heading; header_extra: an optional widget on the right of the heading.
-function Placeholder.build(title, width, height, header_extra)
+-- title: the screen's heading; header_extra: an optional widget on the right of the heading;
+-- footnote: an optional line under «Скоро».
+function Placeholder.build(title, width, height, header_extra, footnote)
     local heading = TextWidget:new({ text = title, face = Font:getFace("tfont", 28), bold = true })
     local header = OverlapGroup:new({
         dimen = Geom:new({ w = width - 2 * Size.padding.large, h = heading:getSize().h }),
@@ -29,8 +30,9 @@ function Placeholder.build(title, width, height, header_extra)
         CenterContainer:new({
             dimen = Geom:new({ w = width, h = math.max(body_h - Size.padding.large, 0) }),
             VerticalGroup:new({
-                TextWidget:new({ text = "Скоро", face = Font:getFace("cfont", 20), fgcolor = nil }),
+                TextWidget:new({ text = "Скоро", face = Font:getFace("cfont", 20) }),
                 VerticalSpan:new({ width = Size.span.vertical_large }),
+                footnote and TextWidget:new({ text = footnote, face = Font:getFace("cfont", 16) }) or nil,
             }),
         }),
     })

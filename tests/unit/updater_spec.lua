@@ -352,7 +352,7 @@ describe("Updater.attach", function()
         t.clock:advance(1)
         expect(tmp.read(t.dir .. "/pending/ready")):to_be("0.2.0\n")
         expect(t.notes[#t.notes]):to_be(
-            "Скачана версия 0.2.0: она установится при следующем запуске"
+            "Скачана версия 0.2.0, встанет при перезапуске"
         )
     end)
 
@@ -385,7 +385,7 @@ describe("Updater.attach", function()
         t.clock:advance(1)
         expect(tmp.read(t.dir .. "/pending/ready")):to_be_nil()
         expect(t.notes[#t.notes]):to_be(
-            "Вышла версия 0.2.0: её нужно установить заново, вручную"
+            "Вышла версия 0.2.0: установите её вручную"
         )
     end)
 

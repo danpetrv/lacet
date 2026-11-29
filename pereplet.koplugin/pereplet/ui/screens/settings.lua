@@ -17,6 +17,12 @@ return {
                 ctx.shell:close_app()
             end,
         })
-        return Placeholder.build("Настройки", width, height, power)
+        return Placeholder.build(
+            "Настройки",
+            width,
+            height,
+            power,
+            "Версия " .. tostring(ctx.app.version)
+        )
     end,
 }
