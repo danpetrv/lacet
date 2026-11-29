@@ -13,7 +13,12 @@ describe("Launcher.install", function()
     it("copies only the files that changed, in the given order", function()
         local from, to = setup()
         tmp.write(to .. "/run.sh", "new run.sh")
-        local copied = assert(Launcher.install({ from = from, to = to, files = { "seed.lua", "run.sh", "apply-update.sh" }, fs = tmp.fs() }))
+        local copied = assert(Launcher.install({
+            from = from,
+            to = to,
+            files = { "seed.lua", "run.sh", "apply-update.sh" },
+            fs = tmp.fs(),
+        }))
         expect(copied):to_equal({ "seed.lua", "apply-update.sh" })
         expect(tmp.read(to .. "/apply-update.sh")):to_be("new apply-update.sh")
     end)
@@ -34,7 +39,12 @@ describe("Launcher.install", function()
             end
             return write(self, path, data)
         end
-        local copied, err = Launcher.install({ from = from, to = to, files = { "run.sh", "apply-update.sh", "seed.lua" }, fs = fs })
+        local copied, err = Launcher.install({
+            from = from,
+            to = to,
+            files = { "run.sh", "apply-update.sh", "seed.lua" },
+            fs = fs,
+        })
         expect(copied):to_be_nil()
         expect(err.kind):to_be("io")
         expect(err.detail:find("apply-update.sh", 1, true) ~= nil):to_be(true)
@@ -43,7 +53,9 @@ describe("Launcher.install", function()
 
     it("skips files the plugin does not carry", function()
         local from, to = setup()
-        expect(Launcher.install({ from = from, to = to, files = { "nope.sh", "run.sh" }, fs = tmp.fs() })):to_equal({ "run.sh" })
+        expect(Launcher.install({ from = from, to = to, files = { "nope.sh", "run.sh" }, fs = tmp.fs() })):to_equal({
+            "run.sh",
+        })
     end)
 end)
 

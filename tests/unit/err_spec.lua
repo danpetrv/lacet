@@ -21,7 +21,16 @@ describe("Err", function()
     end)
 
     it("lists every kind the app reacts to", function()
-        for _, k in ipairs({ "auth", "denied", "network", "not_found", "server", "rate_limit", "invalid", "io" }) do
+        for _, k in ipairs({
+            "auth",
+            "denied",
+            "network",
+            "not_found",
+            "server",
+            "rate_limit",
+            "invalid",
+            "io",
+        }) do
             expect(Err.new(k).kind):to_be(k)
         end
     end)

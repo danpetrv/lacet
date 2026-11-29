@@ -53,42 +53,59 @@ local scenarios = {}
 scenarios[#scenarios + 1] = {
     name = "shell_tabs",
     run = function(done)
-        wait_for(function()
-            return app() and app().shell and UIManager:isWidgetShown(app().shell)
-        end, 20, function(ok)
-            local res, err = pcall(function()
-                check(ok, "the app window never appeared")
-                local shell = app().shell
-                check(shell.current == "library", "starts on " .. tostring(shell.current))
-                local titles = { library = "Мои книги", showcase = "Витрины", search = "Поиск", settings = "Настройки" }
-                for _, id in ipairs({ "showcase", "search", "settings", "library" }) do
-                    shell:show(id)
-                    check(shell.current == id, "tab " .. id .. " not current")
-                    check(shell:title() == titles[id], id .. " title is " .. tostring(shell:title()))
-                    UIManager:forceRePaint()
-                    require("device").screen:shot(OUT .. "/tab-" .. id .. ".png")
-                end
-                local labels = shell.tabbar:labels()
-                check(table.concat(labels, "|") == "Библиотека|Витрины|Поиск|Настройки", table.concat(labels, "|"))
-            end)
-            done(res, err)
-        end)
+        wait_for(
+            function()
+                return app() and app().shell and UIManager:isWidgetShown(app().shell)
+            end,
+            20,
+            function(ok)
+                local res, err = pcall(function()
+                    check(ok, "the app window never appeared")
+                    local shell = app().shell
+                    check(shell.current == "library", "starts on " .. tostring(shell.current))
+                    local titles = {
+                        library = "Мои книги",
+                        showcase = "Витрины",
+                        search = "Поиск",
+                        settings = "Настройки",
+                    }
+                    for _, id in ipairs({ "showcase", "search", "settings", "library" }) do
+                        shell:show(id)
+                        check(shell.current == id, "tab " .. id .. " not current")
+                        check(shell:title() == titles[id], id .. " title is " .. tostring(shell:title()))
+                        UIManager:forceRePaint()
+                        require("device").screen:shot(OUT .. "/tab-" .. id .. ".png")
+                    end
+                    local labels = shell.tabbar:labels()
+                    check(
+                        table.concat(labels, "|")
+                            == "Библиотека|Витрины|Поиск|Настройки",
+                        table.concat(labels, "|")
+                    )
+                end)
+                done(res, err)
+            end
+        )
     end,
 }
 
 scenarios[#scenarios + 1] = {
     name = "healthy_written",
     run = function(done)
-        wait_for(function()
-            return app() and app().was_healthy
-        end, 20, function(ok)
-            local res, err = pcall(function()
-                check(ok, "the app never became healthy")
-                local h = app().store:read("health.json")
-                check(h and h.version == app().version, "health.json missing or wrong")
-            end)
-            done(res, err)
-        end)
+        wait_for(
+            function()
+                return app() and app().was_healthy
+            end,
+            20,
+            function(ok)
+                local res, err = pcall(function()
+                    check(ok, "the app never became healthy")
+                    local h = app().store:read("health.json")
+                    check(h and h.version == app().version, "health.json missing or wrong")
+                end)
+                done(res, err)
+            end
+        )
     end,
 }
 
@@ -114,18 +131,22 @@ scenarios[#scenarios + 1] = {
         end
         os.remove(u.dir .. "/checked")
         u:maybe_check()
-        wait_for(function()
-            return exists(u.dir .. "/pending/ready")
-        end, 60, function(ok)
-            local res, err = pcall(function()
-                check(ok, "the new version was not staged")
-                local f = io.open(u.dir .. "/pending/pereplet/VERSION")
-                local v = f:read("*l")
-                f:close()
-                check(v == "0.2.0", "staged version " .. tostring(v))
-            end)
-            done(res, err)
-        end)
+        wait_for(
+            function()
+                return exists(u.dir .. "/pending/ready")
+            end,
+            60,
+            function(ok)
+                local res, err = pcall(function()
+                    check(ok, "the new version was not staged")
+                    local f = io.open(u.dir .. "/pending/pereplet/VERSION")
+                    local v = f:read("*l")
+                    f:close()
+                    check(v == "0.2.0", "staged version " .. tostring(v))
+                end)
+                done(res, err)
+            end
+        )
     end,
 }
 
@@ -156,24 +177,29 @@ scenarios[#scenarios + 1] = {
                 result = { ok = ok, err = derr }
             end)
         end)
-        wait_for(function()
-            return result ~= nil
-        end, 60, function(ok)
-            local res, err = pcall(function()
-                check(ok, "no answer")
-                check(not result.ok, "a wrong digest was accepted")
-                check(result.err and result.err.kind == "invalid", "error: " .. tostring(result.err))
-                check(not exists(OUT .. "/bad-update/pending/ready"), "something was staged")
-            end)
-            done(res, err)
-        end)
+        wait_for(
+            function()
+                return result ~= nil
+            end,
+            60,
+            function(ok)
+                local res, err = pcall(function()
+                    check(ok, "no answer")
+                    check(not result.ok, "a wrong digest was accepted")
+                    check(result.err and result.err.kind == "invalid", "error: " .. tostring(result.err))
+                    check(not exists(OUT .. "/bad-update/pending/ready"), "something was staged")
+                end)
+                done(res, err)
+            end
+        )
     end,
 }
 
 local function finish()
     local lines, all = {}, true
     for _, r in ipairs(results) do
-        lines[#lines + 1] = string.format('  {"name": %q, "ok": %s, "error": %q}', r.name, tostring(r.ok), r.err or "")
+        lines[#lines + 1] =
+            string.format('  {"name": %q, "ok": %s, "error": %q}', r.name, tostring(r.ok), r.err or "")
         all = all and r.ok
     end
     write(OUT .. "/results.json", "[\n" .. table.concat(lines, ",\n") .. "\n]\n")

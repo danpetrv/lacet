@@ -29,7 +29,8 @@ describe("Http", function()
 
     it("sends a user agent and the method", function()
         local t, calls = transport({ ["https://a.test/x"] = { 204 } })
-        Http.new({ transport = t, user_agent = "Pereplet/0.1.0" }):request({ method = "POST", url = "https://a.test/x" })
+        Http.new({ transport = t, user_agent = "Pereplet/0.1.0" })
+            :request({ method = "POST", url = "https://a.test/x" })
         expect(calls[1].method):to_be("POST")
         expect(calls[1].headers["user-agent"]):to_be("Pereplet/0.1.0")
     end)
@@ -45,7 +46,10 @@ describe("Http", function()
     it("allows http to 127.0.0.1 only when told to", function()
         local t = transport({ ["http://127.0.0.1:8080/m"] = { 200, {}, "{}" } })
         expect((Http.new({ transport = t }):request({ url = "http://127.0.0.1:8080/m" }))):to_be_nil()
-        expect(Http.new({ transport = t, allow_local = true }):request({ url = "http://127.0.0.1:8080/m" }).status):to_be(200)
+        expect(
+            Http.new({ transport = t, allow_local = true })
+                :request({ url = "http://127.0.0.1:8080/m" }).status
+        ):to_be(200)
         expect((Http.new({ transport = t, allow_local = true }):request({ url = "http://a.test/m" }))):to_be_nil()
     end)
 

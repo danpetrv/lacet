@@ -11,7 +11,9 @@ end
 describe("Store", function()
     it("write then read", function()
         local s = make()
-        expect(s:write("a.json", { title = "Задача трех тел", n = 3, list = { 1, 2 } })):to_be(true)
+        expect(s:write("a.json", { title = "Задача трех тел", n = 3, list = { 1, 2 } })):to_be(
+            true
+        )
         expect(s:read("a.json")):to_equal({ title = "Задача трех тел", n = 3, list = { 1, 2 } })
     end)
 

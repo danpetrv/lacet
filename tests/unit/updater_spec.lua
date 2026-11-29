@@ -10,7 +10,12 @@ local DIGEST = string.rep("ab", 32)
 local URL = "https://github.com/me/pereplet/releases/latest/download"
 
 local function manifest(over)
-    local m = { version = "0.2.0", koreader = "v2026.07.1", sha256 = DIGEST, files = { "main.lua", "_meta.lua", "pereplet/VERSION" } }
+    local m = {
+        version = "0.2.0",
+        koreader = "v2026.07.1",
+        sha256 = DIGEST,
+        files = { "main.lua", "_meta.lua", "pereplet/VERSION" },
+    }
     for k, v in pairs(over or {}) do
         m[k] = v
     end
@@ -99,7 +104,9 @@ describe("Updater.decide", function()
     end)
 
     it("decide none for the version that failed here before", function()
-        expect(Updater.decide(manifest(), { version = "0.1.0", koreader = "v2026.07.1", bad = "0.2.0" })):to_be("none")
+        expect(Updater.decide(manifest(), { version = "0.1.0", koreader = "v2026.07.1", bad = "0.2.0" })):to_be(
+            "none"
+        )
     end)
 
     it("decide manual when the release needs another KOReader", function()
@@ -227,7 +234,12 @@ describe("Updater.check_listing", function()
     local files = { "main.lua", "pereplet/core/book.lua" }
 
     it("accepts the listed files and the directories they sit in", function()
-        expect(Updater.check_listing({ "./", "./main.lua", "pereplet/", "./pereplet/core/", "pereplet/core/book.lua" }, files)):to_be(true)
+        expect(
+            Updater.check_listing(
+                { "./", "./main.lua", "pereplet/", "./pereplet/core/", "pereplet/core/book.lua" },
+                files
+            )
+        ):to_be(true)
     end)
 
     it("refuses paths that climb out or start at the root", function()
@@ -300,9 +312,16 @@ describe("Updater.attach", function()
                 return clock:now()
             end,
         })
-        return { u = u, clock = clock, dir = dir, events = events, notes = notes, offline = function()
-            online = false
-        end }
+        return {
+            u = u,
+            clock = clock,
+            dir = dir,
+            events = events,
+            notes = notes,
+            offline = function()
+                online = false
+            end,
+        }
     end
 
     it("confirm on healthy, and says which version is now installed", function()
@@ -332,7 +351,9 @@ describe("Updater.attach", function()
         t.events:emit("healthy")
         t.clock:advance(1)
         expect(tmp.read(t.dir .. "/pending/ready")):to_be("0.2.0\n")
-        expect(t.notes[#t.notes]):to_be("Скачана версия 0.2.0: она установится при следующем запуске")
+        expect(t.notes[#t.notes]):to_be(
+            "Скачана версия 0.2.0: она установится при следующем запуске"
+        )
     end)
 
     it("checks at most once a day", function()
@@ -363,7 +384,9 @@ describe("Updater.attach", function()
         t.events:emit("healthy")
         t.clock:advance(1)
         expect(tmp.read(t.dir .. "/pending/ready")):to_be_nil()
-        expect(t.notes[#t.notes]):to_be("Вышла версия 0.2.0: её нужно установить заново, вручную")
+        expect(t.notes[#t.notes]):to_be(
+            "Вышла версия 0.2.0: её нужно установить заново, вручную"
+        )
     end)
 
     it("checks when the network comes up and on waking, not only at start", function()

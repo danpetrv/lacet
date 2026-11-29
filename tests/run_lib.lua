@@ -5,7 +5,10 @@ Runner.__index = Runner
 
 function Runner.new(opts)
     opts = opts or {}
-    return setmetatable({ quiet = opts.quiet, filter = opts.filter, passed = 0, failed = 0, stack = {}, failures = {} }, Runner)
+    return setmetatable(
+        { quiet = opts.quiet, filter = opts.filter, passed = 0, failed = 0, stack = {}, failures = {} },
+        Runner
+    )
 end
 
 local function show(v)

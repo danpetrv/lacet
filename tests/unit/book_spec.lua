@@ -22,7 +22,13 @@ end)
 
 describe("Book.new", function()
     local function valid()
-        return { provider = "litres", id = "1", title = "Задача трех тел", kind = "book", access = "subscription" }
+        return {
+            provider = "litres",
+            id = "1",
+            title = "Задача трех тел",
+            kind = "book",
+            access = "subscription",
+        }
     end
 
     it("builds a book with its ref", function()

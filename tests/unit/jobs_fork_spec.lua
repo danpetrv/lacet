@@ -35,7 +35,12 @@ end
 describe("JobsFork", function()
     it("returns the child's result once the child has exited", function()
         local s = fake_spawn()
-        local r = JobsFork.new({ store = store(), spawn = s.deps.spawn, is_done = s.deps.is_done, kill = s.deps.kill })
+        local r = JobsFork.new({
+            store = store(),
+            spawn = s.deps.spawn,
+            is_done = s.deps.is_done,
+            kill = s.deps.kill,
+        })
         local h = r:start({
             id = 1,
             args = { x = 2 },
@@ -53,7 +58,12 @@ describe("JobsFork", function()
 
     it("brings an error value back across the process boundary", function()
         local s = fake_spawn()
-        local r = JobsFork.new({ store = store(), spawn = s.deps.spawn, is_done = s.deps.is_done, kill = s.deps.kill })
+        local r = JobsFork.new({
+            store = store(),
+            spawn = s.deps.spawn,
+            is_done = s.deps.is_done,
+            kill = s.deps.kill,
+        })
         local h = r:start({
             id = 2,
             fn = function()
@@ -70,7 +80,12 @@ describe("JobsFork", function()
 
     it("missing result file is io error", function()
         local s = fake_spawn({ child_never_writes = true })
-        local r = JobsFork.new({ store = store(), spawn = s.deps.spawn, is_done = s.deps.is_done, kill = s.deps.kill })
+        local r = JobsFork.new({
+            store = store(),
+            spawn = s.deps.spawn,
+            is_done = s.deps.is_done,
+            kill = s.deps.kill,
+        })
         local h = r:start({ id = 3, fn = function() end })
         s.exited[h.pid] = true
         local state, res, err = r:poll(h)
@@ -81,7 +96,12 @@ describe("JobsFork", function()
 
     it("fork timeout kills and continues: kill reaches the process", function()
         local s = fake_spawn({ child_never_writes = true })
-        local r = JobsFork.new({ store = store(), spawn = s.deps.spawn, is_done = s.deps.is_done, kill = s.deps.kill })
+        local r = JobsFork.new({
+            store = store(),
+            spawn = s.deps.spawn,
+            is_done = s.deps.is_done,
+            kill = s.deps.kill,
+        })
         local h = r:start({ id = 4, fn = function() end })
         r:kill(h)
         expect(s.killed):to_equal({ h.pid })
@@ -89,7 +109,12 @@ describe("JobsFork", function()
 
     it("reports progress the child wrote", function()
         local s = fake_spawn()
-        local r = JobsFork.new({ store = store(), spawn = s.deps.spawn, is_done = s.deps.is_done, kill = s.deps.kill })
+        local r = JobsFork.new({
+            store = store(),
+            spawn = s.deps.spawn,
+            is_done = s.deps.is_done,
+            kill = s.deps.kill,
+        })
         local h = r:start({
             id = 5,
             fn = function(_, report)
@@ -105,7 +130,8 @@ describe("JobsFork", function()
     it("does not leave result files behind", function()
         local s = fake_spawn()
         local st = store()
-        local r = JobsFork.new({ store = st, spawn = s.deps.spawn, is_done = s.deps.is_done, kill = s.deps.kill })
+        local r =
+            JobsFork.new({ store = st, spawn = s.deps.spawn, is_done = s.deps.is_done, kill = s.deps.kill })
         local h = r:start({
             id = 6,
             fn = function()

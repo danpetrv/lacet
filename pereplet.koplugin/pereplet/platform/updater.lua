@@ -184,7 +184,8 @@ function Updater:fetch_and_stage(m)
         return nil, err
     end
     local res
-    res, err = self.http:request({ url = self.releases_url .. "/pereplet-update.tar", max_bytes = MAX_ARCHIVE })
+    res, err =
+        self.http:request({ url = self.releases_url .. "/pereplet-update.tar", max_bytes = MAX_ARCHIVE })
     if not res then
         return nil, err
     end
@@ -306,13 +307,21 @@ function Updater:maybe_check()
         if what == "download" then
             self:download(m, function(ok, derr)
                 if ok then
-                    opts.notify("Скачана версия " .. m.version .. ": она установится при следующем запуске")
+                    opts.notify(
+                        "Скачана версия "
+                            .. m.version
+                            .. ": она установится при следующем запуске"
+                    )
                 else
                     print("pereplet: update download failed: " .. tostring(derr))
                 end
             end)
         elseif what == "manual" then
-            opts.notify("Вышла версия " .. m.version .. ": её нужно установить заново, вручную")
+            opts.notify(
+                "Вышла версия "
+                    .. m.version
+                    .. ": её нужно установить заново, вручную"
+            )
         end
     end)
 end

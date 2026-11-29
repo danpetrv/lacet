@@ -2,7 +2,15 @@
 -- encode(t) -> string; decode(s) -> value, or nil + message.
 local M = {}
 
-local escapes = { ['"'] = '\\"', ["\\"] = "\\\\", ["\b"] = "\\b", ["\f"] = "\\f", ["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t" }
+local escapes = {
+    ['"'] = '\\"',
+    ["\\"] = "\\\\",
+    ["\b"] = "\\b",
+    ["\f"] = "\\f",
+    ["\n"] = "\\n",
+    ["\r"] = "\\r",
+    ["\t"] = "\\t",
+}
 
 local function is_array(t)
     local n = 0
@@ -26,9 +34,11 @@ local function encode(v, out)
     elseif t == "number" then
         out[#out + 1] = string.format("%.14g", v)
     elseif t == "string" then
-        out[#out + 1] = '"' .. v:gsub('[%c"\\]', function(c)
-            return escapes[c] or string.format("\\u%04x", c:byte())
-        end) .. '"'
+        out[#out + 1] = '"'
+            .. v:gsub('[%c"\\]', function(c)
+                return escapes[c] or string.format("\\u%04x", c:byte())
+            end)
+            .. '"'
     elseif t == "table" then
         if next(v) ~= nil and is_array(v) then
             out[#out + 1] = "["
@@ -92,7 +102,16 @@ local function decoder(s)
                 return table.concat(out)
             elseif c == "\\" then
                 local e = s:sub(i + 1, i + 1)
-                local map = { b = "\b", f = "\f", n = "\n", r = "\r", t = "\t", ['"'] = '"', ["\\"] = "\\", ["/"] = "/" }
+                local map = {
+                    b = "\b",
+                    f = "\f",
+                    n = "\n",
+                    r = "\r",
+                    t = "\t",
+                    ['"'] = '"',
+                    ["\\"] = "\\",
+                    ["/"] = "/",
+                }
                 if map[e] then
                     out[#out + 1] = map[e]
                     i = i + 2
@@ -103,7 +122,11 @@ local function decoder(s)
                     elseif code < 0x800 then
                         out[#out + 1] = string.char(0xC0 + math.floor(code / 64), 0x80 + code % 64)
                     else
-                        out[#out + 1] = string.char(0xE0 + math.floor(code / 4096), 0x80 + math.floor(code / 64) % 64, 0x80 + code % 64)
+                        out[#out + 1] = string.char(
+                            0xE0 + math.floor(code / 4096),
+                            0x80 + math.floor(code / 64) % 64,
+                            0x80 + code % 64
+                        )
                     end
                     i = i + 6
                 else
