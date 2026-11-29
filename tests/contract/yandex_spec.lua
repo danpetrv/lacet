@@ -99,4 +99,12 @@ describe("Yandex provider", function()
         expect(select(2, p.push_position("book-1", { percent = 1 })).kind):to_be("invalid")
         expect(select(2, p.search("а")).kind):to_be("invalid")
     end)
+
+    it("library passes the progress of its pages on", function()
+        local pages = 0
+        assert(make().library(nil, function()
+            pages = pages + 1
+        end))
+        expect(pages):to_be(3)
+    end)
 end)

@@ -12,7 +12,7 @@ Library.__index = Library
 local FILE = "library.json"
 local EVERY = 5 * 60 -- seconds between automatic refreshes
 local MAX_PAGES = 100
-local TIMEOUT = 180
+local TIMEOUT = 120 -- seconds without news from the job
 
 -- deps: app (providers, jobs, store, events, clock).
 function Library.new(deps)
@@ -80,11 +80,12 @@ function Library:refreshing()
     return self.running > 0
 end
 
--- Inside the job: every page of one service.
-local function fetch(p)
+-- Inside the job: every page of one service. report(n) is the job's progress: while pages keep
+-- coming, the job's timeout keeps counting from the last one.
+local function fetch(p, report)
     local items, cursor, pages = {}, nil, 0
     repeat
-        local res, err = p.library(cursor)
+        local res, err = p.library(cursor, report)
         if not res then
             return nil, err
         end
@@ -133,8 +134,8 @@ function Library:refresh(opts)
         self.app.jobs:submit({
             name = "library." .. p.id,
             timeout = TIMEOUT,
-            fn = function()
-                return fetch(p)
+            fn = function(_, report)
+                return fetch(p, report)
             end,
             on_done = function(res, err)
                 self:done(p, generation, res, err)

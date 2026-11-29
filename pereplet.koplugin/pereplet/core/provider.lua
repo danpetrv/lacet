@@ -3,7 +3,8 @@
 --
 --   id, title, badge                      "litres", "Литрес", "Л"
 --   account()                             -> object with state() "signed_in" | "signed_out" and sign-in/out
---   library(cursor)                       -> { items = {Book}, next = cursor|nil } | nil, Err
+--   library(cursor, report)               -> { items = {Book}, next = cursor|nil } | nil, Err
+--                                            (report(n), optional: progress while it reads)
 --   search(query, kind, cursor)           -> { items = {...}, next = cursor|nil, total = n } | nil, Err
 --   book(id)                              -> Book | nil, Err
 --   open(id)                              -> BookSource (how to get the file) | nil, Err

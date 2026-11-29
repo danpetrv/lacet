@@ -29,8 +29,9 @@ local function provider(id, titles, opts)
     function p.account()
         return account
     end
-    function p.library(cursor)
+    function p.library(cursor, report)
         p.calls = p.calls + 1
+        p.got_report = type(report) == "function"
         if p.fail then
             if p.fail.kind == "auth" then
                 p.state = "expired"
@@ -241,5 +242,13 @@ describe("Library", function()
         expect(titles(library:books())):to_equal({ "Л1" })
         local again = make({ ya, provider("litres", { "Л1" }) }, root)
         expect(titles(again:books())):to_equal({ "Л1" })
+    end)
+
+    it("gives the service a way to report progress, so a long library is not cut off", function()
+        local ya = provider("yandex", { "Я1" })
+        local library, _, clock = make({ ya })
+        library:refresh({ force = true })
+        clock:advance(1)
+        expect(ya.got_report):to_be(true)
     end)
 end)

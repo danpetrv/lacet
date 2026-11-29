@@ -125,7 +125,9 @@ function Jobs:pump()
             self:deliver(job, nil, Err.new("network", "timeout"))
         else
             if a ~= nil and a ~= job.progress then
+                -- News from the job: its timeout counts from now (a long list read page by page).
                 job.progress = a
+                job.started = self.clock:now()
                 if job.on_progress then
                     local p = a
                     self.scheduler:next_tick(function()

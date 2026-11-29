@@ -240,4 +240,29 @@ describe("Jobs", function()
         clock:advance(3)
         expect(err.detail):to_be("timeout")
     end)
+
+    it("a job that keeps reporting progress is not cut off by its timeout", function()
+        local r = held_runner()
+        local jobs = Jobs.new({ runner = r, scheduler = clock, clock = clock })
+        local err
+        jobs:submit({
+            name = "pages",
+            timeout = 10,
+            fn = function() end,
+            on_done = function(_, e)
+                err = e
+            end,
+        })
+        clock:advance(1)
+        for page = 1, 5 do
+            r.handles[1].progress = page
+            clock:advance(8)
+        end
+        expect(err):to_be_nil()
+        expect(r.killed):to_equal({})
+        -- Progress stops: the timeout counts from the last news.
+        clock:advance(11)
+        expect(r.killed):to_equal({ "pages" })
+        expect(err.detail):to_be("timeout")
+    end)
 end)

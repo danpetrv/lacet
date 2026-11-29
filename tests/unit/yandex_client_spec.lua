@@ -288,4 +288,17 @@ describe("Yandex client", function()
         expect(select(2, c2:get("/x")).kind):to_be("auth")
         expect(cred2:get("yandex")):to_equal({ access = "new", refresh = "new-r" })
     end)
+
+    it("tells which page it has read, so a long library is not cut off", function()
+        local client = make({
+            [API .. "/profile/library_cards?page=1"] = { 200, cards_page(1, 10) },
+            [API .. "/profile/library_cards?page=2"] = { 200, cards_page(11, 12) },
+            [API .. "/profile/library_cards?page=3"] = { 200, '{"library_cards":[]}' },
+        })
+        local pages = {}
+        client:library_cards(function(n)
+            pages[#pages + 1] = n
+        end)
+        expect(pages):to_equal({ 1, 2, 3 })
+    end)
 end)

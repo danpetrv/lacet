@@ -155,13 +155,17 @@ function Client:form(method, path, fields)
 end
 
 -- Every card, page by page from 1 to the first empty one. The page size is the service's;
--- a page that brings nothing new (a looping service) ends it too.
-function Client:library_cards()
+-- a page that brings nothing new (a looping service) ends it too. report(page), if given, hears
+-- of each page read (a job's progress: a long library is not cut off by the job's timeout).
+function Client:library_cards(report)
     local all, seen = {}, {}
     for page = 1, MAX_PAGES do
         local data, err = self:get("/profile/library_cards", { page = page })
         if not data then
             return nil, err
+        end
+        if report then
+            report(page)
         end
         local cards = data.library_cards
         if type(cards) ~= "table" or #cards == 0 then

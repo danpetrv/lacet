@@ -57,8 +57,8 @@ function Yandex.new(deps)
     end
 
     -- Yandex has no cursor worth keeping: the client reads every page, so one call is all.
-    function p.library()
-        local cards, err = client:library_cards()
+    function p.library(_, report)
+        local cards, err = client:library_cards(report)
         if not cards then
             return nil, err
         end
