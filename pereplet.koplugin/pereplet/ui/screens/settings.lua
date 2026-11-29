@@ -1,6 +1,7 @@
 -- «Настройки»: «Аккаунт» (a row per service: sign in or out), «Обновления» (automatic checks
 -- on or off, «Проверить сейчас»), «О программе». The power button closes the app (in app mode
 -- KOReader's own menus are out of sight, so this is the way out).
+local ButtonDialog = require("ui/widget/buttondialog")
 local ConfirmBox = require("ui/widget/confirmbox")
 local FrameContainer = require("ui/widget/container/framecontainer")
 local Geom = require("ui/geometry")
@@ -45,6 +46,35 @@ function Settings.actions.sign_out(ctx, id, confirm)
         ok_text = "Выйти",
         ok_callback = go,
     }))
+end
+
+-- The session ended by itself: sign in again, or leave the service (its books go too).
+function Settings.actions.expired_choice(ctx, id)
+    local p = ctx.app.providers:get(id)
+    local dialog
+    dialog = ButtonDialog:new({
+        title = p.title .. ": сессия истекла",
+        buttons = {
+            {
+                {
+                    text = "Выйти",
+                    callback = function()
+                        UIManager:close(dialog)
+                        ctx.app.accounts:sign_out(id)
+                    end,
+                },
+                {
+                    text = "Войти снова",
+                    callback = function()
+                        UIManager:close(dialog)
+                        Settings.actions.sign_in(ctx, id)
+                    end,
+                },
+            },
+        },
+    })
+    UIManager:show(dialog)
+    return dialog
 end
 
 function Settings.actions.toggle_updates(ctx)
@@ -105,7 +135,7 @@ end
 
 local ACCOUNT = {
     signed_in = { "Вход выполнен", "Выйти" },
-    expired = { "Сессия истекла", "Войти снова ›" },
+    expired = { "Сессия истекла", "Войти или выйти ›" },
     signed_out = { "Вход не выполнен", "Войти ›" },
 }
 
@@ -138,6 +168,8 @@ function Settings.build(ctx, width)
         body[#body + 1] = row(width, p.title, texts[1], texts[2], function()
             if state == "signed_in" then
                 Settings.actions.sign_out(ctx, p.id)
+            elseif state == "expired" then
+                Settings.actions.expired_choice(ctx, p.id)
             else
                 Settings.actions.sign_in(ctx, p.id)
             end

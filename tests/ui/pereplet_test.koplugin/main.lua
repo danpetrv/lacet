@@ -484,6 +484,11 @@ scenarios[#scenarios + 1] = {
                     tostring(app().shell.last_notice)
                 )
                 check(app().providers:get("yandex").account():state() == "expired", "not expired")
+                -- An expired account can be left without signing in first.
+                local dialog = settings_screen().actions.expired_choice(ctx(), "yandex")
+                local said = table.concat(texts(dialog), " | ")
+                check(said:find("Войти снова", 1, true) and said:find("Выйти", 1, true), said)
+                UIManager:close(dialog)
                 app().credentials:clear("yandex")
             end
         )(done)
