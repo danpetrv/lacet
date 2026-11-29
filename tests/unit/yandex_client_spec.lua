@@ -248,8 +248,7 @@ describe("Yandex client", function()
     end)
 
     it("a refresh finishing after the person signed out does not sign them back in", function()
-        local credentials
-        local client
+        local client, credentials, _
         client, _, credentials = make({ [API .. "/x"] = { 401, "" } }, {
             oauth = fake_oauth({
                 function()
@@ -265,8 +264,7 @@ describe("Yandex client", function()
     end)
 
     it("an expired refresh does not mark a session someone else replaced", function()
-        local credentials
-        local client
+        local client, credentials, _
         client, _, credentials = make({ [API .. "/x"] = { 401, "" } }, {
             oauth = fake_oauth({
                 function()
