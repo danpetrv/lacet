@@ -21,7 +21,7 @@ describe("Xml", function()
         expect(tags(Xml.elements(html))):to_equal({ "head", "body" })
         local body = Xml.body(root)
         expect(body.tag):to_be("body")
-        expect(tags(Xml.elements(body))):to_equal({ "h1", "p", "div", "p", "p" })
+        expect(tags(Xml.elements(body))):to_equal({ "h1", "p", "div", "p", "p", "p" })
     end)
 
     it("nested inline elements keep their text in place", function()

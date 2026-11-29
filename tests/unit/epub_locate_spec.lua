@@ -108,6 +108,22 @@ describe("Locate", function()
         expect(xp .. "." .. off):to_be("p[1]/text()[1].0")
     end)
 
+    it("whitespace before a paragraph's first element is not crengine's", function()
+        -- crengine drops a whitespace-only text node that nothing comes before in its parent
+        local root = assert(
+            Xml.parse(
+                "<html><body><p>\n  <em>Курсив</em> хвост один</p>"
+                    .. "<p>\n<em>C</em>\n<em>D</em>\n</p></body></html>"
+            )
+        )
+        expect(cfi_of(root, "p[1]/text()", 3)):to_be("2/2/2/3:3")
+        local xp, off = Locate.to_xpointer(root, { 2, 2, 2, 3 }, 3)
+        expect(xp .. "." .. off):to_be("p[1]/text().3")
+        expect(cfi_of(root, "p[2]/text()[1]", 0)):to_be("2/2/4/3:0")
+        xp, off = Locate.to_xpointer(root, { 2, 2, 4, 2, 1 }, 0)
+        expect(xp .. "." .. off):to_be("p[2]/em[1]/text().0")
+    end)
+
     it("what is not in the chapter's body is nil", function()
         local ch3 = chapter("ch3.xhtml")
         expect(Locate.to_xpointer(ch3, { 2, 2, 2, 1 }, 0)):to_be_nil() -- the <title>

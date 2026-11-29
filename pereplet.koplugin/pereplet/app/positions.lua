@@ -37,6 +37,11 @@ local function split(xp)
         return nil
     end
     local n, rest = xp:match("^/body/DocFragment%[(%d+)%](.*)$")
+    if not n then
+        -- A book of one chapter: crengine writes no index.
+        rest = xp:match("^/body/DocFragment(/.*)$") or (xp == "/body/DocFragment" and "" or nil)
+        n = rest and 1
+    end
     n = tonumber(n)
     if not n then
         return nil

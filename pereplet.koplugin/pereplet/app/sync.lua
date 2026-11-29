@@ -294,7 +294,8 @@ function Sync:sent(ref, entry, res)
     if now and now.seq == entry.seq then
         self:drop(ref)
     elseif now then
-        -- Turned on meanwhile: that one still goes, with the time read since.
+        -- A newer position was put while this one was on its way: keep it, with only the
+        -- reading time not sent yet.
         now.timespent_ms = math.max(MIN_STEP * 1000, (now.timespent_ms or 0) - (entry.timespent_ms or 0))
         self.store:write(name(ref, ".json"), now)
     end

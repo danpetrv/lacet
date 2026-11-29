@@ -1265,15 +1265,11 @@ scenarios[#scenarios + 1] = {
                 local shown = math.floor(app().reading_view:place() * 100 + 1e-9)
                 check(box.text:find("здесь " .. shown .. "%", 1, true), box.text .. " / " .. shown)
                 shot("position-ask")
-                -- the phone's position was not overwritten by ours meanwhile
-                for i = before + 1, #positions().progress do
-                    check(
-                        positions().progress[i].cfi.start:find("^/6/4!") == nil,
-                        "ours went over the phone's"
-                    )
-                end
-                box.ok_callback()
-                UIManager:close(box)
+                -- a tap beside the question is no answer: it goes, and comes again on waking
+                local W, H = screen_size()
+                tap_at(W / 2, H - 5)
+                check(not confirm_box(), "the question stayed after a tap beside it")
+                app():on_resume()
             end
         )(function(ok, err)
             if not ok then
@@ -1281,14 +1277,37 @@ scenarios[#scenarios + 1] = {
             end
             after(
                 function()
-                    return on_page(CH4_P.xp)
+                    return confirm_box() ~= nil
                 end,
-                10,
-                "did not go there",
+                20,
+                "no question again after a tap beside it",
                 function()
-                    check(letter(CH4_P.xp) == "п", "the letter there: " .. letter(CH4_P.xp))
+                    -- the phone's position was not overwritten by ours meanwhile
+                    for i = before + 1, #positions().progress do
+                        check(
+                            positions().progress[i].cfi.start:find("^/6/4!") == nil,
+                            "ours went over the phone's"
+                        )
+                    end
+                    local box = confirm_box()
+                    box.ok_callback()
+                    UIManager:close(box)
                 end
-            )(done)
+            )(function(ok2, err2)
+                if not ok2 then
+                    return done(ok2, err2)
+                end
+                after(
+                    function()
+                        return on_page(CH4_P.xp)
+                    end,
+                    10,
+                    "did not go there",
+                    function()
+                        check(letter(CH4_P.xp) == "п", "the letter there: " .. letter(CH4_P.xp))
+                    end
+                )(done)
+            end)
         end)
     end,
 }
@@ -1353,6 +1372,142 @@ scenarios[#scenarios + 1] = {
                 end
             )(done)
         end)
+    end,
+}
+
+-- The latest position has gone and nothing waits.
+local function settled(want)
+    local p = positions().progress
+    return #p > 0 and p[#p].cfi.start == want and app().sync:pending(BOOK_REF) == nil
+end
+
+-- A book first read on this Kindle: waking up after reading here never moves it back.
+scenarios[#scenarios + 1] = {
+    name = "read_here_then_wake_stays",
+    run = function(done)
+        reader():onClose()
+        after(
+            function()
+                return not reader() and UIManager:isWidgetShown(app().shell)
+            end,
+            30,
+            "the book did not close",
+            function()
+                require("docsettings"):open(app().books:file(BOOK_REF)):purge()
+                mock("POST", "/test/phone?card=card-01&progress=0&cfi=")
+                Reading.open(app(), library_book("book-01"))
+            end
+        )(function(ok, err)
+            if not ok then
+                return done(ok, err)
+            end
+            local x
+            after(
+                function()
+                    return reader() and reader().document and app().reading_sync
+                end,
+                30,
+                "the book did not open",
+                function()
+                    go_to(5)
+                    x = here()
+                end
+            )(function(ok2, err2)
+                if not ok2 then
+                    return done(ok2, err2)
+                end
+                after(
+                    function()
+                        return settled(x)
+                    end,
+                    20,
+                    "the first position did not go",
+                    function()
+                        go_to(6)
+                        -- what waking up does, before ch4 goes (waking also sends, which would hide it)
+                        app().reading_sync:check()
+                    end
+                )(function(ok3, err3)
+                    if not ok3 then
+                        return done(ok3, err3)
+                    end
+                    local y = here()
+                    later(3, function()
+                        check(current_fragment() == 6, "moved to fragment " .. tostring(current_fragment()))
+                        check(not confirm_box(), "asked about our own position")
+                    end)(function(ok4, err4)
+                        if not ok4 then
+                            return done(ok4, err4)
+                        end
+                        after(function()
+                            return settled(y)
+                        end, 20, "the newer position was lost", function() end)(done)
+                    end)
+                end)
+            end)
+        end)
+    end,
+}
+
+-- Waking up comes before Wi-Fi: the question comes when the network does.
+scenarios[#scenarios + 1] = {
+    name = "wake_offline_asks_when_network_is_back",
+    run = function(done)
+        go_to(2)
+        mock("POST", "/test/down")
+        mock("POST", "/test/phone?card=card-01&progress=70&cfi=" .. CH4_P.cfi)
+        app():on_resume()
+        later(3, function()
+            check(not confirm_box(), "a question without the network")
+            mock("POST", "/test/up")
+            app():on_network()
+        end)(function(ok, err)
+            mock("POST", "/test/up")
+            if not ok then
+                return done(ok, err)
+            end
+            after(
+                function()
+                    return confirm_box() ~= nil
+                end,
+                20,
+                "no question when the network came back",
+                function()
+                    local box = confirm_box()
+                    box.ok_callback()
+                    UIManager:close(box)
+                end
+            )(function(ok2, err2)
+                if not ok2 then
+                    return done(ok2, err2)
+                end
+                after(function()
+                    return on_page(CH4_P.xp)
+                end, 10, "did not go there", function() end)(done)
+            end)
+        end)
+    end,
+}
+
+-- The service's place is nowhere in this copy of the book (Yandex changed the book): there is
+-- nothing to ask about, and it must not hold back what is read here.
+scenarios[#scenarios + 1] = {
+    name = "unknown_place_does_not_block",
+    run = function(done)
+        mock("POST", "/test/phone?card=card-01&progress=90&cfi=/6/80!,/2/4/2/1:0,/2/4/2/1:0")
+        go_to(3)
+        local want = here()
+        app():on_resume()
+        after(
+            function()
+                return settled(want)
+            end,
+            20,
+            "what was read here never went",
+            function()
+                check(not confirm_box(), "asked about a place not in the book")
+            end
+        )(done)
     end,
 }
 

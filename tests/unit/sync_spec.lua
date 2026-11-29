@@ -393,6 +393,22 @@ describe("Positions", function()
         expect(Positions.to_xpointer(books, REF, "/6/10!/2/4/8/1:11")):to_be("/body/DocFragment[5]")
     end)
 
+    it("a book of one chapter: crengine writes DocFragment with no index", function()
+        local one = {
+            meta = function()
+                return { spine = { "OEBPS/Text/ch 1.xhtml" } }
+            end,
+            stubs = function()
+                return {}
+            end,
+            read_part = function(_, _, path)
+                return fixtures.read("yandex/book-01/" .. path)
+            end,
+        }
+        local cfi = Positions.to_cfi(one, "yandex:one", "/body/DocFragment/body/p[1]/text().3")
+        expect(cfi and cfi.start):to_be("/6/2!/2/4/4/1:3")
+    end)
+
     it("what is not a place in the book is nil", function()
         local books = book_on_disk()
         expect(Positions.to_cfi(books, REF, "/body/DocFragment[40]/body/p/text().0")):to_be_nil()

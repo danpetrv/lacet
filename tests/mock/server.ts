@@ -18,6 +18,7 @@
 //                                                    the byte with the shared fixture (else 200 + errors,
 //                                                    as Yandex's whitelist); moves the card's cfi
 //   POST /yandex/test/phone?card=&cfi=&progress=&state=  "read on the phone": the card moves
+//                                                    (cfi= empty: the card has no position)
 //   GET  /yandex/test/positions                       what ProgressUpdated and the card PUTs brought
 //   GET  /yandex/api/v5/documents/doc-01/content?path=  a file of the test book, as it is
 //   POST /yandex/test/down, /yandex/test/up           every Yandex route answers 503 while down
@@ -212,7 +213,7 @@ async function yandex(req: Request, url: URL, path: string): Promise<Response> {
     const card = (await cards()).get(url.searchParams.get("card") ?? "");
     if (!card) return json({ error: "no card" }, 404);
     const q = url.searchParams;
-    if (q.has("cfi")) card.cfi = q.get("cfi");
+    if (q.has("cfi")) card.cfi = q.get("cfi") || null; // empty: no position yet
     if (q.has("progress")) card.progress = Number(q.get("progress"));
     if (q.has("state")) card.state = q.get("state");
     card.accessed_at = Math.floor(Date.now() / 1000);

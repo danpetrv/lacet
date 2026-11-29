@@ -9,8 +9,8 @@ the reading position synced both ways and with search and showcases right on the
 The app's interface is in Russian.
 
 > **Work in progress.** The app installs, updates itself over the air, signs in to Yandex Books,
-> shows your library and opens Yandex books for reading. Syncing the reading position with the
-> phone comes next; the rest of the plan is below.
+> shows your library, opens Yandex books for reading and keeps the reading position in step with
+> the phone. The rest of the plan is below.
 
 ## Signing in to Yandex Books
 
@@ -28,6 +28,13 @@ the middle (or at the top) brings up the panels — the book and the way back, t
 pages left in it, a slider, the progress, and «Оглавление», «Заметки», «Поиск», «Текст». «Текст»
 sets the light and its warmth, the font and its size, spacing, margins, alignment, hyphenation and
 how pages turn.
+
+The place you read to goes to Yandex Books, so the phone opens the book there; read without Wi-Fi,
+it waits on the Kindle and goes when the network is back. A book opened on the Kindle for the first
+time opens where you left it on the phone. If you have read further (or back) on the phone since,
+the Kindle asks when you open the book or wake it up: «Эту книгу читали на другом устройстве. Там
+42%, здесь 17%. Перейти туда?» — «Перейти» goes to that very letter, «Остаться» keeps your place
+here and sends it to the phone.
 
 ## What it will do
 

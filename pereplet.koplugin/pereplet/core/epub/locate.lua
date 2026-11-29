@@ -74,6 +74,20 @@ local function kept(parent, node)
     if name == "body" or name == "html" or name == "head" or name == "#document" then
         return false
     end
+    -- Nothing before it in its parent (a run of blanks at a paragraph's start): dropped.
+    local first = true
+    for _, c in ipairs(parent.children) do
+        if c == node then
+            break
+        end
+        if c.tag or not blank(c.text) then
+            first = false
+            break
+        end
+    end
+    if first then
+        return false
+    end
     local holds_blocks = false
     for _, c in ipairs(parent.children) do
         if c.text and not blank(c.text) then

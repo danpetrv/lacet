@@ -23,14 +23,19 @@ function SyncView.attach(ui, opts)
         app = app,
         view = opts.view,
         ref = opts.session.ref,
-        -- KOReader keeps the place of a book it has open before: none means it is new here.
+        -- KOReader keeps the place of a book it has open before: none means it is new here,
+        -- until the reader leaves the page it opened at.
         has_local = ui.doc_settings:readSetting("last_xpointer") ~= nil,
+        opened_at = ui.document:getCurrentPage(),
         tokens = {},
     }, SyncView)
     app.sync:begin(self.ref)
-    self.tokens[1] = app.events:on("resume", function()
+    -- On waking up; Wi-Fi often comes back only seconds later, so when it does, too.
+    local check = function()
         self:check()
-    end)
+    end
+    self.tokens[1] = app.events:on("resume", check)
+    self.tokens[2] = app.events:on("network", check)
     self:check()
     return self
 end
@@ -55,6 +60,9 @@ function SyncView:turned()
     end
     local doc = self.ui.document
     local page, pages = doc:getCurrentPage(), doc:getPageCount()
+    if page ~= self.opened_at then
+        self.has_local = true
+    end
     local next_xp = page < pages and doc:getPageXPointer(page + 1) or nil
     local cfi = Positions.to_cfi(self.app.books, self.ref, doc:getXPointer(), next_xp)
     if cfi then
@@ -74,6 +82,8 @@ function SyncView:check()
         end
         local there = Positions.to_xpointer(self.app.books, self.ref, server.start)
         if not there then
+            -- Nowhere in this copy of the book: nothing to ask about, and ours must still go.
+            self.app.sync:agree(self.ref, server.start, "stay")
             return
         end
         local doc = self.ui.document
@@ -115,6 +125,12 @@ function SyncView:ask(server, there)
             self.app.sync:agree(self.ref, server.start, "stay")
         end,
     })
+    -- Back or a tap beside it is no answer: the question comes again on the next waking.
+    self.box.onClose = function(box)
+        self.box = nil
+        UIManager:close(box)
+        return true
+    end
     UIManager:show(self.box)
 end
 
