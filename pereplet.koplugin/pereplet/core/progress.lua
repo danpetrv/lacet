@@ -33,7 +33,7 @@ function Progress.text(format, info, long)
             return "До конца книги: " .. (info.pages - info.page) .. " стр.", p
         end
     end
-    return long and (p .. " книги") or p
+    return long and (p .. " от всей книги") or p
 end
 
 -- Where in the book: by pages; while there are stubs (a page each), by chapters.

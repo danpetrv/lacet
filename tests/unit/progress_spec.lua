@@ -10,7 +10,7 @@ describe("Progress", function()
 
     it("every format, short and long", function()
         expect(both("percent", info)):to_equal({ "16%" })
-        expect(both("percent", info, true)):to_equal({ "16% книги" })
+        expect(both("percent", info, true)):to_equal({ "16% от всей книги" })
         expect(both("page", info)):to_equal({ "5" })
         expect(both("page", info, true)):to_equal({ "Страница 5" })
         expect(both("page_of", info)):to_equal({ "5 из 120" })

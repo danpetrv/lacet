@@ -1,5 +1,5 @@
 -- The two bars over the page, as in the Yandex Books app. Top: the status strip, «‹» home to the
--- library, the book and its author, «≡». Bottom: the chapter (and the pages left in it), a slider
+-- library, the book and its author, «⋯». Bottom: the chapter (and the pages left in it), a slider
 -- over the whole book, the progress, then «Оглавление», «Заметки», «Поиск», «Текст». A tap on the
 -- page between the bars, or a swipe, puts them away.
 local ButtonDialog = require("ui/widget/buttondialog")
@@ -74,7 +74,7 @@ function Chrome:header(W)
         end,
     })
     local more = IconButton:new({
-        name = "menu",
+        name = "ellipsis",
         size = Base.px(40),
         callback = function()
             self:show_menu()
@@ -306,7 +306,7 @@ function Chrome:menu_action(id)
     end)
 end
 
--- «≡»: a bookmark here, a page by its number, the app's settings.
+-- «⋯»: a bookmark here, a page by its number, the app's settings.
 function Chrome:show_menu()
     local ui = self.view.ui
     local rows, dialog = {}, nil

@@ -672,9 +672,23 @@ quick("chrome_layout", function()
     end
     local found
     for _, t in ipairs(texts(chrome)) do
-        found = found or t:match("^%d+%% книги$")
+        found = found or t:match("^%d+%% от всей книги$")
     end
-    check(found, "no «N% книги»")
+    check(found, "no «N% от всей книги»")
+    -- «⋯» for the menu, as in the Yandex Books app.
+    local function icons(w, out)
+        if type(w) == "table" then
+            if w.name and w.size and w.callback then
+                out[#out + 1] = w.name
+            end
+            for _, c in ipairs(w) do
+                icons(c, out)
+            end
+        end
+        return out
+    end
+    local names = table.concat(icons(chrome, {}), ",")
+    check(names:find("ellipsis", 1, true) and not names:find("menu", 1, true), "icons: " .. names)
     shot("reader-chrome")
     tap_at(W / 2, H / 2) -- between the panels: they go
     check(topmost() ~= chrome, "the panels stayed after a tap on the page")
