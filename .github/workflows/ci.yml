@@ -32,8 +32,6 @@ jobs:
 
   lint:
     runs-on: ubuntu-latest
-    # Advisory until the first green run: the formatter has not run on this code yet.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: leafo/gh-actions-lua@v11
