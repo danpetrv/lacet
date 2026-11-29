@@ -1,0 +1,50 @@
+#!/bin/sh
+# scripts/package.sh against a small fake KOReader archive: layout, version files, manifest.
+set -u
+REPO=$(CDPATH='' cd "$(dirname "$0")/../.." && pwd)
+fails=0
+pass() { echo "ok   $1"; }
+fail() { echo "FAIL $1"; fails=$((fails + 1)); }
+d=$(mktemp -d)
+
+# The real archive has koreader/ and KOReader's own KUAL entry under extensions/koreader.
+mkdir -p "$d/ko/koreader/plugins/hello.koplugin" "$d/ko/extensions/koreader"
+echo '#!/bin/sh' > "$d/ko/koreader/koreader.sh"
+echo 'return {}' > "$d/ko/koreader/plugins/hello.koplugin/main.lua"
+echo 'menu' > "$d/ko/extensions/koreader/menu.json"
+(cd "$d/ko" && python3 -m zipfile -c "$d/koreader.zip" koreader extensions)
+
+sh "$REPO/scripts/package.sh" 1.2.3 "$d/koreader.zip" v2026.07.1 "https://github.com/me/pereplet/releases/latest/download" "$d/out" > "$d/log" 2>&1
+[ $? -eq 0 ] && pass "package.sh succeeds" || { fail "package.sh failed: $(cat "$d/log")"; }
+
+P="$d/out/package"
+E="$P/extensions/pereplet"
+PL="$E/koreader/plugins/pereplet.koplugin"
+for f in config.xml menu.json run.sh apply-update.sh seed.lua settings.seed.lua koreader/koreader.sh; do
+    [ -f "$E/$f" ] && pass "extension has $f" || fail "extension lacks $f"
+done
+[ ! -d "$P/extensions/koreader" ] && pass "KOReader's own KUAL entry is left out" || fail "KOReader's KUAL entry shipped"
+[ -f "$P/documents/pereplet.sh" ] && pass "shortcut in documents" || fail "no shortcut"
+[ "$(cat "$PL/pereplet/VERSION")" = 1.2.3 ] && pass "VERSION" || fail "VERSION"
+[ "$(cat "$PL/pereplet/KOREADER")" = v2026.07.1 ] && pass "KOREADER" || fail "KOREADER"
+[ "$(cat "$PL/pereplet/RELEASES")" = "https://github.com/me/pereplet/releases/latest/download" ] && pass "RELEASES" || fail "RELEASES"
+for f in run.sh apply-update.sh seed.lua settings.seed.lua; do
+    cmp -s "$PL/launcher/$f" "$REPO/kual/pereplet/$f" && pass "plugin carries launcher/$f" || fail "launcher/$f"
+done
+[ -f "$PL/main.lua" ] && [ -f "$PL/pereplet/core/book.lua" ] && pass "plugin code in place" || fail "plugin code missing"
+
+M="$d/out/manifest.json"
+[ "$(jq -r .version "$M")" = 1.2.3 ] && [ "$(jq -r .koreader "$M")" = v2026.07.1 ] && pass "manifest version and koreader" || fail "manifest fields"
+[ "$(jq -r .sha256 "$M")" = "$(sha256sum "$d/out/pereplet-update.tar" | cut -d' ' -f1)" ] && pass "manifest digest matches the archive" || fail "digest"
+mkdir "$d/unpacked" && tar -xf "$d/out/pereplet-update.tar" -C "$d/unpacked"
+missing=0
+for f in $(jq -r '.files[]' "$M"); do [ -f "$d/unpacked/$f" ] || missing=$((missing + 1)); done
+[ $missing -eq 0 ] && [ "$(jq '.files | length' "$M")" -gt 10 ] && pass "every listed file is in the archive" || fail "$missing listed files missing"
+[ "$(cat "$d/unpacked/pereplet/VERSION")" = 1.2.3 ] && pass "update archive is the plugin itself" || fail "update archive layout"
+python3 -m zipfile -l "$d/out/pereplet-kindlehf.zip" | grep -q "extensions/pereplet/run.sh" && pass "install zip has the extension" || fail "install zip"
+python3 -m zipfile -l "$d/out/pereplet-kindlehf.zip" | grep -q "documents/pereplet.sh" && pass "install zip has the shortcut" || fail "install zip shortcut"
+[ ! -e "$PL/.superpowers" ] && ! find "$PL" -name '*.tmp' | grep -q . && pass "no stray files" || fail "stray files"
+
+rm -rf "$d"
+[ $fails -eq 0 ] && echo "package_test: all passed" || echo "package_test: $fails failed"
+exit $fails

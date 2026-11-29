@@ -1,0 +1,50 @@
+#!/bin/sh
+# Builds the release files of «Переплёт».
+# Usage: scripts/package.sh VERSION KOREADER_ZIP KOREADER_VERSION RELEASES_URL OUT_DIR
+#   OUT_DIR/pereplet-kindlehf.zip   full install: extensions/pereplet (with KOReader), documents/
+#   OUT_DIR/pereplet-update.tar     the plugin alone, for updates over the air
+#   OUT_DIR/manifest.json           { version, koreader, sha256, files } of the update archive
+set -eu
+VERSION=$1
+KO_ZIP=$2
+KO_VERSION=$3
+RELEASES=$4
+OUT=$5
+REPO=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
+
+PKG="$OUT/package"
+EXT="$PKG/extensions/pereplet"
+PLUGIN="$EXT/koreader/plugins/pereplet.koplugin"
+rm -rf "$OUT"
+mkdir -p "$EXT" "$PKG/documents"
+
+# KOReader itself; its own KUAL entry stays out, the app has one of its own.
+unzip -q "$KO_ZIP" 'koreader/*' -d "$EXT"
+
+for f in config.xml menu.json run.sh apply-update.sh seed.lua settings.seed.lua; do
+    cp "$REPO/kual/pereplet/$f" "$EXT/"
+done
+cp "$REPO/scriptlet/pereplet.sh" "$PKG/documents/"
+
+cp -R "$REPO/pereplet.koplugin" "$PLUGIN"
+echo "$VERSION" > "$PLUGIN/pereplet/VERSION"
+echo "$KO_VERSION" > "$PLUGIN/pereplet/KOREADER"
+echo "$RELEASES" > "$PLUGIN/pereplet/RELEASES"
+# The start-up files ride along with each update; the app puts changed ones in place.
+mkdir -p "$PLUGIN/launcher"
+for f in run.sh apply-update.sh seed.lua settings.seed.lua; do
+    cp "$REPO/kual/pereplet/$f" "$PLUGIN/launcher/"
+done
+
+(cd "$PLUGIN" && tar -cf "$OUT/pereplet-update.tar" .)
+DIGEST=$(sha256sum "$OUT/pereplet-update.tar" | cut -d' ' -f1)
+FILES=$(cd "$PLUGIN" && find . -type f | sed 's|^\./||' | sort | jq -R . | jq -s -c .)
+jq -n --arg v "$VERSION" --arg k "$KO_VERSION" --arg s "$DIGEST" --argjson f "$FILES" \
+    '{version: $v, koreader: $k, sha256: $s, files: $f}' > "$OUT/manifest.json"
+
+if command -v zip > /dev/null; then
+    (cd "$PKG" && zip -qr "$OUT/pereplet-kindlehf.zip" extensions documents)
+else
+    (cd "$PKG" && python3 -m zipfile -c "$OUT/pereplet-kindlehf.zip" extensions documents)
+fi
+echo "packaged $VERSION into $OUT"
