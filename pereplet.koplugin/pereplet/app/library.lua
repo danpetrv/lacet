@@ -1,0 +1,153 @@
+-- The library of every connected service as one list of Books. What it last got is kept in
+-- library.json, so the books are there at once after a start, with or without network. A
+-- refresh runs one job per service; screens hear "library_changed" and read again.
+--
+-- Events: library_changed(provider_id), signed_out(provider_id) (the session ended by itself),
+-- library_failed(provider_id, err) (no network, the service is down).
+local Shelves = require("pereplet.core.shelves")
+
+local Library = {}
+Library.__index = Library
+
+local FILE = "library.json"
+local EVERY = 5 * 60 -- seconds between automatic refreshes
+local MAX_PAGES = 100
+local TIMEOUT = 180
+
+-- deps: app (providers, jobs, store, events, clock).
+function Library.new(deps)
+    local self = setmetatable({
+        app = deps.app,
+        by_provider = {}, -- id -> { books = {Book}, at = time }
+        running = 0,
+        last_ok = nil,
+        errors = {},
+    }, Library)
+    self:load()
+    local refresh = function()
+        self:refresh()
+    end
+    for _, name in ipairs({ "started", "network", "resume" }) do
+        self.app.events:on(name, refresh)
+    end
+    return self
+end
+
+function Library:load()
+    local t = self.app.store:read(FILE)
+    if type(t) == "table" and type(t.providers) == "table" then
+        for id, entry in pairs(t.providers) do
+            if type(entry) == "table" and type(entry.books) == "table" then
+                self.by_provider[id] = entry
+            end
+        end
+    end
+end
+
+function Library:save()
+    self.app.store:write(FILE, { providers = self.by_provider })
+end
+
+-- A service shows its books while signed in, and after its session ended by itself (until
+-- the person signs out or in again). Never signed in, or signed out: nothing of it.
+local function visible(p)
+    return p.account():state() ~= "signed_out"
+end
+
+function Library:books()
+    local out = {}
+    for _, p in ipairs(self.app.providers:all()) do
+        local entry = self.by_provider[p.id]
+        if entry and visible(p) then
+            for _, b in ipairs(entry.books) do
+                out[#out + 1] = b
+            end
+        end
+    end
+    return out
+end
+
+function Library:shelves()
+    return Shelves.of(self:books())
+end
+
+function Library:last_error(provider_id)
+    return self.errors[provider_id]
+end
+
+function Library:refreshing()
+    return self.running > 0
+end
+
+-- Inside the job: every page of one service.
+local function fetch(p)
+    local items, cursor, pages = {}, nil, 0
+    repeat
+        local res, err = p.library(cursor)
+        if not res then
+            return nil, err
+        end
+        for _, b in ipairs(res.items or {}) do
+            items[#items + 1] = b
+        end
+        cursor, pages = res.next, pages + 1
+    until cursor == nil or pages >= MAX_PAGES
+    return { items = items }
+end
+
+function Library:done(p, res, err)
+    self.running = self.running - 1
+    local events = self.app.events
+    if res then
+        self.errors[p.id] = nil
+        self.last_ok = self.app.clock:now()
+        self.by_provider[p.id] = { books = res.items or {}, at = os.time() }
+        self:save()
+        events:emit("library_changed", p.id)
+    elseif err and err.kind == "auth" then
+        self.errors[p.id] = err
+        events:emit("signed_out", p.id)
+    else
+        self.errors[p.id] = err
+        events:emit("library_failed", p.id, err)
+    end
+end
+
+-- opts.force: by hand, or right after signing in; otherwise at most every five minutes
+-- after the last refresh that worked.
+function Library:refresh(opts)
+    local force = opts and opts.force
+    if self.running > 0 then
+        return
+    end
+    if not force and self.last_ok and self.app.clock:now() - self.last_ok < EVERY then
+        return
+    end
+    for _, p in ipairs(self.app.providers:connected()) do
+        self.running = self.running + 1
+        self.app.jobs:submit({
+            name = "library." .. p.id,
+            timeout = TIMEOUT,
+            fn = function()
+                return fetch(p)
+            end,
+            on_done = function(res, err)
+                self:done(p, res, err)
+            end,
+        })
+    end
+end
+
+-- Signing out by hand: the service's books leave the device's library too.
+function Library:sign_out(provider_id)
+    local p = self.app.providers:get(provider_id)
+    if p then
+        p.account():sign_out()
+    end
+    self.by_provider[provider_id] = nil
+    self.errors[provider_id] = nil
+    self:save()
+    self.app.events:emit("library_changed", provider_id)
+end
+
+return Library
