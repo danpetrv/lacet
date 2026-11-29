@@ -1,0 +1,8 @@
+{
+  "name": "pereplet-mock",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@types/bun": "latest"
+  }
+}

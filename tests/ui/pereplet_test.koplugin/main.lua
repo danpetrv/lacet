@@ -92,6 +92,84 @@ scenarios[#scenarios + 1] = {
     end,
 }
 
+local function exists(path)
+    local f = io.open(path, "r")
+    if f then
+        f:close()
+        return true
+    end
+    return false
+end
+
+-- Real http over sockets, a real child process, KOReader's sha256 and tar: the whole path.
+scenarios[#scenarios + 1] = {
+    name = "update_offered_and_staged",
+    run = function(done)
+        local u = app().updater
+        if not u then
+            return done(false, "no updater (PEREPLET_UPDATE_URL not set?)")
+        end
+        u.opts.online = function()
+            return true
+        end
+        os.remove(u.dir .. "/checked")
+        u:maybe_check()
+        wait_for(function()
+            return exists(u.dir .. "/pending/ready")
+        end, 60, function(ok)
+            local res, err = pcall(function()
+                check(ok, "the new version was not staged")
+                local f = io.open(u.dir .. "/pending/pereplet/VERSION")
+                local v = f:read("*l")
+                f:close()
+                check(v == "0.2.0", "staged version " .. tostring(v))
+            end)
+            done(res, err)
+        end)
+    end,
+}
+
+-- Its own updater and directory, so the check the start made cannot get in the way.
+scenarios[#scenarios + 1] = {
+    name = "update_digest_mismatch_rejected",
+    run = function(done)
+        local Updater = require("pereplet.platform.updater")
+        local u = app().updater
+        local bad = Updater.new({
+            http = u.http,
+            jobs = u.jobs,
+            json = u.json,
+            fs = u.fs,
+            version = u.version,
+            koreader = u.koreader,
+            releases_url = (u.releases_url:gsub("/releases$", "/releases-bad")),
+            dir = OUT .. "/bad-update",
+            sha256 = u.sha256,
+        })
+        local result
+        bad:check(function(m, err)
+            if not m then
+                result = { err = err }
+                return
+            end
+            bad:download(m, function(ok, derr)
+                result = { ok = ok, err = derr }
+            end)
+        end)
+        wait_for(function()
+            return result ~= nil
+        end, 60, function(ok)
+            local res, err = pcall(function()
+                check(ok, "no answer")
+                check(not result.ok, "a wrong digest was accepted")
+                check(result.err and result.err.kind == "invalid", "error: " .. tostring(result.err))
+                check(not exists(OUT .. "/bad-update/pending/ready"), "something was staged")
+            end)
+            done(res, err)
+        end)
+    end,
+}
+
 local function finish()
     local lines, all = {}, true
     for _, r in ipairs(results) do

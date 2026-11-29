@@ -38,3 +38,36 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           version: latest
           args: --check pereplet.koplugin tests
+
+  ui:
+    runs-on: ubuntu-latest
+    env:
+      KO_VERSION: v2026.07.1
+      KO_SHA256: 299aadb28147a25e9432ced1214ea444a4184393b5ae97cf42402c8a61b1a1b0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Xvfb
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+      - uses: actions/cache@v4
+        with:
+          path: koreader.tar.xz
+          key: koreader-linux-${{ env.KO_VERSION }}
+      - name: KOReader for Linux
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f koreader.tar.xz ] || gh release download "$KO_VERSION" --repo koreader/koreader \
+            --pattern "koreader-linux-x86_64-$KO_VERSION.tar.xz" --output koreader.tar.xz
+          echo "$KO_SHA256  koreader.tar.xz" | sha256sum -c -
+          mkdir -p ko && tar -xJf koreader.tar.xz -C ko
+      - name: UI scenarios
+        run: sh tests/ui/run.sh "$PWD/ko/lib/koreader" "$RUNNER_TEMP/ui"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-results
+          path: |
+            ${{ runner.temp }}/ui/results.json
+            ${{ runner.temp }}/ui/koreader.log
+            ${{ runner.temp }}/ui/*.png
