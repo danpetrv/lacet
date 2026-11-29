@@ -1,70 +1,88 @@
-# Переплёт
+# Pereplet
 
-Читалка для Kindle на основе [KOReader](https://koreader.rocks), которая собирает в одну
-библиотеку книги из нескольких книжных сервисов: Яндекс Книг и Литреса. Книги берёте там, где
-привыкли, — в приложении сервиса на телефоне или на сайте, — а читаете на Kindle: с прогрессом,
-который синхронизируется в обе стороны, с поиском и витринами прямо на устройстве.
+**Pereplet** («Переплёт», "binding") is a reading app for jailbroken Kindles, built on
+[KOReader](https://koreader.rocks). It brings books from several Russian book services —
+Yandex Books (Яндекс Книги) and LitRes (Литрес) — into one library. You pick books where you
+are used to, in the service's phone app or on its website, and read them on the Kindle, with
+the reading position synced both ways and with search and showcases right on the device.
 
-> **В разработке.** Сейчас готов каркас: приложение ставится, запускается и обновляется по
-> воздуху, но книг ещё не показывает. Что будет дальше — ниже.
+The app's interface is in Russian.
 
-## Что будет
+> **Work in progress.** The skeleton is done: the app installs, starts and updates itself over
+> the air, but shows no books yet. What comes next is below.
 
-- Библиотека из обоих сервисов: «Читаю», «Все книги», «Прочитанные», «На устройстве», полки.
-- Яндекс Книги: всё, к чему привыкли в приложении, — витрина, поиск книг, авторов, серий и
-  полок, свои полки, сериалы, заметки и цитаты с синхронизацией, загрузка своих файлов.
-- Литрес: книги по подписке и купленные, поиск и подборки только из подписки, синхронизация
-  позиции чтения, позже — заметки.
-- Источник можно не подключать: если не входить в Литрес, его нигде не видно, и наоборот.
-- Аудиокниги и покупки из приложения — нет.
+## What it will do
 
-## Устройства
+- One library across services: «Читаю» (reading), all books, finished, on the device, shelves.
+- Yandex Books: what the official app has — showcase, search for books, authors, series and
+  shelves, your shelves, serials, notes and quotes with sync, uploading your own files.
+- LitRes: books from the subscription and bought ones, search and collections limited to the
+  subscription, reading position sync, notes later.
+- A service can stay unconnected: without a LitRes sign-in nothing of LitRes shows, and the
+  other way round.
+- No audiobooks, no purchases from the app.
 
-Kindle со взломом (jailbreak), прошивка с hard-float (5.16.3 и новее), установленный
-[KUAL](https://www.mobileread.com/forums/showthread.php?t=203326). Проверяется на Kindle
-Paperwhite 12 и Kindle Basic 2024.
+## Requirements
 
-## Установка
+A jailbroken Kindle with hard-float firmware (5.16.3 or newer) and
+[KUAL](https://www.mobileread.com/forums/showthread.php?t=203326). Tested on a Kindle
+Paperwhite 12 and a Kindle Basic 2024.
 
-1. Скачайте `pereplet-kindlehf.zip` из [релизов](../../releases/latest).
-2. Подключите Kindle к компьютеру и распакуйте архив в корень его диска: появятся
-   `extensions/pereplet` и `documents/pereplet.sh`.
-3. Отключите Kindle. Запуск — из KUAL («Переплёт») или ярлыком «Переплёт» среди книг.
+## Install
 
-Внутри — своя копия KOReader, поэтому «Переплёт» не мешает уже установленному KOReader и
-другим приложениям на его основе. Одновременно может работать только одно из них.
+1. Download `pereplet-kindlehf.zip` from the [latest release](../../releases/latest).
+2. Connect the Kindle to a computer and unpack the archive into the root of its drive: this
+   adds `extensions/pereplet` and `documents/pereplet.sh`.
+3. Eject the Kindle. Start the app from KUAL («Переплёт») or with the «Переплёт» shortcut among
+   your books.
 
-Дальше приложение обновляется само: раз в сутки, если Wi-Fi включён, оно проверяет релизы,
-скачивает новую версию и ставит её при следующем запуске. Если новая версия не смогла
-нормально стартовать, следующий запуск вернёт предыдущую.
+It ships its own copy of KOReader, so it does not interfere with an installed KOReader or other
+KOReader-based apps. Only one of them can run at a time.
 
-## Что хранится на устройстве
+From then on the app updates itself: once a day, when Wi-Fi is on, it looks for a new release,
+downloads it and installs it on the next start. If a new version fails to start, the start
+after that brings the previous one back.
 
-Всё — в `extensions/pereplet/home`: настройки, скачанные книги, данные для входа в сервисы.
-Для Литреса там хранятся сессия и пароль (чтобы входить заново без вас). Диск Kindle — FAT32,
-прав доступа к файлам на нём нет: любой, кто подключит Kindle к компьютеру, сможет их прочитать.
+## Privacy
 
-## Про Литрес
+Everything stays on the Kindle, in `extensions/pereplet/home`: settings, downloaded books and
+the sign-in data of the services. For LitRes this includes the session and the password, so
+that the app can sign in again by itself. The Kindle's drive is FAT32 and has no file
+permissions: anyone who connects the Kindle to a computer can read these files.
 
-У Литреса нет открытого API для сторонних читалок с книгами по подписке. «Переплёт» обращается
-к тем же адресам, что и сайт Литреса, от имени вашего аккаунта. Это неофициальный способ:
-сервис может его изменить или ограничить аккаунт. Пользуйтесь на свой страх и риск.
+The app talks only to the book services you sign in to and to GitHub (for updates).
 
-## Разработка
+## About LitRes
 
-Плагин — `pereplet.koplugin` (Lua 5.1 / LuaJIT): слои `core` (чистая логика), `app`,
-`infra` (сеть, хранилище, фоновые задачи), `ui`, `platform` (режим приложения, запуск,
-обновления). Модули — только с пространством имён `pereplet.*`.
+LitRes has no public API for third-party readers with subscription books. Pereplet uses the
+same endpoints as the LitRes website, on behalf of your account. This is unofficial: the
+service may change them or restrict the account. Use at your own risk.
+
+## Development
+
+The plugin is `pereplet.koplugin` (Lua 5.1 / LuaJIT), in layers: `core` (pure logic), `app`,
+`infra` (network, storage, background jobs), `ui`, `platform` (app mode, start-up, updates).
+Modules are always namespaced: `require("pereplet.<layer>.<name>")`.
 
 ```sh
-sh scripts/bootstrap-luajit.sh                # LuaJIT в .tools/
-.tools/luajit/bin/luajit tests/run.lua        # модульные и контрактные тесты
-for t in tests/shell/*_test.sh; do sh "$t"; done
-sh tests/ui/run.sh <koreader-linux>/lib/koreader /tmp/ui   # KOReader под xvfb, нужен bun
+sh scripts/bootstrap-luajit.sh                     # LuaJIT into .tools/
+.tools/luajit/bin/luajit tests/run.lua             # unit and contract tests
+for t in tests/shell/*_test.sh; do sh "$t"; done   # start-up, updates, packaging
+bun test tests/release                             # release notes script
+sh tests/ui/run.sh <koreader-linux>/lib/koreader /tmp/ui   # real KOReader under xvfb (needs bun)
 ```
 
-Релиз — тег `vX.Y.Z`: CI собирает `pereplet-kindlehf.zip`, архив обновления и манифест.
+## Releasing
 
-## Лицензия
+Commit subjects follow `feat:` / `fix:` / `docs:` / `ci:` / `build:`. A release is a tag:
+
+```sh
+git tag -a v0.2.0 -m v0.2.0 && git push origin v0.2.0
+```
+
+CI runs the checks, builds `pereplet-kindlehf.zip`, the update archive and its manifest, and
+publishes a GitHub release with notes built from the commits.
+
+## License
 
 [MIT](LICENSE).

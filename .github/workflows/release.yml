@@ -58,6 +58,11 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # tags and history for the notes
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4 # pin; keep in sync with ci.yml
       - uses: actions/download-artifact@v4
         with:
           name: release
@@ -65,6 +70,11 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+          bun scripts/release-notes.ts "$TAG" > notes.md
+          cat notes.md
+          pre=""
+          case "$TAG" in *-*) pre="--prerelease" ;; esac
+          gh release create "$TAG" --title "$TAG" --notes-file notes.md --verify-tag $pre \
             out/pereplet-kindlehf.zip out/pereplet-update.tar out/manifest.json

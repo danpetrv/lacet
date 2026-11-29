@@ -4,6 +4,9 @@ on:
   pull_request:
   workflow_call:
 
+permissions:
+  contents: read
+
 jobs:
   unit:
     runs-on: ubuntu-latest
@@ -12,7 +15,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .tools
-          key: luajit-v2.1-${{ runner.os }}
+          key: luajit-${{ runner.os }}-${{ hashFiles('scripts/bootstrap-luajit.sh') }}
       - name: LuaJIT
         run: sh scripts/bootstrap-luajit.sh
       - name: Namespace
@@ -21,6 +24,11 @@ jobs:
         run: .tools/luajit/bin/luajit tests/run.lua
       - name: Shell tests
         run: for t in tests/shell/*_test.sh; do sh "$t" || exit 1; done
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4 # pin; keep in sync with release.yml
+      - name: Release notes script
+        run: bun test tests/release
 
   lint:
     runs-on: ubuntu-latest
@@ -48,6 +56,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
       - name: Xvfb
         run: sudo apt-get update && sudo apt-get install -y xvfb
       - uses: actions/cache@v4
