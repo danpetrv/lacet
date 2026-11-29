@@ -232,9 +232,16 @@ describe("Yandex client", function()
         expect(#looping:library_cards()):to_be(10)
         expect(#lhttp.calls):to_be(2)
 
-        -- No library_cards at all: an empty library, not a failure.
-        local empty = make({ [API .. "/profile/library_cards?page=1"] = { 200, "{}" } })
+        -- An empty list is an empty library; no list at all is a broken answer, and must not
+        -- replace the library the app has.
+        local empty = make({ [API .. "/profile/library_cards?page=1"] = { 200, '{"library_cards":[]}' } })
         expect(empty:library_cards()):to_equal({})
+        for _, body in ipairs({ "{}", '{"library_cards":"x"}' }) do
+            local broken = make({ [API .. "/profile/library_cards?page=1"] = { 200, body } })
+            local cards, err = broken:library_cards()
+            expect(cards):to_be_nil()
+            expect(err.kind):to_be("server")
+        end
     end)
 
     it("a failed page fails the whole list (no half library)", function()

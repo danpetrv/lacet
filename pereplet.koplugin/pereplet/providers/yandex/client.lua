@@ -168,7 +168,10 @@ function Client:library_cards(report)
             report(page)
         end
         local cards = data.library_cards
-        if type(cards) ~= "table" or #cards == 0 then
+        if type(cards) ~= "table" then
+            return nil, Err.new("server", "library_cards: no list on page " .. page)
+        end
+        if #cards == 0 then
             break
         end
         local fresh = 0
