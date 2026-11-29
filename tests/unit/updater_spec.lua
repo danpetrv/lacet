@@ -64,6 +64,16 @@ local function setup(opts)
         sha256 = function(data)
             return data == (opts.archive or "ARCHIVE") and DIGEST or string.rep("00", 32)
         end,
+        list = function()
+            local names = { "./", "./pereplet/" }
+            for path in pairs(opts.files or plugin_files("0.2.0")) do
+                names[#names + 1] = "./" .. path
+            end
+            for _, extra in ipairs(opts.extra_entries or {}) do
+                names[#names + 1] = extra
+            end
+            return names
+        end,
         unpack = function(_, dest)
             for path, body in pairs(opts.files or plugin_files("0.2.0")) do
                 local full = dest .. "/" .. path
@@ -210,6 +220,40 @@ describe("Updater staging reaches the disk", function()
         clock:advance(1)
         expect(seen[1]):to_be("not ready")
         expect(seen[#seen]):to_be("ready")
+    end)
+end)
+
+describe("Updater.check_listing", function()
+    local files = { "main.lua", "pereplet/core/book.lua" }
+
+    it("accepts the listed files and the directories they sit in", function()
+        expect(Updater.check_listing({ "./", "./main.lua", "pereplet/", "./pereplet/core/", "pereplet/core/book.lua" }, files)):to_be(true)
+    end)
+
+    it("refuses paths that climb out or start at the root", function()
+        for _, bad in ipairs({ "../x", "/etc/passwd", "./pereplet/../../x", "pereplet/core/../../../x" }) do
+            local ok, err = Updater.check_listing({ "./main.lua", bad }, files)
+            expect(ok):to_be_nil()
+            expect(err.kind):to_be("invalid")
+        end
+    end)
+
+    it("refuses a file the manifest does not list", function()
+        local ok, err = Updater.check_listing({ "./main.lua", "./evil.lua" }, files)
+        expect(ok):to_be_nil()
+        expect(err.detail:find("evil.lua", 1, true) ~= nil):to_be(true)
+    end)
+
+    it("staging refuses an archive with an entry outside the manifest", function()
+        local u, clock, dir = setup({ extra_entries = { "./../../outside" } })
+        local got
+        u:download(manifest(), function(ok, err)
+            got = { ok = ok, err = err }
+        end)
+        clock:advance(1)
+        expect(got.ok):to_be_nil()
+        expect(got.err.kind):to_be("invalid")
+        expect(tmp.read(dir .. "/pending/ready")):to_be_nil()
     end)
 end)
 

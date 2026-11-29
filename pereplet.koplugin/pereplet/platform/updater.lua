@@ -48,6 +48,30 @@ function Updater.validate(m)
     return true
 end
 
+-- Every entry of the archive must be one of the manifest's files or a directory on the way
+-- to one; nothing absolute, nothing that climbs out with "..".
+function Updater.check_listing(entries, files)
+    local allowed = {}
+    for _, f in ipairs(files) do
+        allowed[f] = true
+        local dir = f:match("^(.*)/[^/]+$")
+        while dir do
+            allowed[dir] = true
+            dir = dir:match("^(.*)/[^/]+$")
+        end
+    end
+    for _, raw in ipairs(entries) do
+        local e = raw:gsub("^%./", ""):gsub("/$", "")
+        if raw:sub(1, 1) == "/" or e:find("%.%.") then
+            return nil, Err.new("invalid", "archive entry " .. raw)
+        end
+        if e ~= "" and e ~= "." and not allowed[e] then
+            return nil, Err.new("invalid", "archive entry not in the manifest: " .. raw)
+        end
+    end
+    return true
+end
+
 -- state: { version, koreader, bad } -> "none" | "manual" | "download"
 function Updater.decide(m, state)
     if not Version.parse(state.version) or not Version.newer(m.version, state.version) then
@@ -73,9 +97,29 @@ function Updater.new(deps)
     self.sync = self.sync or function()
         os.execute("sync")
     end
+    -- KOReader's own tar (its directory is the working one), as its own updater uses it: the
+    -- Kindle's busybox tar may fail on FAT32 trying to set owners and modes.
+    local own_tar = io.open("./tar", "r")
+    if own_tar then
+        own_tar:close()
+    end
+    local tar_bin = own_tar and "./tar --no-same-owner --no-same-permissions" or "tar"
+    self.list = self.list
+        or function(tar)
+            local p = io.popen(tar_bin .. " -tf '" .. tar .. "' 2>/dev/null")
+            if not p then
+                return nil
+            end
+            local names = {}
+            for line in p:lines() do
+                names[#names + 1] = line
+            end
+            p:close()
+            return names
+        end
     self.unpack = self.unpack
         or function(tar, dest)
-            local code = os.execute("tar -xf '" .. tar .. "' -C '" .. dest .. "' 2>/dev/null")
+            local code = os.execute(tar_bin .. " -xf '" .. tar .. "' -C '" .. dest .. "' 2>/dev/null")
             if code ~= 0 and code ~= true then
                 return nil, "tar failed: " .. tostring(code)
             end
@@ -161,6 +205,16 @@ function Updater:fetch_and_stage(m)
     local wrote, werr = fs:write(tar, res.body)
     if not wrote then
         return nil, Err.new("io", werr)
+    end
+    local entries = self.list(tar)
+    if not entries or #entries == 0 then
+        fs:remove(tar)
+        return nil, Err.new("io", "cannot list the archive")
+    end
+    local listed, lerr = Updater.check_listing(entries, m.files)
+    if not listed then
+        fs:remove(tar)
+        return nil, lerr
     end
     local unpacked, uerr = self.unpack(tar, staging)
     fs:remove(tar)
