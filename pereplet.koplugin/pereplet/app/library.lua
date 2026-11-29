@@ -28,25 +28,53 @@ function Library.new(deps)
     local refresh = function()
         self:refresh()
     end
+    self.tokens = {}
     for _, name in ipairs({ "started", "network", "resume" }) do
-        self.app.events:on(name, refresh)
+        self.tokens[#self.tokens + 1] = self.app.events:on(name, refresh)
     end
     return self
 end
 
+-- Stops listening to the app's events (a library replaced by another).
+function Library:close()
+    for _, token in ipairs(self.tokens) do
+        self.app.events:off(token)
+    end
+    self.tokens = {}
+end
+
+-- The shape of library.json; a file of another format is not read (0.2.0 wrote format 1
+-- without saying so).
+local FORMAT = 1
+
+local function is_book(b, provider_id)
+    return type(b) == "table"
+        and b.provider == provider_id
+        and type(b.id) == "string"
+        and type(b.title) == "string"
+        and b.ref == provider_id .. ":" .. b.id
+end
+
 function Library:load()
     local t = self.app.store:read(FILE)
-    if type(t) == "table" and type(t.providers) == "table" then
-        for id, entry in pairs(t.providers) do
-            if type(entry) == "table" and type(entry.books) == "table" then
-                self.by_provider[id] = entry
+    if type(t) ~= "table" or (t.format or 1) ~= FORMAT or type(t.providers) ~= "table" then
+        return
+    end
+    for id, entry in pairs(t.providers) do
+        if type(entry) == "table" and type(entry.books) == "table" then
+            local books = {}
+            for _, b in ipairs(entry.books) do
+                if is_book(b, id) then
+                    books[#books + 1] = b
+                end
             end
+            self.by_provider[id] = { books = books, at = entry.at }
         end
     end
 end
 
 function Library:save()
-    self.app.store:write(FILE, { providers = self.by_provider })
+    self.app.store:write(FILE, { format = FORMAT, providers = self.by_provider })
 end
 
 -- A service shows its books while signed in, and after its session ended by itself (until

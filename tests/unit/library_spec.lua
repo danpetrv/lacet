@@ -263,4 +263,41 @@ describe("Library", function()
         clock:advance(1)
         expect(ya.got_report):to_be(true)
     end)
+
+    it("a cache of another format, or entries that are not books, are left out", function()
+        local root = tmp.dir()
+        local book = '{"ref":"yandex:1","provider":"yandex","id":"1","title":"Я1"}'
+        tmp.write(root .. "/library.json", '{"format":99,"providers":{"yandex":{"books":[' .. book .. "]}}}")
+        expect(make({ provider("yandex", { "Я1" }) }, root):books()):to_equal({})
+        -- Written by 0.2.0, before the format had a number: the same shape, kept.
+        tmp.write(root .. "/library.json", '{"providers":{"yandex":{"books":[' .. book .. "]}}}")
+        expect(titles(make({ provider("yandex", { "Я1" }) }, root):books())):to_equal({ "Я1" })
+        tmp.write(
+            root .. "/library.json",
+            '{"format":1,"providers":{"yandex":{"books":['
+                .. '{"ref":"yandex:1","provider":"yandex","id":"1","title":"Я1"},'
+                .. '{"title":"no ref"},"nonsense",'
+                .. '{"ref":"litres:2","provider":"litres","id":"2","title":"чужая"}]}}}'
+        )
+        expect(titles(make({ provider("yandex", { "Я1" }) }, root):books())):to_equal({ "Я1" })
+    end)
+
+    it("what it writes it reads back", function()
+        local root = tmp.dir()
+        local first = make({ provider("yandex", { "Я1", "Я2" }) }, root)
+        first:refresh({ force = true })
+        first.app.scheduler:advance(1)
+        expect(tmp.read(root .. "/library.json"):find('"format"', 1, true) ~= nil):to_be(true)
+        expect(titles(make({ provider("yandex", { "Я1" }) }, root):books())):to_equal({ "Я1", "Я2" })
+    end)
+
+    it("close: no more refreshes from the app's events", function()
+        local ya = provider("yandex", { "Я1" })
+        local library, app, clock = make({ ya })
+        library:close()
+        app:start()
+        app:on_network()
+        clock:advance(1)
+        expect(ya.calls):to_be(0)
+    end)
 end)

@@ -363,6 +363,7 @@ scenarios[#scenarios + 1] = {
     run = function(done)
         mock("POST", "/test/down")
         local Library = require("pereplet.app.library")
+        app().library:close()
         app().library = Library.new({ app = app() })
         local res, err = pcall(function()
             check(#app().library:books() == 12, "cache has " .. #app().library:books())

@@ -3,7 +3,8 @@
 --
 --   id, title, badge                      "litres", "Литрес", "Л"
 --   title_genitive (optional)             "Литреса", for «Выйти из …?»
---   account()                             -> object with state() "signed_in" | "signed_out" and sign-in/out
+--   account()                             -> object with state() "signed_in" | "expired" | "signed_out"
+--                                            ("expired": the session ended by itself) and sign-in/out
 --   library(cursor, report)               -> { items = {Book}, next = cursor|nil } | nil, Err
 --                                            (report(n), optional: progress while it reads)
 --   search(query, kind, cursor)           -> { items = {...}, next = cursor|nil, total = n } | nil, Err
