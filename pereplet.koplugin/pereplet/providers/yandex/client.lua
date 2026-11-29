@@ -49,9 +49,12 @@ function Client:headers(access, extra)
     return h
 end
 
-function Client:answer(res)
+function Client:answer(res, raw)
     local s = res.status
     if s == 200 or s == 201 or s == 204 then
+        if raw then
+            return res.body or ""
+        end
         if res.body == nil or res.body:match("^%s*$") then
             return {}
         end
@@ -92,7 +95,8 @@ function Client:still(used)
     return now ~= nil and now.access == used.access and now.refresh == used.refresh
 end
 
--- req: method, path, body, headers. Only paths under the API root: the token goes nowhere else.
+-- req: method, path, body, headers, raw (no JSON). Only paths under the API root: the token
+-- goes nowhere else.
 function Client:send(req)
     local path = req.path
     if type(path) ~= "string" or path:sub(1, 1) ~= "/" or path:sub(1, 2) == "//" then
@@ -134,7 +138,7 @@ function Client:send(req)
             return self:expire(tokens)
         end
     end
-    return self:answer(res)
+    return self:answer(res, req.raw)
 end
 
 -- query: a map or a list of { name, value }.
@@ -143,6 +147,14 @@ function Client:get(path, query)
         path = path .. "?" .. Url.form(query)
     end
     return self:send({ path = path })
+end
+
+-- The body as it came (book files); statuses and the 401 refresh as for get.
+function Client:raw(path, query)
+    if query and next(query) ~= nil and type(path) == "string" then
+        path = path .. "?" .. Url.form(query)
+    end
+    return self:send({ path = path, raw = true })
 end
 
 function Client:form(method, path, fields)

@@ -11,9 +11,10 @@ local function not_yet()
     return nil, Err.new("invalid", "not yet")
 end
 
--- deps: client, oauth, credentials. The network calls (library, finish_signin) belong in a job.
+-- deps: client, oauth, credentials, parts. The network calls (library, finish_signin, what
+-- open's source does) belong in a job.
 function Yandex.new(deps)
-    local client, oauth, credentials = deps.client, deps.oauth, deps.credentials
+    local client, oauth, credentials, parts = deps.client, deps.oauth, deps.credentials, deps.parts
 
     local account = {}
 
@@ -79,7 +80,11 @@ function Yandex.new(deps)
     end
 
     p.book = not_yet
-    p.open = not_yet
+    -- A book in parts (see core/provider.lua); state is what its describe() gave before.
+    function p.open(id, state)
+        return parts:source(id, state)
+    end
+
     p.pull_position = not_yet
     p.push_position = not_yet
     p.search = not_yet

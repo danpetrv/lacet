@@ -9,7 +9,14 @@
 --                                            (report(n), optional: progress while it reads)
 --   search(query, kind, cursor)           -> { items = {...}, next = cursor|nil, total = n } | nil, Err
 --   book(id)                              -> Book | nil, Err
---   open(id)                              -> BookSource (how to get the file) | nil, Err
+--   open(id, state)                       -> BookSource (how to get the file) | nil, Err
+--
+-- A BookSource "in parts" (a book that comes file by file, built into an EPUB here):
+--   { kind = "parts",
+--     describe() -> { container = bytes|nil, opf = bytes, ncx = bytes|nil, state = table } | nil, Err,
+--     fetch(path) -> bytes | nil, Err }        -- path inside the EPUB
+-- state is the provider's own; the app keeps it with the book and passes it to open() again.
+-- Both functions do network work: call them inside a job.
 --   pull_position(id)                     -> Position | nil, Err
 --   push_position(id, Position)           -> true | nil, Err
 --

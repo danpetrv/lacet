@@ -1,5 +1,6 @@
 local Yandex = require("pereplet.providers.yandex.init")
 local Client = require("pereplet.providers.yandex.client")
+local Parts = require("pereplet.providers.yandex.parts")
 local Credentials = require("pereplet.infra.credentials")
 local Store = require("pereplet.infra.store")
 local Json = require("pereplet.core.json")
@@ -35,7 +36,14 @@ local function make(opts)
     })
     local client =
         Client.new({ http = http, json = Json.new(codec), credentials = credentials, oauth = oauth })
-    return Yandex.new({ client = client, oauth = oauth, credentials = credentials }), credentials, http
+    local parts = Parts.new({
+        client = client,
+        ecb_decrypt = function() end,
+        cache = Store.new({ root = tmp.dir(), fs = tmp.fs(), json = Json.new(codec) }),
+    })
+    return Yandex.new({ client = client, oauth = oauth, credentials = credentials, parts = parts }),
+        credentials,
+        http
 end
 
 describe("the Yandex provider meets the contract", function()
@@ -92,7 +100,7 @@ describe("Yandex provider", function()
 
     it("what comes in later steps says not yet", function()
         local p = make()
-        for _, f in ipairs({ "open", "pull_position", "book" }) do
+        for _, f in ipairs({ "pull_position", "book" }) do
             local res, err = p[f]("book-1")
             expect(res):to_be_nil()
             expect(err.kind):to_be("invalid")
@@ -107,5 +115,13 @@ describe("Yandex provider", function()
             pages = pages + 1
         end))
         expect(pages):to_be(3)
+    end)
+
+    it("open gives a book in parts, which remembers what describe found", function()
+        local p = make()
+        local src = assert(p.open("book-01", { document = "doc-01" }))
+        expect(src.kind):to_be("parts")
+        expect(type(src.describe)):to_be("function")
+        expect(type(src.fetch)):to_be("function")
     end)
 end)

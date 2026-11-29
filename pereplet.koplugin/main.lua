@@ -12,7 +12,9 @@ local Credentials = require("pereplet.infra.credentials")
 local Library = require("pereplet.app.library")
 local Pkce = require("pereplet.core.pkce")
 local Random = require("pereplet.infra.random")
+local Aes = require("pereplet.infra.aes")
 local Yandex = require("pereplet.providers.yandex.init")
+local YandexParts = require("pereplet.providers.yandex.parts")
 local YandexClient = require("pereplet.providers.yandex.client")
 local YandexOauth = require("pereplet.providers.yandex.oauth")
 local Fs = require("pereplet.infra.fs")
@@ -47,7 +49,7 @@ local COVER_HOSTS =
     { "api.bookmate.ru", "*.bookmate.ru", "*.bookmate.yandex.net", "*.mds.yandex.net", "yastatic.net" }
 
 -- Yandex Books. PEREPLET_YANDEX_URL points everything at a mock server (the UI tests).
-local function add_yandex(app, credentials, json, version)
+local function add_yandex(app, credentials, json, version, cache)
     local mock = os.getenv("PEREPLET_YANDEX_URL")
     local http = Http.new({
         transport = HttpKo.transport,
@@ -76,7 +78,10 @@ local function add_yandex(app, credentials, json, version)
         credentials = credentials,
         oauth = oauth,
     })
-    app.providers:register(Yandex.new({ client = client, oauth = oauth, credentials = credentials }))
+    local parts = YandexParts.new({ client = client, ecb_decrypt = Aes.ecb_decrypt, cache = cache })
+    app.providers:register(
+        Yandex.new({ client = client, oauth = oauth, credentials = credentials, parts = parts })
+    )
     return mock ~= nil
 end
 
@@ -101,7 +106,8 @@ local function build()
         version = version,
     })
     app.credentials = Credentials.new({ store = store })
-    local mock = add_yandex(app, app.credentials, json, version)
+    local cache = Store.new({ root = root .. "/cache", fs = fs, json = json })
+    local mock = add_yandex(app, app.credentials, json, version, cache)
     app.library = Library.new({ app = app })
     app.accounts = Accounts.new({ app = app })
     app.covers = Covers.new({
