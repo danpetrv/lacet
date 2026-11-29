@@ -39,9 +39,15 @@ function Session.attach(ui, app)
     end
     self.tokens[1] = app.events:on("book_parts", check)
     self.tokens[2] = app.events:on("book_whole", check)
-    if not app.books:whole(ref) then
-        app.books:rest(ref)
+    -- After a sleep or a lost Wi-Fi the rest may have stopped: it goes on when they are back.
+    local go_on = function()
+        if not app.books:whole(ref) then
+            app.books:rest(ref)
+        end
     end
+    self.tokens[3] = app.events:on("network", go_on)
+    self.tokens[4] = app.events:on("resume", go_on)
+    go_on()
     return self
 end
 
