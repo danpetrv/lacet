@@ -98,27 +98,13 @@ describe("Launcher.install only_existing", function()
     it("refreshes a file that is there and never creates one the user removed", function()
         local from, to = setup()
         tmp.write(from .. "/pereplet.sh", "new shortcut")
-        local fs = tmp.fs()
-        expect(
-            Launcher.install({
-                from = from,
-                to = to,
-                files = { "pereplet.sh" },
-                fs = fs,
-                only_existing = true,
-            })
-        ):to_equal({})
+        local opts = { from = from, to = to, files = { "pereplet.sh" }, fs = tmp.fs(), only_existing = true }
+        local first = Launcher.install(opts)
+        expect(first):to_equal({})
         expect(tmp.read(to .. "/pereplet.sh")):to_be_nil()
         tmp.write(to .. "/pereplet.sh", "old shortcut")
-        expect(
-            Launcher.install({
-                from = from,
-                to = to,
-                files = { "pereplet.sh" },
-                fs = fs,
-                only_existing = true,
-            })
-        ):to_equal({ "pereplet.sh" })
+        local second = Launcher.install(opts)
+        expect(second):to_equal({ "pereplet.sh" })
         expect(tmp.read(to .. "/pereplet.sh")):to_be("new shortcut")
     end)
 end)
