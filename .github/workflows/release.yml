@@ -39,6 +39,8 @@ jobs:
             --pattern "koreader-kindlehf-$KO_VERSION.zip" --output koreader.zip
           echo "$KO_KINDLE_SHA256  koreader.zip" | sha256sum -c -
       - name: Package
+        env:
+          YANDEX_CLIENT_ID: ${{ secrets.YANDEX_CLIENT_ID }}
         run: |
           sh scripts/package.sh "${{ steps.version.outputs.version }}" koreader.zip "$KO_VERSION" \
             "https://github.com/$GITHUB_REPOSITORY/releases/latest/download" out

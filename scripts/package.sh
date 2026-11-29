@@ -4,7 +4,15 @@
 #   OUT_DIR/pereplet-kindlehf.zip   full install: extensions/pereplet (with KOReader), documents/
 #   OUT_DIR/pereplet-update.tar     the plugin alone, for updates over the air
 #   OUT_DIR/manifest.json           { version, koreader, sha256, files } of the update archive
+# Environment: YANDEX_CLIENT_ID — the app's OAuth client at Yandex (a CI secret, not in git).
+#   Without it the build stops, unless PEREPLET_ALLOW_NO_CLIENT_ID=1 (tests, pull requests).
 set -eu
+CLIENT_ID=$(printf '%s' "${YANDEX_CLIENT_ID:-}" | tr -d ' \t\r\n')
+if [ -z "$CLIENT_ID" ] && [ "${PEREPLET_ALLOW_NO_CLIENT_ID:-}" != 1 ]; then
+    echo "YANDEX_CLIENT_ID is not set: the package could not sign in to Yandex Books." >&2
+    echo "Set it, or PEREPLET_ALLOW_NO_CLIENT_ID=1 for a package without it." >&2
+    exit 1
+fi
 VERSION=$1
 KO_ZIP=$2
 KO_VERSION=$3
@@ -33,6 +41,10 @@ cp -R "$REPO/pereplet.koplugin" "$PLUGIN"
 echo "$VERSION" > "$PLUGIN/pereplet/VERSION"
 echo "$KO_VERSION" > "$PLUGIN/pereplet/KOREADER"
 echo "$RELEASES" > "$PLUGIN/pereplet/RELEASES"
+if [ -n "$CLIENT_ID" ]; then
+    mkdir -p "$PLUGIN/pereplet/providers/yandex"
+    printf '%s\n' "$CLIENT_ID" > "$PLUGIN/pereplet/providers/yandex/CLIENT_ID"
+fi
 # The start-up files ride along with each update; the app puts changed ones in place.
 mkdir -p "$PLUGIN/launcher"
 for f in run.sh apply-update.sh seed.lua settings.seed.lua; do
