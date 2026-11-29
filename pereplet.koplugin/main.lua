@@ -1,0 +1,84 @@
+-- «Переплёт» for KOReader. This file only wires things together: it builds the App once
+-- (the composition root) and passes KOReader's events to it.
+local DataStorage = require("datastorage")
+local UIManager = require("ui/uimanager")
+local WidgetContainer = require("ui/widget/container/widgetcontainer")
+
+local App = require("pereplet.app.app")
+local Fs = require("pereplet.infra.fs")
+local Jobs = require("pereplet.infra.jobs")
+local JobsFork = require("pereplet.infra.jobs_fork")
+local Json = require("pereplet.core.json")
+local Memory = require("pereplet.infra.memory")
+local Scheduler = require("pereplet.infra.scheduler")
+local Store = require("pereplet.infra.store")
+
+local PLUGIN_DIR = debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$") or "."
+
+local function read_line(path)
+    local f = io.open(path, "r")
+    if not f then
+        return nil
+    end
+    local s = f:read("*l")
+    f:close()
+    return s
+end
+
+local function build()
+    local scheduler = Scheduler.new(UIManager)
+    local fs = Fs.new()
+    local json = Json.new(require("rapidjson"))
+    local root = DataStorage:getDataDir() .. "/pereplet"
+    local store = Store.new({ root = root, fs = fs, json = json })
+    local jobs = Jobs.new({
+        runner = JobsFork.new({ store = Store.new({ root = root .. "/tmp", fs = fs, json = json }) }),
+        scheduler = scheduler,
+        clock = scheduler,
+        mem_ok = Memory.checker(),
+    })
+    return App.new({
+        scheduler = scheduler,
+        clock = scheduler,
+        jobs = jobs,
+        store = store,
+        version = read_line(PLUGIN_DIR .. "/pereplet/VERSION") or "dev",
+    })
+end
+
+local Pereplet = WidgetContainer:extend({
+    name = "pereplet",
+    is_doc_only = false,
+})
+
+function Pereplet:init()
+    local app = App.instance()
+    if not app then
+        app = build()
+        App.set_instance(app)
+        app:start()
+    end
+    self.app = app
+end
+
+function Pereplet:onSuspend()
+    self.app:on_suspend()
+end
+
+function Pereplet:onResume()
+    self.app:on_resume()
+end
+
+function Pereplet:onNetworkConnected()
+    self.app:on_network()
+end
+
+function Pereplet:onFlushSettings()
+    self.app:on_flush()
+end
+
+function Pereplet:onExit()
+    self.app:on_exit(true)
+end
+
+return Pereplet
