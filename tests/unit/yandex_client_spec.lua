@@ -238,8 +238,8 @@ describe("Yandex client", function()
         expect(empty:library_cards()):to_equal({})
         for _, body in ipairs({ "{}", '{"library_cards":"x"}' }) do
             local broken = make({ [API .. "/profile/library_cards?page=1"] = { 200, body } })
-            local cards, err = broken:library_cards()
-            expect(cards):to_be_nil()
+            local got, err = broken:library_cards()
+            expect(got):to_be_nil()
             expect(err.kind):to_be("server")
         end
     end)
