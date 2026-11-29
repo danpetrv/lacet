@@ -8,9 +8,9 @@ the reading position synced both ways and with search and showcases right on the
 
 The app's interface is in Russian.
 
-> **Work in progress.** The app installs, updates itself over the air, signs in to Yandex Books
-> and shows your library (reading, all books, finished, with covers). Opening books comes next;
-> the rest of the plan is below.
+> **Work in progress.** The app installs, updates itself over the air, signs in to Yandex Books,
+> shows your library and opens Yandex books for reading. Syncing the reading position with the
+> phone comes next; the rest of the plan is below.
 
 ## Signing in to Yandex Books
 
@@ -18,6 +18,10 @@ Settings → «Аккаунт» → «Яндекс Книги» → «Войти
 phone camera, sign in to Yandex there, and type the code Yandex shows on the phone. The session
 renews itself; if it ever ends, the library stays on screen and the settings say «Сессия
 истекла».
+
+A tap on a book opens it as soon as its first chapter has arrived; the rest downloads while you
+read, and a chapter that is still on its way says «Глава загружается…» until it comes. A book
+downloaded in full opens without Wi-Fi.
 
 ## What it will do
 
