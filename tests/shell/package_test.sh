@@ -45,6 +45,10 @@ python3 -m zipfile -l "$d/out/pereplet-kindlehf.zip" | grep -q "extensions/perep
 python3 -m zipfile -l "$d/out/pereplet-kindlehf.zip" | grep -q "documents/pereplet.sh" && pass "install zip has the shortcut" || fail "install zip shortcut"
 [ ! -e "$PL/.superpowers" ] && ! find "$PL" -name '*.tmp' | grep -q . && pass "no stray files" || fail "stray files"
 
+# CI passes a relative output directory.
+(cd "$d" && sh "$REPO/scripts/package.sh" 1.2.3 koreader.zip v2026.07.1 "https://x.test/r" rel-out > "$d/log2" 2>&1)
+[ -f "$d/rel-out/pereplet-update.tar" ] && [ -f "$d/rel-out/pereplet-kindlehf.zip" ] && pass "a relative output directory works" || fail "relative output: $(tail -2 "$d/log2")"
+
 rm -rf "$d"
 [ $fails -eq 0 ] && echo "package_test: all passed" || echo "package_test: $fails failed"
 exit $fails

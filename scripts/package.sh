@@ -12,10 +12,13 @@ RELEASES=$4
 OUT=$5
 REPO=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
 
+rm -rf "$OUT"
+mkdir -p "$OUT"
+OUT=$(cd "$OUT" && pwd) # absolute: later steps run from other directories
+KO_ZIP=$(cd "$(dirname "$KO_ZIP")" && pwd)/$(basename "$KO_ZIP")
 PKG="$OUT/package"
 EXT="$PKG/extensions/pereplet"
 PLUGIN="$EXT/koreader/plugins/pereplet.koplugin"
-rm -rf "$OUT"
 mkdir -p "$EXT" "$PKG/documents"
 
 # KOReader itself; its own KUAL entry stays out, the app has one of its own.
