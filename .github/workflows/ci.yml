@@ -80,6 +80,8 @@ jobs:
           mkdir -p ko && tar -xJf koreader.tar.xz -C ko
       - name: TLS checks certificates and host names
         run: cd ko/lib/koreader && ./luajit "$GITHUB_WORKSPACE/tests/ui/tls_check.lua" "$GITHUB_WORKSPACE/pereplet.koplugin"
+      - name: AES over KOReader's libcrypto
+        run: cd ko/lib/koreader && ./luajit "$GITHUB_WORKSPACE/tests/ui/aes_check.lua" "$GITHUB_WORKSPACE/pereplet.koplugin"
       - name: UI scenarios
         run: sh tests/ui/run.sh "$PWD/ko/lib/koreader" "$RUNNER_TEMP/ui"
       - uses: actions/upload-artifact@v4
