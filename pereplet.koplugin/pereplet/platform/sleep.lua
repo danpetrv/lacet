@@ -19,7 +19,9 @@ function PlatformSleep.kindle_wrap(device, wanted)
         device[name] = function(dev, ...)
             local use = native
             if decide or use == nil then
-                use = wanted() and true or false
+                -- A choice that cannot be read must not stop the sleep: KOReader's own way then.
+                local ok, w = pcall(wanted)
+                use = ok and w and true or false
             end
             if decide then
                 native = use
@@ -142,8 +144,9 @@ function PlatformSleep:book_opened(book)
     end)
 end
 
--- The picture KOReader is about to show, decoded here: a file that does not decode leaves the
--- page on the screen; a cover that fills the screen is scaled and cut by Sleep.fill.
+-- The picture KOReader is about to show, decoded here first: a file that does not decode leaves
+-- the page on the screen. One that does is left to KOReader (it puts a transparent one on white),
+-- except a cover that fills the screen: that one is scaled and cut by Sleep.fill here.
 function PlatformSleep:picture(saver, choice)
     local file = saver.image_file
     if saver.screensaver_type ~= "cover" or not file or (file ~= choice.cover and file ~= choice.own) then
@@ -154,20 +157,25 @@ function PlatformSleep:picture(saver, choice)
     if not bb then
         error("the picture does not decode: " .. file)
     end
-    if choice.fit == "fill" and file == choice.cover and file ~= choice.own then
-        local Screen = require("device").screen
-        local sw, sh = Screen:getWidth(), Screen:getHeight()
-        local f = Sleep.fill(bb:getWidth(), bb:getHeight(), sw, sh, choice.crop)
-        local scaled = RenderImage:scaleBlitBuffer(bb, f.w, f.h)
-        if f.w ~= sw or f.h ~= sh then
-            local out = require("ffi/blitbuffer").new(sw, sh, scaled:getType())
-            out:blitFrom(scaled, 0, 0, f.x, f.y, sw, sh)
-            scaled:free()
-            scaled = out
-        end
-        bb = scaled
+    if choice.fit ~= "fill" or file ~= choice.cover or file == choice.own then
+        bb:free()
+        return
     end
-    saver.image = bb
+    local Screen = require("device").screen
+    local sw, sh = Screen:getWidth(), Screen:getHeight()
+    -- KOReader turns the screen upright to show a picture (in show(), after this).
+    if sw > sh then
+        sw, sh = sh, sw
+    end
+    local f = Sleep.fill(bb:getWidth(), bb:getHeight(), sw, sh, choice.crop)
+    local scaled = RenderImage:scaleBlitBuffer(bb, f.w, f.h)
+    if f.w ~= sw or f.h ~= sh then
+        local out = require("ffi/blitbuffer").new(sw, sh, scaled:getType())
+        out:blitFrom(scaled, 0, 0, f.x, f.y, sw, sh)
+        scaled:free()
+        scaled = out
+    end
+    saver.image = scaled
     saver.image_file = nil
 end
 
@@ -204,7 +212,7 @@ function PlatformSleep.install(opts)
                 self.log("sleep: picture:", err)
                 no_picture(s)
             end
-            self.shown = s.image ~= nil
+            self.shown = s.screensaver_type == "cover"
         end
     end
     -- After a picture the page comes back with a flash: no ghost of the cover on it.

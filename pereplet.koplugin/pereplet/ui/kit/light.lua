@@ -19,6 +19,7 @@ local function icon(name, side)
         width = side,
         height = side,
         alpha = true,
+        is_icon = true,
     })
 end
 

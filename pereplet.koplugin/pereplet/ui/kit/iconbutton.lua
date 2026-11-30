@@ -23,6 +23,7 @@ function IconButton:init()
             width = self.size,
             height = self.size,
             alpha = true,
+            is_icon = true,
         }),
     })
     self.dimen = Geom:new({ w = frame:getSize().w, h = frame:getSize().h })

@@ -33,6 +33,7 @@ function Cell:init()
         width = side,
         height = side,
         alpha = true,
+        is_icon = true,
     })
     local caption = TextWidget:new({
         text = self.tab.text,

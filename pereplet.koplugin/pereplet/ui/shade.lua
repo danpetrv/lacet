@@ -35,6 +35,8 @@ function Circle:init()
         width = self.icon_size,
         height = self.icon_size,
         alpha = true,
+        -- Black and white: the dark theme inverts it with the screen, not once more.
+        is_icon = true,
     })
 end
 

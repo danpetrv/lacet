@@ -1102,7 +1102,10 @@ quick("sleep_cover_fill", function()
         -- Stretched: KOReader's own picture from the file, to the whole screen.
         G_reader_settings:saveSetting("pereplet_sleep_cover_fit", "stretch")
         seen = sleep_and_wake("sleep-cover-stretch")
-        check(seen.type == "cover" and seen.image ~= nil, "no stretched cover")
+        check(
+            seen.type == "cover" and seen.file == G_reader_settings:readSetting("pereplet_last_cover"),
+            "no stretched cover"
+        )
         check(G_reader_settings:isTrue("screensaver_stretch_images"), "not stretched")
         check(G_reader_settings:hasNot("screensaver_stretch_limit_percentage"), "a stretch limit")
     end)
@@ -1142,7 +1145,7 @@ quick("sleep_own_picture", function()
             G_reader_settings:readSetting("screensaver_document_cover") == dir .. "/mine.png",
             "document_cover " .. tostring(G_reader_settings:readSetting("screensaver_document_cover"))
         )
-        check(seen.type == "cover" and seen.image ~= nil, "type " .. tostring(seen.type))
+        check(seen.type == "cover" and seen.file == dir .. "/mine.png", "type " .. tostring(seen.type))
         os.remove(dir .. "/mine.png")
         os.remove(dir .. "/._mine.png")
         -- The folder empty: the book's cover.
@@ -1155,6 +1158,66 @@ quick("sleep_own_picture", function()
         G_reader_settings:saveSetting("pereplet_sleep_screen", "page")
         seen = sleep_and_wake()
         check(seen.type == "disable", "page: type " .. tostring(seen.type))
+    end)
+end)
+
+quick("sleep_cover_fill_landscape", function()
+    keeping(SLEEP_KEYS, function()
+        local Style = require("pereplet.reader.style")
+        G_reader_settings:saveSetting("pereplet_sleep_screen", "cover")
+        G_reader_settings:saveSetting("pereplet_sleep_cover_fit", "fill")
+        Style.set_rotation(reader(), 1)
+        UIManager:forceRePaint()
+        local W, H = screen_size()
+        -- KOReader turns the screen upright for a picture: the picture is made for that.
+        local ok, seen = pcall(sleep_and_wake, "sleep-cover-landscape")
+        Style.set_rotation(reader(), 0)
+        UIManager:forceRePaint()
+        check(ok, tostring(seen))
+        check(W > H, "the screen did not turn")
+        check(
+            seen.w == H and seen.h == W,
+            "the picture is "
+                .. tostring(seen.w)
+                .. "x"
+                .. tostring(seen.h)
+                .. " for an upright "
+                .. H
+                .. "x"
+                .. W
+        )
+    end)
+end)
+
+quick("sleep_own_picture_transparent", function()
+    keeping(SLEEP_KEYS, function()
+        -- Grey with alpha: clear all round, a black block in the middle.
+        local ffi = require("ffi")
+        local path = app().sleep.own_dir .. "/clear.png"
+        local pw, ph = 300, 400
+        local mem = ffi.new("uint8_t[?]", pw * ph * 2)
+        for y = 0, ph - 1 do
+            for x = 0, pw - 1 do
+                local i = (y * pw + x) * 2
+                mem[i] = 0
+                mem[i + 1] = (x >= 100 and x < 200 and y >= 100 and y < 300) and 255 or 0
+            end
+        end
+        require("ffi/png").encodeToFile(path, mem, pw, ph, 2)
+        G_reader_settings:saveSetting("pereplet_sleep_screen", "own")
+        local screen = require("device").screen
+        Screensaver:setup()
+        Screensaver:show()
+        UIManager:forceRePaint()
+        local W, H = screen_size()
+        local corner = screen.bb:getPixel(5, 5):getColor8().a
+        local middle = screen.bb:getPixel(math.floor(W / 2), math.floor(H / 2)):getColor8().a
+        shot("sleep-own-transparent")
+        Screensaver:close()
+        UIManager:forceRePaint()
+        os.remove(path)
+        check(middle < 64, "the picture is not there: " .. middle)
+        check(corner > 192, "where the picture is clear the screen is not white: " .. corner)
     end)
 end)
 
@@ -1420,6 +1483,70 @@ quick("shade_not_over_keyboard", function()
     n = shades()
     close_shades()
     check(n == 0, "a shade over the sleep screen")
+end)
+
+-- Our black-and-white icons, painted in the dark theme: none may sit in a box of its own (the
+-- screen inverts them with everything else; inverted twice, they turn into white squares).
+local function boxed_icons(widget)
+    local Blitbuffer = require("ffi/blitbuffer")
+    local W, H = screen_size()
+    local bb = Blitbuffer.new(W, H, Blitbuffer.TYPE_BB8)
+    bb:fill(Blitbuffer.COLOR_WHITE)
+    widget:paintTo(bb, 0, 0)
+    local boxed = {}
+    local function walk(w)
+        if type(w) ~= "table" then
+            return
+        end
+        if
+            type(w.file) == "string"
+            and w.file:match("%.svg$")
+            and w.dimen
+            and w.dimen.x
+            and w.dimen.x >= 2
+        then
+            local x, y = w.dimen.x, w.dimen.y
+            local inside = bb:getPixel(x, y):getColor8().a
+            local beside = bb:getPixel(x - 2, y):getColor8().a
+            if math.abs(inside - beside) > 64 then
+                boxed[#boxed + 1] = w.file:match("[^/]*$")
+            end
+        end
+        for _, child in ipairs(w) do
+            walk(child)
+        end
+        if type(w.image) == "table" then
+            walk(w.image)
+        end
+    end
+    walk(widget)
+    bb:free()
+    return boxed
+end
+
+quick("dark_theme_icons_not_boxed", function()
+    local c = { app = app() }
+    local night = G_reader_settings:isTrue("night_mode")
+    if not night then
+        settings_screen().actions.toggle_dark(c)
+    end
+    local ok, err = pcall(function()
+        swipe_down()
+        local shade = topmost()
+        check(shade and shade.name == "PerepletShade", "no shade")
+        local boxed = boxed_icons(shade)
+        close_shades()
+        check(#boxed == 0, "boxed in the shade: " .. table.concat(boxed, ", "))
+        local w = settings_window()
+        boxed = boxed_icons(w)
+        w:close()
+        check(#boxed == 0, "boxed in the settings: " .. table.concat(boxed, ", "))
+    end)
+    if not night then
+        settings_screen().actions.toggle_dark(c)
+    end
+    UIManager:forceRePaint()
+    check(ok, tostring(err))
 end)
 
 quick("shade_closes_on_tap_below", function()

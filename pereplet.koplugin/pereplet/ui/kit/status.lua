@@ -77,8 +77,13 @@ function Status:paintTo(bb, x, y)
     end
     if wifi_on() then
         local side = Base.px(16)
-        local icon =
-            ImageWidget:new({ file = ICONS .. "/wifi.svg", width = side, height = side, alpha = true })
+        local icon = ImageWidget:new({
+            file = ICONS .. "/wifi.svg",
+            width = side,
+            height = side,
+            alpha = true,
+            is_icon = true,
+        })
         icon:paintTo(bb, right - side, middle - math.floor(side / 2))
         icon:free()
     end
