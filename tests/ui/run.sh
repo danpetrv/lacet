@@ -45,7 +45,7 @@ cd "$KO" || exit 2
         PEREPLET_LITRES_URL="http://127.0.0.1:$PORT/litres" \
         EMULATE_READER_W=1072 EMULATE_READER_H=1448 EMULATE_READER_DPI=300 \
         SDL_AUDIODRIVER=dummy \
-        timeout 180 xvfb-run -a -s "-screen 0 1072x1448x24" ./luajit reader.lua -d "$OUT/empty" 2>&1
+        timeout 300 xvfb-run -a -s "-screen 0 1072x1448x24" ./luajit reader.lua -d "$OUT/empty" 2>&1
     echo $? > "$OUT/status"
 } > "$OUT/koreader.log"
 grep -E '\[driver\]|Traceback|attempt to|stack traceback' "$OUT/koreader.log" | head -40

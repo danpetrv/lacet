@@ -121,7 +121,7 @@ local function say(text, width, opts)
         padding_left = Base.px(PAD),
         padding_bottom = Base.px(8),
         Base.text(text, (opts and opts.size) or 17, {
-            color = (opts and opts.bold) and nil or Base.GREY,
+            color = not (opts and opts.bold) and Base.GREY or nil,
             bold = opts and opts.bold,
             max_width = width - 2 * Base.px(PAD),
         }),
@@ -220,8 +220,11 @@ function Showcase.build(ctx, width, height)
     local room = height - used
     local inner = width - 2 * Base.px(PAD)
     local cover_w = math.floor((inner - 3 * Base.px(14)) / 4)
-    local cover_h = math.floor(cover_w * 1.5)
-    local sec_h = Base.px(50) + cover_h + Base.px(6) + Base.px(22) + Base.px(16)
+    local under = Base.px(50) + Base.px(6) + Base.px(22) + Base.px(16)
+    -- Two sections to a page at least: the covers shrink to fit.
+    local cover_h =
+        math.min(math.floor(cover_w * 1.5), math.floor((room - Pager.footer_height()) / 2) - under)
+    local sec_h = under + cover_h
     local per_page = math.max(1, math.floor((room - Pager.footer_height()) / sec_h))
     local pages, want = {}, {}
     for i, sec in ipairs(res.sections) do

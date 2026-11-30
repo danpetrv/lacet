@@ -1,0 +1,22 @@
+{
+ "book": {
+  "uuid": "book-24",
+  "title": "Дама с собачкой",
+  "authors": "Антон Чехов",
+  "authors_objects": [
+   {
+    "uuid": "author-chekhov",
+    "name": "Антон Чехов"
+   }
+  ],
+  "annotation": "Рассказ.",
+  "cover": {
+   "small": "https://api.bookmate.ru/assets/books-covers/24/c24-small.jpeg",
+   "large": "https://api.bookmate.ru/assets/books-covers/24/c24-large.jpeg"
+  },
+  "source_type": "html",
+  "can_be_read": true,
+  "in_library": false,
+  "library_card_uuid": null
+ }
+}

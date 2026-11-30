@@ -18,7 +18,8 @@ local Catalog = require("pereplet.core.catalog")
 local CatalogList = require("pereplet.ui.screens.list")
 
 local PAD = 24
-local BEST = 3
+local BEST = 3 -- the best of a service shown in its block: three, or two if three do not fit
+local HEAD_H, MORE_H = 56, 52
 local HINT = "Название или автор"
 
 local Search = {
@@ -111,11 +112,11 @@ local function say(text, width, height)
     })
 end
 
-local function block(ctx, p, res, width, row_h)
+local function block(ctx, p, res, width, row_h, best)
     local app = ctx.app
     local query = app.catalog:query()
     local group = VerticalGroup:new({ align = "left" })
-    local head_h = Base.px(56)
+    local head_h = Base.px(HEAD_H)
     group[#group + 1] = tap_row(Search.block_title(p, res), width, head_h, function()
         ctx.shell:push(CatalogList.screen({
             provider = p.id,
@@ -134,7 +135,7 @@ local function block(ctx, p, res, width, row_h)
         return group, {}
     end
     local shown = {}
-    for i = 1, math.min(BEST, #res.items) do
+    for i = 1, math.min(best, #res.items) do
         local item = res.items[i]
         group[#group + 1] = FrameContainer:new({
             bordersize = 0,
@@ -150,7 +151,7 @@ local function block(ctx, p, res, width, row_h)
         group[#group + 1] = say("Ничего не нашлось", width, math.floor(row_h / 2))
     end
     if res.others then
-        group[#group + 1] = tap_row(Search.others_text(res.others), width, Base.px(52), function()
+        group[#group + 1] = tap_row(Search.others_text(res.others), width, Base.px(MORE_H), function()
             ctx.shell:push(CatalogList.screen({
                 provider = p.id,
                 kind = "purchase_only",
@@ -163,7 +164,7 @@ local function block(ctx, p, res, width, row_h)
     return group, shown
 end
 
-function Search.build(ctx, width)
+function Search.build(ctx, width, height)
     local app = ctx.app
     local pad = Base.px(PAD)
     local body = VerticalGroup:new({
@@ -206,7 +207,7 @@ function Search.build(ctx, width)
             LeftContainer:new({
                 dimen = Geom:new({ w = field_w - 2 * Base.px(12), h = Base.px(30) }),
                 Base.text(query or HINT, 18, {
-                    color = query and nil or Base.GREY,
+                    color = not query and Base.GREY or nil,
                     max_width = field_w - 2 * Base.px(12),
                 }),
             }),
@@ -228,10 +229,24 @@ function Search.build(ctx, width)
 
     local results = app.catalog:results()
     local want = {}
-    local row_h = Base.px(110)
+    local row_h = Base.px(90)
+    -- Three of each service if they fit under the line, else two.
+    local used = body:getSize().h
+    body:resetLayout()
+    local fixed = 0
+    for _, p in ipairs(connected) do
+        fixed = fixed
+            + Base.px(HEAD_H)
+            + Size.line.thin
+            + ((results[p.id] or {}).others and Base.px(MORE_H) or 0)
+    end
+    local best = BEST
+    if used + fixed + #connected * BEST * row_h > height then
+        best = BEST - 1
+    end
     for _, p in ipairs(connected) do
         body[#body + 1] = line(width)
-        local group, shown = block(ctx, p, results[p.id], width, row_h)
+        local group, shown = block(ctx, p, results[p.id], width, row_h, best)
         body[#body + 1] = group
         for _, b in ipairs(shown) do
             want[#want + 1] = b

@@ -59,8 +59,11 @@ function Card.actions(ctx, screen)
         return nil,
             screen.err and require("pereplet.ui.screens.list").why(screen.err) or "Загружаем…"
     end
-    if not d.readable or d.book.access == "purchase_only" then
-        return nil, d.book.access == "purchase_only" and "Только покупка" or NOT_HAD
+    if d.book.access == "purchase_only" then
+        return nil, nil -- «только покупка» is said under the authors already
+    end
+    if not d.readable then
+        return nil, NOT_HAD
     end
     local list = {
         {
@@ -221,7 +224,7 @@ function Card.screen(book)
                 end
                 side[#side + 1] = button(a.text, a.act)
             end
-        else
+        elseif why then
             side[#side + 1] = Base.text(why, 17, { bold = true, max_width = side_w })
         end
         body[#body + 1] = FrameContainer:new({

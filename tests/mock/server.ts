@@ -235,13 +235,21 @@ async function metadata(): Promise<unknown> {
   };
 }
 
-// The fixtures' pages, then one more with the cards added here.
+// The last page of the fixtures with cards on it: the cards added here go at its end (the app
+// stops at the first empty page, as at Yandex).
+async function lastFullPage(): Promise<number> {
+  let last = 1;
+  for (let page = 1; ; page++) {
+    const file = Bun.file(`${fixtures}/yandex/library_cards-${page}.json`);
+    if (!(await file.exists())) return last;
+    if (((await file.json()).library_cards as Card[]).length > 0) last = page;
+  }
+}
+
+// The fixtures' pages, the cards added here at the end of the last full one.
 async function cardsPage(page: number): Promise<unknown> {
   const file = Bun.file(`${fixtures}/yandex/library_cards-${page}.json`);
-  if (!(await file.exists())) {
-    const before = Bun.file(`${fixtures}/yandex/library_cards-${page - 1}.json`);
-    return { library_cards: (await before.exists()) ? state.added : [] };
-  }
+  if (!(await file.exists())) return { library_cards: [] };
   // The fixtures name the real cover host; here the covers come from this server.
   const text = (await file.text()).replaceAll("https://api.bookmate.ru/assets/", `${origin}/yandex/assets/`);
   const all = await cards();
@@ -250,6 +258,7 @@ async function cardsPage(page: number): Promise<unknown> {
     const now = all.get(c.uuid);
     if (now) for (const k of ["progress", "cfi", "state", "accessed_at"]) c[k] = now[k];
   }
+  if (page === (await lastFullPage())) page_.library_cards.push(...state.added);
   return page_;
 }
 

@@ -94,5 +94,7 @@ describe("How a book is had", function()
         expect(Access.short(gone, app(true))):to_be("60%")
         expect(Access.short(litres({ progress = { percent = 17 } }), app())):to_be("17%")
         expect(Access.short(litres(), app())):to_be("")
+        -- a book found on a showcase, never opened: no «0%» under it
+        expect(Access.short(litres({ progress = { percent = 0 } }), app())):to_be("")
     end)
 end)

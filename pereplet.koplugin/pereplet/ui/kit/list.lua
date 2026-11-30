@@ -66,7 +66,7 @@ function List:init()
     local used = rows:getSize().h
     local footer = HorizontalGroup:new({ align = "center" })
     local arrow = function(text, enabled, to)
-        local t = Base.text(text, 30, { bold = true, color = enabled and nil or Base.LIGHT })
+        local t = Base.text(text, 30, { bold = true, color = not enabled and Base.LIGHT or nil })
         if not enabled then
             return t
         end

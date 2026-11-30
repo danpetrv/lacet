@@ -7,19 +7,22 @@
 **Pereplet** («Переплёт», "binding") is a reading app for jailbroken Kindles, built on
 [KOReader](https://koreader.rocks). It brings books from Russian book services —
 Yandex Books (Яндекс Книги) and LitRes (Литрес) — into one library. You pick books where you
-are used to, in the service's phone app or on its website, and read them on the Kindle. The
+are used to, in the service's phone app or on its website, or right on the Kindle, in the search
+and the showcases of both services, and read them on the Kindle. The
 reading position goes both ways, to the very letter: put the phone down, pick up the Kindle,
 and the page is where you stopped.
 
 The app's interface is in Russian.
 
 > **Work in progress.** It installs, updates itself over the air, signs in to Yandex Books and
-> LitRes, shows both libraries as one, opens their books and keeps the reading position in step
-> with the phone. Search, showcases and notes come next: see the [roadmap](#-roadmap).
+> LitRes, shows both libraries as one, searches both services and shows their showcases, opens
+> their books and keeps the reading position in step with the phone. Notes and shelves come next:
+> see the [roadmap](#-roadmap).
 
 - [📦 Install](#-install)
 - [📚 Yandex Books](#-yandex-books)
 - [📗 LitRes](#-litres)
+- [🔎 Search and showcases](#-search-and-showcases)
 - [📖 Reading](#-reading): [the reading screen](#the-reading-screen), [the place you read to](#the-place-you-read-to)
 - [🌙 Sleep, settings, the shade](#-sleep-settings-the-shade)
 - [🧭 Roadmap](#-roadmap)
@@ -68,10 +71,11 @@ account. The app keeps both on the Kindle (see [Privacy](#-privacy)): a LitRes s
 and then, and the app signs in again by itself. If the password has changed meanwhile, the
 settings say «Сессия истекла» and the library stays on screen.
 
-LitRes books join the same library, marked «Л»: what you are reading, the books you bought and
-the ones you finished — text books only, no audiobooks and no PDFs. The line under a LitRes book
-says how you have it: «17% · по подписке» or «куплена». A new book from the subscription is
-started on the phone (search on the Kindle comes later): opened there, it shows up on the Kindle.
+LitRes books join the same library, marked «Л»: what you are reading, the books you bought, the
+ones you finished and the ones you put aside («Отложено», shown as «хочу прочитать») — text books
+only, no audiobooks and no PDFs. The line under a LitRes book says how you have it: «17% · по
+подписке» or «куплена». A new book is found with the search or on the showcase, or started on
+the phone: opened there, it shows up on the Kindle.
 
 A LitRes book downloads whole (an FB3 file, a few megabytes) and then opens without Wi-Fi. When
 LitRes puts out a new edition of a book, the Kindle downloads it the next time you open the book
@@ -83,6 +87,32 @@ marked «вне подписки», and its place stays on the Kindle — nothin
 the phone does not see it. A book that was not downloaded is greyed out and says «Недоступно».
 Once the subscription is back, the place goes to the phone again by itself. Bought books are not
 affected.
+
+## 🔎 Search and showcases
+
+«Поиск» searches every service you are signed in to at once. The results come in blocks, one per
+service: «Яндекс Книги ›» and «Литрес · 41 ›» (with the number of books when the service tells
+it), two or three of the best in each; «›» opens the service's full list, page by page. Yandex
+finds books, serials, series and authors; an author or a series opens its books, a serial is not
+read here yet («Сериалы — в следующих версиях»). LitRes shows only what you can read — by the
+subscription or bought; what only a purchase gives is behind «Ещё N — только покупка ›», pale and
+without «Читать». Without network the block says «Нет сети».
+
+«Витрины» shows the showcase of one service at a time, with «Яндекс Книги | Литрес» at the top
+to switch (the choice is kept). Each section is a row of covers; «›» opens all of it. LitRes has
+«Рекомендуем вам», «Новинки по подписке» and «Популярное по подписке»; once the subscription is
+over, the last two give way to «Подписка Литреса закончилась». Without network the showcase loaded last is
+shown, marked «Показана сохранённая витрина».
+
+A tap on a found book opens its card: the cover, the annotation, the author and the series as
+links, and the buttons. «Читать» opens the book and puts it in the library on the Kindle at once
+(at Yandex it is added to your library first, as the phone app does); a book already there says
+«Продолжить · 17%». «Хочу прочитать» puts the book on Yandex's «Хочу прочитать» or LitRes's
+«Отложено». A Yandex book outside your subscription says «Недоступна по вашей подписке».
+
+Only these two buttons write to your account, and only when pressed; searching, the showcases and
+the cards only read. Nothing is ever bought from the app. Books in your library open at once, as
+before, without a card.
 
 ## 📖 Reading
 
@@ -132,9 +162,10 @@ was tried on.
 ## 🧭 Roadmap
 
 - One library across services: «Читаю», all books, finished, on the device, shelves.
-- Yandex Books: what the official app has — showcase, search for books, authors, series and
-  shelves, your shelves, serials, notes and quotes with sync, uploading your own files.
-- LitRes: search and collections limited to the subscription; notes and quotes.
+- Yandex Books: what the official app has — the showcase and search for books, authors and
+  series (done), shelves in the search and your own shelves, serials, notes and quotes with sync,
+  uploading your own files.
+- LitRes: search and the showcase within the subscription (done); notes and quotes.
 - A service can stay unconnected: without a LitRes sign-in nothing of LitRes shows, and the
   other way round.
 - No audiobooks, no purchases from the app.

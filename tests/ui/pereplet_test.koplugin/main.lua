@@ -2981,6 +2981,676 @@ scenarios[#scenarios + 1] = {
     end,
 }
 
+-- Search, showcases and the book's card. ------------------------------------------------------
+local Search = require("pereplet.ui.screens.search")
+local Showcase = require("pereplet.ui.screens.showcase")
+
+-- The innermost tappable thing on the app's screen that shows this text, tapped.
+local function tap_text(text)
+    UIManager:forceRePaint()
+    local w = tappable(app().shell[1], text)
+    check(w, "nothing to tap shows «" .. text .. "»: " .. table.concat(texts(app().shell[1]), " | "))
+    w.callback()
+    UIManager:forceRePaint()
+end
+
+-- The text widget on the app's screen that shows exactly this.
+local function text_widget(text)
+    local found
+    local function walk(w)
+        if type(w) ~= "table" then
+            return
+        end
+        if w.text == text then
+            found = w
+        end
+        for _, child in ipairs(w) do
+            walk(child)
+        end
+    end
+    walk(app().shell[1])
+    return found
+end
+
+local function black(text)
+    local w = text_widget(text)
+    return w and w.fgcolor == require("ffi/blitbuffer").COLOR_BLACK
+end
+
+local function on_screen()
+    return table.concat(texts(app().shell[1]), " | ")
+end
+
+local function searched()
+    local r = app().catalog:results()
+    for _, p in ipairs(app().providers:connected()) do
+        if not r[p.id] or r[p.id].busy then
+            return false
+        end
+    end
+    return not app().shell.refresh_pending
+end
+
+-- A search typed in and found; then k(done).
+local function search_for(query, k)
+    return function(done)
+        app().shell:show("search")
+        Search.actions.find(ctx(), query)
+        after(searched, 30, "the search never came back", function() end)(function(ok, err)
+            if not ok then
+                return done(ok, err)
+            end
+            UIManager:forceRePaint()
+            local fine, e = pcall(k, done)
+            if not fine then
+                done(false, e)
+            end
+        end)
+    end
+end
+
+-- The card on top has its details.
+local function card_loaded()
+    local top = app().shell:top()
+    return top.book and (top.details or top.err) and not app().shell.refresh_pending
+end
+
+-- The list on top has loaded all it will: it is turned to its last page meanwhile, as a person
+-- reading it to the end would.
+local function list_loaded()
+    local top = app().shell:top()
+    if top.source and top.list and top.next and not top.busy and top.list.page < top.list:pages() then
+        top.list:go(top.list:pages())
+    end
+    return top.source and top.started and not top.busy and not top.next
+end
+
+local function writes_since(ymark, lmark)
+    local out = {}
+    for i, r in ipairs(mock_json("GET", "/test/requests")) do
+        local read = r.method == "GET" or (r.path == "/graphql" and r.op ~= nil and r.op ~= "ProgressUpdated")
+        if i > ymark and not read then
+            out[#out + 1] = "yandex " .. r.method .. " " .. r.path .. " " .. tostring(r.op)
+        end
+    end
+    for i, r in ipairs(lmock_json("GET", "/test/requests")) do
+        if i > lmark and (r.method ~= "GET" or r.path:find("purchase", 1, true)) then
+            out[#out + 1] = "litres " .. r.method .. " " .. r.path
+        end
+    end
+    return out
+end
+
+scenarios[#scenarios + 1] = {
+    name = "search_blocks",
+    run = back_to_library(search_for("сад", function(done)
+        done(pcall(function()
+            local s = on_screen()
+            for _, want in ipairs({
+                "Яндекс Книги ›",
+                "Вишнёвый сад и другие пьесы",
+                "Антон Чехов",
+                "Автор · 14 произведений",
+                "Литрес · 3 ›",
+                "Сад сквозь стекло",
+                "Садовник",
+                "Ещё 4 — только покупка ›",
+            }) do
+                check(shows(want), "no «" .. want .. "»: " .. s)
+            end
+            -- two or three best of each, as fit: never the fourth of Yandex
+            check(not shows("Сад. Сериал"), "more than three of Yandex: " .. s)
+            -- all of it above the tabs
+            local tabs = app().shell.tabbar.dimen
+            local more = tappable(app().shell[1], "Ещё 4 — только покупка ›")
+            local H = require("device").screen:getHeight()
+            local bottom = more.dimen and (more.dimen.y + more.dimen.h)
+            check(
+                bottom and bottom <= H - tabs.h,
+                "«Ещё» under the tabs: " .. tostring(bottom) .. " > " .. tostring(H - tabs.h)
+            )
+            shot("search-blocks")
+        end))
+    end)),
+}
+
+scenarios[#scenarios + 1] = {
+    name = "search_full_list",
+    run = function(done)
+        tap_text("Яндекс Книги ›")
+        after(list_loaded, 30, "the list never loaded", function()
+            local top = app().shell:top()
+            check(top.title == "Яндекс Книги", "title " .. tostring(top.title))
+            -- page one of the service, then page two as the end of what was here came up
+            check(#top.items == 7, "items " .. #top.items)
+            -- turned to the last page: «‹» can be pressed and looks so, «›» cannot
+            check(black("‹") and not black("›"), "the pager's arrows look wrong")
+            check(top.items[7].id == "book-23", "the second page: " .. tostring(top.items[7].id))
+            shot("search-full-list")
+            app().shell:pop()
+        end)(done)
+    end,
+}
+
+scenarios[#scenarios + 1] = {
+    name = "search_purchase_only",
+    run = function(done)
+        tap_text("Ещё 4 — только покупка ›")
+        steps({
+            after(list_loaded, 30, "the purchase-only list never loaded", function()
+                local top = app().shell:top()
+                local ids = {}
+                for _, b in ipairs(top.items) do
+                    ids[#ids + 1] = b.id .. ":" .. b.access
+                end
+                check(
+                    table.concat(ids, ",") == "9105:purchase_only,9106:purchase_only,9004:owned",
+                    table.concat(ids, ",")
+                )
+                check(
+                    shows("только покупка"),
+                    "no «только покупка»: " .. on_screen()
+                )
+                shot("search-purchase-only")
+                tap_text("Сад за деньгами")
+            end),
+            after(card_loaded, 30, "the card never loaded", function()
+                check(
+                    shows("только покупка") and not shows("Только покупка"),
+                    "«только покупка» not said once: " .. on_screen()
+                )
+                check(
+                    not shows("Читать") and not shows("Хочу прочитать"),
+                    "buttons: " .. on_screen()
+                )
+                shot("card-purchase-only")
+                app().shell:pop()
+                app().shell:pop()
+            end),
+        })(done)
+    end,
+}
+
+scenarios[#scenarios + 1] = {
+    name = "search_one_service_down",
+    run = function(done)
+        lmock("POST", "/test/down")
+        search_for("сад", function(d)
+            d(pcall(function()
+                lmock("POST", "/test/up")
+                check(
+                    shows("Сервис не отвечает. Попробуйте позже"),
+                    "no word of LitRes: " .. on_screen()
+                )
+                check(
+                    shows("Вишнёвый сад и другие пьесы"),
+                    "Yandex's block went too: " .. on_screen()
+                )
+                shot("search-one-down")
+            end))
+        end)(function(ok, err)
+            lmock("POST", "/test/up")
+            done(ok, err)
+        end)
+    end,
+}
+
+scenarios[#scenarios + 1] = {
+    name = "search_no_results",
+    run = search_for("ничего такого", function(done)
+        done(pcall(function()
+            local n = 0
+            for _, t in ipairs(texts(app().shell[1])) do
+                n = n + (t == "Ничего не нашлось" and 1 or 0)
+            end
+            check(n == 2, "«Ничего не нашлось» " .. n .. " times: " .. on_screen())
+            check(not shows("Ещё — только покупка ›"), "others with nothing found")
+        end))
+    end),
+}
+
+scenarios[#scenarios + 1] = {
+    name = "card_yandex_unreadable",
+    run = search_for("сад", function(done)
+        tap_text("Яндекс Книги ›")
+        steps({
+            after(list_loaded, 30, "the list never loaded", function()
+                tap_text("Сад камней")
+            end),
+            after(card_loaded, 30, "the card never loaded", function()
+                check(app().shell:top().book.id == "book-22", tostring(app().shell:top().book.id))
+                check(
+                    shows("Недоступна по вашей подписке"),
+                    "no word: " .. on_screen()
+                )
+                check(
+                    not shows("Читать") and not shows("Хочу прочитать"),
+                    "buttons: " .. on_screen()
+                )
+                shot("card-unreadable")
+                app().shell:pop()
+                app().shell:pop()
+            end),
+        })(done)
+    end),
+}
+
+scenarios[#scenarios + 1] = {
+    name = "card_yandex_read",
+    run = function(done)
+        local before = #mock_json("GET", "/test/requests")
+        tap_text("Вишнёвый сад и другие пьесы")
+        steps({
+            after(card_loaded, 30, "the card never loaded", function()
+                for _, want in ipairs({
+                    "Читать",
+                    "Хочу прочитать",
+                    "Автор: Антон Чехов",
+                    "Серия: Пьесы Чехова",
+                }) do
+                    check(shows(want), "no «" .. want .. "»: " .. on_screen())
+                end
+                check(
+                    on_screen():find("Пьесы последних лет", 1, true),
+                    "no annotation: " .. on_screen()
+                )
+                shot("card-yandex")
+                tap_text("Читать")
+            end),
+            after(
+                function()
+                    return reader() and reader().document and app().reading_sync ~= nil
+                end,
+                60,
+                "the book never opened",
+                function()
+                    local b = library_book("book-21")
+                    check(b, "not in the library")
+                    check(b.extra.card == "card-book-21", "card " .. tostring(b.extra.card))
+                    local added = false
+                    for i, r in ipairs(mock_json("GET", "/test/requests")) do
+                        if
+                            i > before
+                            and r.method == "POST"
+                            and r.path == "/api/v5/profile/library_cards"
+                        then
+                            added = true
+                        end
+                    end
+                    check(added, "no card added at Yandex")
+                    go_to(3)
+                end
+            ),
+            -- its position goes like any book's, and Yandex then has it «reading»
+            after(
+                function()
+                    return app().sync:pending("yandex:book-21") == nil
+                        and #positions().puts > 0
+                        and positions().puts[#positions().puts].card == "card-book-21"
+                end,
+                30,
+                "the position never went",
+                function()
+                    app().library:refresh({ force = true })
+                end
+            ),
+            after(function()
+                local b = library_book("book-21")
+                return b and b.shelf_state == "reading" and not app().library:refreshing()
+            end, 30, "not in «Читаю» after the library came again", function() end),
+        })(done)
+    end,
+}
+
+scenarios[#scenarios + 1] = {
+    name = "card_author_list",
+    run = back_to_library(search_for("сад", function(done)
+        tap_text("Вишнёвый сад и другие пьесы")
+        steps({
+            after(card_loaded, 30, "the card never loaded", function()
+                check(
+                    on_screen():find("Продолжить · %d+%%") ~= nil,
+                    "a book in the library: «Продолжить»: " .. on_screen()
+                )
+                check(not shows("Читать"), "«Читать» for a book in the library")
+                tap_text("Автор: Антон Чехов")
+            end),
+            after(list_loaded, 30, "the author's list never loaded", function()
+                check(app().shell:top().title == "Антон Чехов", tostring(app().shell:top().title))
+                check(shows("Дама с собачкой"), on_screen())
+                shot("author-list")
+            end),
+        })(done)
+    end)),
+}
+
+scenarios[#scenarios + 1] = {
+    name = "card_want",
+    run = function(done)
+        local before = #mock_json("GET", "/test/requests")
+        tap_text("Дама с собачкой")
+        steps({
+            after(card_loaded, 30, "the card never loaded", function()
+                Reading.last_message = nil
+                tap_text("Хочу прочитать")
+            end),
+            after(
+                function()
+                    return Reading.last_message ~= nil
+                end,
+                30,
+                "no word after «Хочу прочитать»",
+                function()
+                    check(
+                        Reading.last_message == "Добавлено в «Хочу прочитать»",
+                        Reading.last_message
+                    )
+                    check(not shows("Хочу прочитать"), "the button stayed: " .. on_screen())
+                    local posted = 0
+                    for i, r in ipairs(mock_json("GET", "/test/requests")) do
+                        if
+                            i > before
+                            and r.method == "POST"
+                            and r.path == "/api/v5/profile/library_cards"
+                        then
+                            posted = posted + 1
+                        end
+                    end
+                    check(posted == 1, "cards added: " .. posted)
+                end
+            ),
+            after(
+                function()
+                    local b = library_book("book-24")
+                    return b and b.shelf_state == "want"
+                end,
+                30,
+                "not in the library as «хочу прочитать»",
+                function()
+                    app().shell:pop()
+                    app().shell:pop()
+                    app().shell:pop()
+                end
+            ),
+        })(done)
+    end,
+}
+
+scenarios[#scenarios + 1] = {
+    name = "card_litres_read",
+    run = search_for("сад", function(done)
+        tap_text("Сад сквозь стекло")
+        steps({
+            after(card_loaded, 30, "the card never loaded", function()
+                check(shows("по подписке"), on_screen())
+                check(shows("Хочу прочитать"), on_screen())
+                check(
+                    shows("Автор: Мария Садова")
+                        and shows("Серия: Садовый цикл"),
+                    on_screen()
+                )
+                tap_text("Читать")
+            end),
+            after(
+                function()
+                    return reader()
+                        and reader().document
+                        and app().reading_sync ~= nil
+                        and reader().document.file == app().books:file("litres:9101")
+                end,
+                60,
+                "the LitRes book never opened",
+                function()
+                    local b = library_book("9101")
+                    check(b and b.shelf_state == "reading", "not in «Читаю»")
+                    local idx = app().books:index("litres:9101")
+                    reader().rolling:onGotoXPointer(Fb3Path.to_xpointer(idx, "/1/5/3/41/1.12"))
+                end
+            ),
+            after(function()
+                for _, p in ipairs(lmock_json("GET", "/test/positions")) do
+                    if p.art == 9101 then
+                        return true
+                    end
+                end
+            end, 30, "the position never reached LitRes", function() end),
+        })(done)
+    end),
+}
+
+scenarios[#scenarios + 1] = {
+    name = "showcase_switch",
+    run = back_to_library(function(done)
+        G_reader_settings:delSetting("pereplet_showcase")
+        app().shell:show("showcase")
+        steps({
+            after(
+                function()
+                    local st = Showcase.state.yandex
+                    return st and st.res and not st.busy and not app().shell.refresh_pending
+                end,
+                30,
+                "Yandex's showcase never came",
+                function()
+                    UIManager:forceRePaint()
+                    for _, want in ipairs({
+                        "Яндекс Книги",
+                        "Литрес",
+                        "Новое в подписке ›",
+                    }) do
+                        check(shows(want), "no «" .. want .. "»: " .. on_screen())
+                    end
+                    local titles = {}
+                    for _, sec in ipairs(Showcase.state.yandex.res.sections) do
+                        titles[#titles + 1] = sec.title
+                    end
+                    check(
+                        table.concat(titles, "|") == "Новое в подписке|Популярное",
+                        table.concat(titles, "|")
+                    )
+                    check(
+                        not shows("Слушать в дороге ›") and not shows("promo_internal ›"),
+                        on_screen()
+                    )
+                    shot("showcase-yandex")
+                    tap_text("Литрес")
+                end
+            ),
+            after(
+                function()
+                    local st = Showcase.state.litres
+                    return st and st.res and not st.busy and not app().shell.refresh_pending
+                end,
+                30,
+                "LitRes's showcase never came",
+                function()
+                    UIManager:forceRePaint()
+                    check(shows("Рекомендуем вам ›"), on_screen())
+                    local titles = {}
+                    for _, sec in ipairs(Showcase.state.litres.res.sections) do
+                        titles[#titles + 1] = sec.title
+                    end
+                    check(
+                        table.concat(titles, "|")
+                            == "Рекомендуем вам|Новинки по подписке|Популярное по подписке",
+                        table.concat(titles, "|")
+                    )
+                    check(
+                        G_reader_settings:readSetting("pereplet_showcase") == "litres",
+                        "the choice is not kept"
+                    )
+                    shot("showcase-litres")
+                    tap_text("Новинки по подписке ›")
+                end
+            ),
+            after(list_loaded, 30, "the section's list never loaded", function()
+                check(#app().shell:top().items == 3, "items " .. #app().shell:top().items)
+                app().shell:pop()
+            end),
+        })(done)
+    end),
+}
+
+scenarios[#scenarios + 1] = {
+    name = "showcase_offline",
+    run = function(done)
+        lmock("POST", "/test/down")
+        Showcase.state = {}
+        app().shell:show("showcase")
+        steps({
+            after(
+                function()
+                    local st = Showcase.state.litres
+                    return st and st.info and st.info.err and not app().shell.refresh_pending
+                end,
+                30,
+                "no failure without network",
+                function()
+                    UIManager:forceRePaint()
+                    check(
+                        shows("Показана сохранённая витрина"),
+                        "no mark: " .. on_screen()
+                    )
+                    check(
+                        shows("Рекомендуем вам ›"),
+                        "the kept showcase is not shown: " .. on_screen()
+                    )
+                    shot("showcase-offline")
+                    lmock("POST", "/test/up")
+                    app():on_network()
+                    app().shell:show("showcase")
+                end
+            ),
+            after(
+                function()
+                    local st = Showcase.state.litres
+                    return st and st.info and not st.info.cached and not app().shell.refresh_pending
+                end,
+                30,
+                "not loaded again when the network came back",
+                function()
+                    UIManager:forceRePaint()
+                    check(
+                        not shows("Показана сохранённая витрина"),
+                        "the mark stayed: " .. on_screen()
+                    )
+                end
+            ),
+        })(function(ok, err)
+            lmock("POST", "/test/up")
+            done(ok, err)
+        end)
+    end,
+}
+
+scenarios[#scenarios + 1] = {
+    name = "showcase_litres_no_subscription",
+    run = function(done)
+        lmock("POST", "/test/subscription?active=0")
+        Showcase.state.litres = nil
+        app().shell:show("showcase")
+        after(
+            function()
+                local st = Showcase.state.litres
+                return st
+                    and st.info
+                    and not st.info.cached
+                    and not st.busy
+                    and not app().shell.refresh_pending
+            end,
+            30,
+            "the showcase never came",
+            function()
+                lmock("POST", "/test/subscription?active=1")
+                UIManager:forceRePaint()
+                check(
+                    shows("Подписка Литреса закончилась"),
+                    "no note: " .. on_screen()
+                )
+                check(black("Подписка Литреса закончилась"), "the note is pale")
+                check(shows("Рекомендуем вам ›"), on_screen())
+                check(
+                    not shows("Новинки по подписке ›"),
+                    "a section of the subscription: " .. on_screen()
+                )
+                check(shows("только покупка"), "the books are not pale: " .. on_screen())
+                shot("showcase-no-subscription")
+            end
+        )(function(ok, err)
+            lmock("POST", "/test/subscription?active=1")
+            Showcase.state.litres = nil
+            done(ok, err)
+        end)
+    end,
+}
+
+-- Searching, the lists, the showcases and the cards write nothing to the accounts.
+scenarios[#scenarios + 1] = {
+    name = "catalog_reads_only",
+    run = function(done)
+        local ymark, lmark
+        steps({
+            after(
+                function()
+                    return app().sync:pending("yandex:book-21") == nil
+                        and app().sync:pending("litres:9101") == nil
+                end,
+                30,
+                "positions still going",
+                function()
+                    ymark = #mock_json("GET", "/test/requests")
+                    lmark = #lmock_json("GET", "/test/requests")
+                    Showcase.state = {}
+                    app().shell:show("showcase")
+                end
+            ),
+            after(
+                function()
+                    local st = Showcase.state.litres
+                    return st and st.info and not st.info.cached and not st.busy
+                end,
+                30,
+                "no showcase",
+                function()
+                    Showcase.actions.choose(ctx(), "yandex")
+                end
+            ),
+            after(function()
+                local st = Showcase.state.yandex
+                return st and st.info and not st.info.cached and not st.busy
+            end, 30, "no Yandex showcase", function() end),
+            search_for("сад", function(d)
+                tap_text("Автор · 14 произведений")
+                after(list_loaded, 30, "no series", function()
+                    app().shell:pop()
+                    tap_text("Вишнёвый сад и другие пьесы")
+                end)(function(ok, err)
+                    if not ok then
+                        return d(ok, err)
+                    end
+                    after(card_loaded, 30, "no card", function()
+                        app().shell:pop()
+                        tap_text("Яндекс Книги ›")
+                    end)(d)
+                end)
+            end),
+            after(list_loaded, 30, "no list", function()
+                app().shell:pop()
+                tap_text("Литрес · 3 ›")
+            end),
+            after(list_loaded, 30, "no LitRes list", function()
+                app().shell:pop()
+                tap_text("Садовник")
+            end),
+            after(card_loaded, 30, "no LitRes card", function()
+                app().shell:pop()
+                local w = writes_since(ymark, lmark)
+                check(#w == 0, "writes: " .. table.concat(w, "; "))
+            end),
+        })(done)
+    end,
+}
+
 -- The session ends: one quiet sign-in with the saved password. The password changed: expired.
 scenarios[#scenarios + 1] = {
     name = "litres_session_ends",
@@ -3120,13 +3790,23 @@ local function run(i)
         return finish()
     end
     log("scenario", s.name)
-    s.run(function(ok, err)
+    local reported = false
+    local function report(ok, err)
+        if reported then
+            return
+        end
+        reported = true
         results[#results + 1] = { name = s.name, ok = ok, err = not ok and tostring(err) or nil }
         log(s.name, ok and "ok" or ("FAIL " .. tostring(err)))
         UIManager:nextTick(function()
             run(i + 1)
         end)
-    end)
+    end
+    -- A scenario that fails before its first wait is a failure, not the end of the run.
+    local fine, err = pcall(s.run, report)
+    if not fine then
+        report(false, err)
+    end
 end
 
 function Test:init()

@@ -61,7 +61,7 @@ function Access.short(book, app)
         return "Недоступно"
     end
     local pct = book.progress and book.progress.percent
-    return pct and (pct .. "%") or ""
+    return (pct and pct > 0) and (pct .. "%") or ""
 end
 
 -- A book that cannot be opened: not to be had and not here.
