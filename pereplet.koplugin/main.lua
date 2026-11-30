@@ -27,6 +27,8 @@ local Http = require("pereplet.infra.http")
 local HttpKo = require("pereplet.infra.http_ko")
 local Launcher = require("pereplet.platform.launcher")
 local PlatformSleep = require("pereplet.platform.sleep")
+local Radio = require("pereplet.platform.radio")
+local Shade = require("pereplet.ui.shade")
 local NetworkMgr = require("ui/network/manager")
 local Notification = require("ui/widget/notification")
 local Updater = require("pereplet.platform.updater")
@@ -193,6 +195,27 @@ local function add_sleep(app)
     })
 end
 
+-- The shade (a swipe down anywhere in the app): «Синхр.» and «Все настройки» do this.
+local function add_shade(app)
+    Shade.install(app, {
+        sync = function()
+            app.library:refresh({ force = true })
+            app.sync:send_all()
+            if app.reading_sync then
+                app.reading_sync:check()
+            end
+        end,
+        settings = function()
+            local view = app.reading_view
+            if view and view.ui and UIManager:isWidgetShown(view.ui) then
+                view:show_settings()
+            elseif app.shell then
+                app.shell:show("settings")
+            end
+        end,
+    }, Radio.new())
+end
+
 -- The book a reading session is of: from the library (its cover URLs), else what the book
 -- itself knows.
 local function book_of(app, session)
@@ -217,6 +240,7 @@ function Pereplet:init()
         app:start()
         if AppMode.enabled() then
             add_sleep(app)
+            add_shade(app)
         end
         local ext = os.getenv("PEREPLET_DIR")
         if AppMode.enabled() and ext then

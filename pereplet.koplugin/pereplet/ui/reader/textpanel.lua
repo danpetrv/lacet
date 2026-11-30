@@ -11,8 +11,6 @@ local FrameContainer = require("ui/widget/container/framecontainer")
 local Geom = require("ui/geometry")
 local GestureRange = require("ui/gesturerange")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
-local HorizontalSpan = require("ui/widget/horizontalspan")
-local ImageWidget = require("ui/widget/imagewidget")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local LeftContainer = require("ui/widget/container/leftcontainer")
 local LineWidget = require("ui/widget/linewidget")
@@ -24,11 +22,9 @@ local WidgetContainer = require("ui/widget/container/widgetcontainer")
 
 local Base = require("pereplet.ui.kit.base")
 local Fonts = require("pereplet.core.fonts")
+local Light = require("pereplet.ui.kit.light")
 local Sheet = require("pereplet.ui.kit.sheet")
-local Slider = require("pereplet.ui.kit.slider")
 local Style = require("pereplet.reader.style")
-
-local ICONS = (debug.getinfo(1, "S").source:match("^@(.*)/ui/reader/[^/]*$") or ".") .. "/icons"
 
 local TextPanel = InputContainer:extend({
     name = "PerepletTextPanel",
@@ -75,15 +71,6 @@ function Halves:onTapHalf(_, ges)
     return true
 end
 
-local function icon(name, side)
-    return ImageWidget:new({
-        file = ICONS .. "/" .. name .. ".svg",
-        width = side,
-        height = side,
-        alpha = true,
-    })
-end
-
 function TextPanel:init()
     local screen = Device.screen
     self.dimen = Geom:new({ x = 0, y = 0, w = screen:getWidth(), h = screen:getHeight() })
@@ -103,25 +90,6 @@ end
 
 function TextPanel:ui()
     return self.view.ui
-end
-
--- A slider between two icons (the light, its warmth).
-function TextPanel:light_row(inner, low, high, ratio, set)
-    local side = Base.px(30)
-    local gap = Base.px(14)
-    return HorizontalGroup:new({
-        align = "center",
-        icon(low, side),
-        HorizontalSpan:new({ width = gap }),
-        Slider:new({
-            width = inner - 2 * side - 2 * gap,
-            ratio = ratio,
-            show_parent = self,
-            on_commit = set,
-        }),
-        HorizontalSpan:new({ width = gap }),
-        icon(high, side),
-    })
 end
 
 function TextPanel:font_column(col)
@@ -234,32 +202,12 @@ end
 function TextPanel:main_page(inner)
     local ui = self:ui()
     local page = VerticalGroup:new({ align = "center" })
-    local powerd = Device:getPowerDevice()
     self.light_shown = Device:hasFrontlight() and true or false
     self.warmth_shown = Device:hasNaturalLight() and true or false
-    if self.light_shown then
+    local light = Light.rows(inner, self)
+    if light then
         page[#page + 1] = Base.gap(Base.px(12))
-        page[#page + 1] = self:light_row(
-            inner,
-            "sun-dim",
-            "sun",
-            powerd:frontlightIntensity() / powerd.fl_max,
-            function(r)
-                powerd:setIntensity(math.floor(r * powerd.fl_max + 0.5))
-            end
-        )
-    end
-    if self.warmth_shown then
-        page[#page + 1] = Base.gap(Base.px(8))
-        page[#page + 1] = self:light_row(
-            inner,
-            "snowflake",
-            "flame",
-            powerd:frontlightWarmth() / 100,
-            function(r)
-                powerd:setWarmth(math.floor(r * 100 + 0.5))
-            end
-        )
+        page[#page + 1] = light
     end
     local col = math.floor(inner / 2)
     page[#page + 1] = Base.gap(Base.px(20))
