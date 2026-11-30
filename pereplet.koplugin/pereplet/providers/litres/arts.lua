@@ -79,7 +79,8 @@ function Arts.to_book(a, opts)
     end
     local id = tostring(a.id)
     local how, reason = access(a, opts.active == true)
-    if opts.catalog and how == "unavailable" then
+    -- Found, or deferred to buy later: what is not to be had now can only be bought.
+    if (opts.catalog or opts.shelf == "want") and how == "unavailable" then
         how, reason = "purchase_only", nil
     end
     local extra = {

@@ -1,7 +1,7 @@
 -- «Витрины»: «Яндекс Книги | Литрес» at the top (only the signed-in ones; with one, no switch),
 -- the choice kept; the service's sections, each a heading with «›» (its whole list) and a row of
 -- four covers (a tap: the book's card). Without network the showcase last loaded is shown, said
--- to be not fresh; it is loaded again when the network comes back.
+-- to be not fresh; app/catalog loads it again when the network comes back or it gets old.
 local FrameContainer = require("ui/widget/container/framecontainer")
 local Geom = require("ui/geometry")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
@@ -21,8 +21,6 @@ local CACHED = "Показана сохранённая витрина"
 local Showcase = {
     title = "Витрины",
     listens = { showcase_changed = true, cover_ready = true, account_changed = true, library_changed = true },
-    -- provider id -> { res, info, busy, stale }
-    state = {},
     page = 1,
 }
 
@@ -52,42 +50,6 @@ function Showcase.actions.choose(ctx, id)
     end
     Showcase.page = 1
     ctx.shell:refresh()
-end
-
-function Showcase.load(ctx, id)
-    local st = Showcase.state[id] or {}
-    Showcase.state[id] = st
-    if st.busy then
-        return
-    end
-    st.busy, st.stale = true, false
-    -- The kept showcase comes at once, inside the build that asked: no repaint for it.
-    local now = true
-    ctx.app.catalog:showcase(id, function(res, info)
-        st.res, st.info = res, info
-        if not info.cached or info.err then
-            st.busy = false
-        end
-        if not now then
-            ctx.shell:refresh()
-        end
-    end)
-    now = false
-end
-
-local function watch_network(ctx)
-    if Showcase.watching == ctx.app then
-        return
-    end
-    Showcase.watching = ctx.app
-    -- The network is back: what failed to load is loaded again when next shown.
-    ctx.app.events:on("network", function()
-        for _, st in pairs(Showcase.state) do
-            if st.info and st.info.err then
-                st.stale = true
-            end
-        end
-    end)
 end
 
 local function switch(ctx, connected, current, width)
@@ -168,7 +130,6 @@ end
 
 function Showcase.build(ctx, width, height)
     local app = ctx.app
-    watch_network(ctx)
     local body = VerticalGroup:new({
         align = "left",
         FrameContainer:new({
@@ -190,11 +151,7 @@ function Showcase.build(ctx, width, height)
     if #connected > 1 then
         body[#body + 1] = switch(ctx, connected, p, width)
     end
-    local st = Showcase.state[p.id]
-    if not st or (st.stale and not st.busy) then
-        Showcase.load(ctx, p.id)
-        st = Showcase.state[p.id]
-    end
+    local st = app.catalog:showcase_view(p.id)
     local res, info = st.res, st.info or {}
     if not res then
         body[#body + 1] = say(

@@ -52,46 +52,60 @@ describe("LitRes catalog: search", function()
     it("test_search_readable_only: the subscription's text books, its total", function()
         local c = make({
             [SUB] = { 200, fixtures.read("litres/search-sub.json") },
-            [ALL:gsub("limit=20", "limit=1")] = { 200, fixtures.read("litres/search-all.json") },
+            [ALL] = { 200, fixtures.read("litres/search-all.json") },
         })
         local res = assert(c:search("сад"))
-        expect(ids(res.items)):to_equal({ "9101:subscription", "9103:subscription" })
-        expect(res.total):to_be(3)
+        -- what is bought comes too, from the unfiltered search that counts the rest
+        expect(ids(res.items)):to_equal({ "9004:owned", "9101:subscription", "9103:subscription" })
+        expect(res.total):to_be(4)
         expect(res.next):to_be_nil()
-        expect(res.items[1].in_library):to_be(false)
-        expect(res.items[1].authors):to_equal({ { name = "Мария Садова" } })
-        expect(res.items[1].cover.url):to_be("https://cdn.example/pub/c/cover_415/9101.jpg")
+        expect(res.items[2].in_library):to_be(false)
+        expect(res.items[2].authors):to_equal({ { name = "Мария Садова" } })
+        expect(res.items[2].cover.url):to_be("https://cdn.example/pub/c/cover_415/9101.jpg")
     end)
 
     it("test_search_others_count: all text books less the subscription's", function()
         local c, http = make({
             [SUB] = { 200, fixtures.read("litres/search-sub.json") },
-            [ALL:gsub("limit=20", "limit=1")] = { 200, fixtures.read("litres/search-all.json") },
+            [ALL] = { 200, fixtures.read("litres/search-all.json") },
         })
         local res = assert(c:search("сад"))
-        expect(res.others):to_be(4)
+        expect(res.others):to_be(3) -- 7 text books, 3 of the subscription, 1 bought
         expect(#http.calls):to_be(3) -- users/me, the search, the count
+    end)
+
+    it("the count failed: «Ещё» without a number, not «Ничего не нашлось»", function()
+        local c = make({
+            [SUB] = { 200, fixtures.read("litres/search-empty.json") },
+            [ALL] = { 503, "" },
+        })
+        local res = assert(c:search("сад"))
+        expect(#res.items):to_be(0)
+        expect(res.others):to_be(true)
     end)
 
     it("no others: nil", function()
         local c = make({
             [SUB] = { 200, fixtures.read("litres/search-sub.json") },
-            [ALL:gsub("limit=20", "limit=1")] = { 200, fixtures.read("litres/search-sub.json") },
+            [ALL] = { 200, fixtures.read("litres/search-sub.json") },
         })
         expect(assert(c:search("сад")).others):to_be_nil()
     end)
 
-    it("the purchase-only list: what the subscription does not give, a bought one readable", function()
-        local c = make({ [ALL] = { 200, fixtures.read("litres/search-all.json") } })
-        local res = assert(c:search("сад", "purchase_only"))
-        expect(ids(res.items)):to_equal({ "9105:purchase_only", "9106:purchase_only", "9004:owned" })
-    end)
+    it(
+        "the purchase-only list: what the subscription does not give, the bought ones are in the readable block",
+        function()
+            local c = make({ [ALL] = { 200, fixtures.read("litres/search-all.json") } })
+            local res = assert(c:search("сад", "purchase_only"))
+            expect(ids(res.items)):to_equal({ "9105:purchase_only", "9106:purchase_only" })
+        end
+    )
 
     it("pages by next_offset", function()
         local page1 = fixtures.read("litres/search-sub.json"):gsub('"next_offset": null', '"next_offset": 20')
         local c, http = make({
             [SUB] = { 200, page1 },
-            [ALL:gsub("limit=20", "limit=1")] = { 200, fixtures.read("litres/search-all.json") },
+            [ALL] = { 200, fixtures.read("litres/search-all.json") },
             [SUB:gsub("offset=0", "offset=20")] = { 200, fixtures.read("litres/search-empty.json") },
         })
         local first = assert(c:search("сад"))
@@ -106,7 +120,7 @@ describe("LitRes catalog: search", function()
     it("nothing found: no items, no total", function()
         local c = make({
             [SUB] = { 200, fixtures.read("litres/search-empty.json") },
-            [ALL:gsub("limit=20", "limit=1")] = { 200, fixtures.read("litres/search-empty.json") },
+            [ALL] = { 200, fixtures.read("litres/search-empty.json") },
         })
         local res = assert(c:search("сад"))
         expect(#res.items):to_be(0)

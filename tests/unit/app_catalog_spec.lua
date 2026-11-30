@@ -191,6 +191,47 @@ describe("app catalog: search", function()
     end)
 end)
 
+describe("app catalog: pages with nothing to show", function()
+    it("empty pages are skipped, three in a row end the list (LitRes without a subscription)", function()
+        local li = provider("litres")
+        local asked = 0
+        function li.search(_, _, cursor)
+            asked = asked + 1
+            return { items = {}, next = (cursor or 0) + 20 }
+        end
+        local catalog, _, clock = make({ li })
+        local got
+        catalog:page({ provider = "litres", kind = "search", query = "сад" }, nil, function(res)
+            got = res
+        end)
+        clock:advance(1)
+        expect(asked):to_be(3)
+        expect(#got.items):to_be(0)
+        expect(got.next):to_be_nil()
+    end)
+
+    it("an empty page before a full one is passed over in the same job", function()
+        local li = provider("litres")
+        local asked = 0
+        function li.search(_, _, cursor)
+            asked = asked + 1
+            if not cursor then
+                return { items = {}, next = 20 }
+            end
+            return { items = { book("litres", "9004", "Купленная") }, next = 40 }
+        end
+        local catalog, _, clock = make({ li })
+        local got
+        catalog:page({ provider = "litres", kind = "search", query = "сад" }, nil, function(res)
+            got = res
+        end)
+        clock:advance(1)
+        expect(asked):to_be(2)
+        expect(got.items[1].id):to_be("9004")
+        expect(got.next):to_be(40)
+    end)
+end)
+
 describe("app catalog: showcase", function()
     it("test_showcase_cache_then_network", function()
         local root = tmp.dir()
@@ -251,6 +292,69 @@ describe("app catalog: showcase", function()
         clock:advance(1)
         expect(got.res):to_be_nil()
         expect(got.info.err.kind):to_be("network")
+    end)
+end)
+
+describe("app catalog: the showcase shown", function()
+    it("loaded once, and again when six hours old", function()
+        local ya = provider("yandex")
+        local catalog, _, clock = make({ ya })
+        expect(catalog:showcase_view("yandex").busy):to_be(true)
+        clock:advance(1)
+        local v = catalog:showcase_view("yandex")
+        expect(v.res.sections[1].title):to_be("Новое")
+        expect(v.busy):to_be(false)
+        catalog:showcase_view("yandex")
+        clock:advance(1)
+        expect(ya.calls.showcase):to_be(1)
+        clock:advance(6 * 3600)
+        catalog:showcase_view("yandex")
+        clock:advance(1)
+        expect(ya.calls.showcase):to_be(2)
+    end)
+
+    it("failed without network: loaded again when the network is back, not before", function()
+        local ya = provider("yandex")
+        ya.fail = Err.new("network", "no route")
+        local catalog, app, clock = make({ ya })
+        catalog:showcase_view("yandex")
+        clock:advance(1)
+        expect(catalog:showcase_view("yandex").info.err.kind):to_be("network")
+        clock:advance(1)
+        expect(ya.calls.showcase):to_be(1)
+        ya.fail = nil
+        app:on_network()
+        catalog:showcase_view("yandex")
+        clock:advance(1)
+        expect(ya.calls.showcase):to_be(2)
+        expect(catalog:showcase_view("yandex").info.err):to_be_nil()
+    end)
+
+    it("every change is said: showcase_changed", function()
+        local ya = provider("yandex")
+        local catalog, app, clock = make({ ya })
+        local said = 0
+        app.events:on("showcase_changed", function()
+            said = said + 1
+        end)
+        catalog:showcase_view("yandex")
+        clock:advance(1)
+        expect(said):to_be(1)
+    end)
+
+    it("the account changed: the showcase is forgotten; signed out, its kept copy goes too", function()
+        local ya = provider("yandex")
+        local catalog, app, clock = make({ ya })
+        catalog:showcase_view("yandex")
+        clock:advance(1)
+        app.events:emit("account_changed", "yandex")
+        catalog:showcase_view("yandex")
+        clock:advance(1)
+        expect(ya.calls.showcase):to_be(2)
+        expect(app.store:read("showcase/yandex.json") ~= nil):to_be(true)
+        ya.state = "signed_out"
+        app.events:emit("account_changed", "yandex")
+        expect(app.store:read("showcase/yandex.json")):to_be_nil()
     end)
 end)
 

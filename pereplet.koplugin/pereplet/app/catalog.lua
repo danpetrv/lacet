@@ -10,10 +10,42 @@ local Catalog = {}
 Catalog.__index = Catalog
 
 local TIMEOUT = 60 -- seconds: a page of a catalog, not a book
+local EMPTY_PAGES = 3
+local MAX_AGE = 6 * 3600 -- seconds a shown showcase stays fresh
 
--- deps: app (providers, jobs, store, events, library).
+local function cache_name(provider_id)
+    return "showcase/" .. provider_id .. ".json"
+end
+
+-- deps: app (providers, jobs, store, events, library, clock).
 function Catalog.new(deps)
-    return setmetatable({ app = deps.app, found = {}, generation = 0, last_query = nil }, Catalog)
+    local self = setmetatable({
+        app = deps.app,
+        found = {},
+        generation = 0,
+        last_query = nil,
+        views = {}, -- provider id -> the showcase shown: { res, info, busy, at, stale }
+    }, Catalog)
+    local events = self.app.events
+    -- The network is back: a showcase that failed is loaded again when next shown.
+    events:on("network", function()
+        for _, v in pairs(self.views) do
+            if v.info and v.info.err then
+                v.stale = true
+            end
+        end
+    end)
+    -- Signed in or out (maybe as someone else): the showcase of before is not this account's.
+    local function forget(id)
+        self.views[id] = nil
+        local p = id and self.app.providers:get(id)
+        if p and p.account():state() == "signed_out" then
+            self.app.store:remove(cache_name(id))
+        end
+    end
+    events:on("account_changed", forget)
+    events:on("signed_out", forget)
+    return self
 end
 
 function Catalog:run(name, fn, done)
@@ -83,24 +115,36 @@ function Catalog:page(source, cursor, cb)
             cb(nil, Err.new("invalid", "no service " .. tostring(source.provider)))
         end)
     end
-    self:run("catalog.page." .. p.id, function()
+    local function one(at)
         if kind == "search" then
-            return p.search(source.query, nil, cursor)
+            return p.search(source.query, nil, at)
         elseif kind == "purchase_only" then
-            return p.search(source.query, "purchase_only", cursor)
+            return p.search(source.query, "purchase_only", at)
         elseif kind == "section" then
-            return p.section(source.id, cursor)
+            return p.section(source.id, at)
         elseif kind == "author" then
-            return p.author_books(source.id, cursor)
+            return p.author_books(source.id, at)
         elseif kind == "series" then
-            return p.series_books(source.id, cursor)
+            return p.series_books(source.id, at)
         end
         return nil, Err.new("invalid", "list kind " .. tostring(kind))
+    end
+    -- A page with nothing to show (all audio, or nothing bought on it) is passed over in the same
+    -- job; EMPTY_PAGES of them in a row end the list: the service is not combed to its end.
+    self:run("catalog.page." .. p.id, function()
+        local at = cursor
+        for _ = 1, EMPTY_PAGES do
+            local res, err = one(at)
+            if not res then
+                return nil, err
+            end
+            if #(res.items or {}) > 0 or res.next == nil then
+                return res
+            end
+            at = res.next
+        end
+        return { items = {} }
     end, cb)
-end
-
-local function cache_name(provider_id)
-    return "showcase/" .. provider_id .. ".json"
 end
 
 -- cb(res, info): first with the kept showcase (info.cached = true), if there is one; then with
@@ -129,6 +173,39 @@ function Catalog:showcase(provider_id, cb)
         cb(fresh, { cached = false })
         self.app.events:emit("showcase_changed", provider_id)
     end)
+end
+
+-- The showcase a screen shows: { res, info = { cached, err }, busy }. It is loaded the first
+-- time, again when it is MAX_AGE old (KOReader runs for days), and again after a failure once the
+-- network is back. Every change is said with "showcase_changed".
+function Catalog:showcase_view(provider_id)
+    local v = self.views[provider_id]
+    local now = self.app.clock:now()
+    if v and (v.busy or not (v.stale or (v.at and now - v.at >= MAX_AGE))) then
+        return v
+    end
+    v = v or {}
+    self.views[provider_id] = v
+    v.busy, v.stale = true, false
+    local sync = true
+    self:showcase(provider_id, function(res, info)
+        if v ~= self.views[provider_id] then
+            return -- forgotten meanwhile (the account changed)
+        end
+        v.res, v.info = res or v.res, info
+        if not info.cached or info.err then
+            v.busy = false
+            v.at = self.app.clock:now()
+        end
+        if not sync and info.err then
+            self.app.events:emit("showcase_changed", provider_id)
+        end
+    end)
+    sync = false
+    if not (self.app.providers:get(provider_id) or {}).showcase then
+        v.busy = false
+    end
+    return v
 end
 
 -- cb(details, err): a book's card (core/provider.lua, Details).

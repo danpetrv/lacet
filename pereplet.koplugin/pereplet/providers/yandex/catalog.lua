@@ -330,8 +330,16 @@ function YCatalog.new(deps)
         return book
     end
 
-    -- «Хочу прочитать»: a card in the "pending" state.
+    -- «Хочу прочитать»: a card in the "pending" state. A book Yandex has a card for already is
+    -- left as it is: a second POST could reset its state and progress.
     function c:want(id)
+        local d, derr = c:book(id)
+        if not d then
+            return nil, derr
+        end
+        if d.card then
+            return true
+        end
         local data, err = add_card(id)
         if not data then
             return nil, err

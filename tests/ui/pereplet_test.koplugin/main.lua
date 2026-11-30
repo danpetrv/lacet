@@ -3091,10 +3091,10 @@ scenarios[#scenarios + 1] = {
                 "Вишнёвый сад и другие пьесы",
                 "Антон Чехов",
                 "Автор · 14 произведений",
-                "Литрес · 3 ›",
+                "Литрес · 4 ›",
                 "Сад сквозь стекло",
-                "Садовник",
-                "Ещё 4 — только покупка ›",
+                "Купленная книга",
+                "Ещё 3 — только покупка ›",
             }) do
                 check(shows(want), "no «" .. want .. "»: " .. s)
             end
@@ -3102,7 +3102,7 @@ scenarios[#scenarios + 1] = {
             check(not shows("Сад. Сериал"), "more than three of Yandex: " .. s)
             -- all of it above the tabs
             local tabs = app().shell.tabbar.dimen
-            local more = tappable(app().shell[1], "Ещё 4 — только покупка ›")
+            local more = tappable(app().shell[1], "Ещё 3 — только покупка ›")
             local H = require("device").screen:getHeight()
             local bottom = more.dimen and (more.dimen.y + more.dimen.h)
             check(
@@ -3135,7 +3135,7 @@ scenarios[#scenarios + 1] = {
 scenarios[#scenarios + 1] = {
     name = "search_purchase_only",
     run = function(done)
-        tap_text("Ещё 4 — только покупка ›")
+        tap_text("Ещё 3 — только покупка ›")
         steps({
             after(list_loaded, 30, "the purchase-only list never loaded", function()
                 local top = app().shell:top()
@@ -3144,7 +3144,7 @@ scenarios[#scenarios + 1] = {
                     ids[#ids + 1] = b.id .. ":" .. b.access
                 end
                 check(
-                    table.concat(ids, ",") == "9105:purchase_only,9106:purchase_only,9004:owned",
+                    table.concat(ids, ",") == "9105:purchase_only,9106:purchase_only",
                     table.concat(ids, ",")
                 )
                 check(
@@ -3426,7 +3426,7 @@ scenarios[#scenarios + 1] = {
         steps({
             after(
                 function()
-                    local st = Showcase.state.yandex
+                    local st = app().catalog.views.yandex
                     return st and st.res and not st.busy and not app().shell.refresh_pending
                 end,
                 30,
@@ -3441,7 +3441,7 @@ scenarios[#scenarios + 1] = {
                         check(shows(want), "no «" .. want .. "»: " .. on_screen())
                     end
                     local titles = {}
-                    for _, sec in ipairs(Showcase.state.yandex.res.sections) do
+                    for _, sec in ipairs(app().catalog.views.yandex.res.sections) do
                         titles[#titles + 1] = sec.title
                     end
                     check(
@@ -3458,7 +3458,7 @@ scenarios[#scenarios + 1] = {
             ),
             after(
                 function()
-                    local st = Showcase.state.litres
+                    local st = app().catalog.views.litres
                     return st and st.res and not st.busy and not app().shell.refresh_pending
                 end,
                 30,
@@ -3467,7 +3467,7 @@ scenarios[#scenarios + 1] = {
                     UIManager:forceRePaint()
                     check(shows("Рекомендуем вам ›"), on_screen())
                     local titles = {}
-                    for _, sec in ipairs(Showcase.state.litres.res.sections) do
+                    for _, sec in ipairs(app().catalog.views.litres.res.sections) do
                         titles[#titles + 1] = sec.title
                     end
                     check(
@@ -3495,12 +3495,12 @@ scenarios[#scenarios + 1] = {
     name = "showcase_offline",
     run = function(done)
         lmock("POST", "/test/down")
-        Showcase.state = {}
+        app().catalog.views = {}
         app().shell:show("showcase")
         steps({
             after(
                 function()
-                    local st = Showcase.state.litres
+                    local st = app().catalog.views.litres
                     return st and st.info and st.info.err and not app().shell.refresh_pending
                 end,
                 30,
@@ -3523,7 +3523,7 @@ scenarios[#scenarios + 1] = {
             ),
             after(
                 function()
-                    local st = Showcase.state.litres
+                    local st = app().catalog.views.litres
                     return st and st.info and not st.info.cached and not app().shell.refresh_pending
                 end,
                 30,
@@ -3547,11 +3547,11 @@ scenarios[#scenarios + 1] = {
     name = "showcase_litres_no_subscription",
     run = function(done)
         lmock("POST", "/test/subscription?active=0")
-        Showcase.state.litres = nil
+        app().catalog.views.litres = nil
         app().shell:show("showcase")
         after(
             function()
-                local st = Showcase.state.litres
+                local st = app().catalog.views.litres
                 return st
                     and st.info
                     and not st.info.cached
@@ -3578,8 +3578,67 @@ scenarios[#scenarios + 1] = {
             end
         )(function(ok, err)
             lmock("POST", "/test/subscription?active=1")
-            Showcase.state.litres = nil
+            app().catalog.views.litres = nil
             done(ok, err)
+        end)
+    end,
+}
+
+-- What a card offers, decided on what is known (no network): a book of the library Yandex no
+-- longer gives is not «Продолжить»; a book Yandex has a card for is not «Хочу прочитать».
+quick("card_offers_only_what_works", function()
+    local Card = require("pereplet.ui.screens.card")
+    local function texts_of(screen)
+        local list, why = Card.actions(ctx(), screen)
+        local out = {}
+        for _, a in ipairs(list or {}) do
+            out[#out + 1] = a.text
+        end
+        return table.concat(out, "|"), why
+    end
+    local found = assert(require("pereplet.core.book").new({
+        provider = "yandex",
+        id = "book-77",
+        title = "Есть у Яндекса",
+        in_library = true,
+    }))
+    local list = texts_of({ book = found, details = { book = found, readable = true, authors = {} } })
+    check(list == "Читать", "a book Yandex has a card for: " .. list)
+    local mine = library_book("book-09")
+    check(mine and not app().books:whole(mine.ref), "book-09 is not a library book that is not here whole")
+    local why
+    list, why = texts_of({ book = mine, details = { book = mine, readable = false, authors = {} } })
+    check(
+        list == "" and why == "Недоступна по вашей подписке",
+        "unreadable library book: " .. list
+    )
+end)
+
+-- Signed in again (maybe as someone else): the showcase is not the one of before.
+scenarios[#scenarios + 1] = {
+    name = "showcase_after_account_change",
+    run = function(done)
+        local function asked()
+            local n = 0
+            for _, r in ipairs(lmock_json("GET", "/test/requests")) do
+                n = n + (r.path:find("^/api/arts/personal%-recommendations") and 1 or 0)
+            end
+            return n
+        end
+        Showcase.actions.choose(ctx(), "litres")
+        app().shell:show("showcase")
+        local before
+        later(2, function()
+            before = asked()
+            app().events:emit("account_changed", "litres")
+            app().shell:show("showcase")
+        end)(function(ok, err)
+            if not ok then
+                return done(ok, err)
+            end
+            after(function()
+                return asked() > before
+            end, 15, "the showcase was not loaded again", function() end)(done)
         end)
     end,
 }
@@ -3600,13 +3659,13 @@ scenarios[#scenarios + 1] = {
                 function()
                     ymark = #mock_json("GET", "/test/requests")
                     lmark = #lmock_json("GET", "/test/requests")
-                    Showcase.state = {}
+                    app().catalog.views = {}
                     app().shell:show("showcase")
                 end
             ),
             after(
                 function()
-                    local st = Showcase.state.litres
+                    local st = app().catalog.views.litres
                     return st and st.info and not st.info.cached and not st.busy
                 end,
                 30,
@@ -3616,7 +3675,7 @@ scenarios[#scenarios + 1] = {
                 end
             ),
             after(function()
-                local st = Showcase.state.yandex
+                local st = app().catalog.views.yandex
                 return st and st.info and not st.info.cached and not st.busy
             end, 30, "no Yandex showcase", function() end),
             search_for("сад", function(d)
@@ -3636,11 +3695,11 @@ scenarios[#scenarios + 1] = {
             end),
             after(list_loaded, 30, "no list", function()
                 app().shell:pop()
-                tap_text("Литрес · 3 ›")
+                tap_text("Литрес · 4 ›")
             end),
             after(list_loaded, 30, "no LitRes list", function()
                 app().shell:pop()
-                tap_text("Садовник")
+                tap_text("Сад сквозь стекло")
             end),
             after(card_loaded, 30, "no LitRes card", function()
                 app().shell:pop()

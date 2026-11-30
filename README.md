@@ -98,11 +98,12 @@ read here yet («Сериалы — в следующих версиях»). Lit
 subscription or bought; what only a purchase gives is behind «Ещё N — только покупка ›», pale and
 without «Читать». Without network the block says «Нет сети».
 
-«Витрины» shows the showcase of one service at a time, with «Яндекс Книги | Литрес» at the top
-to switch (the choice is kept). Each section is a row of covers; «›» opens all of it. LitRes has
-«Рекомендуем вам», «Новинки по подписке» and «Популярное по подписке»; once the subscription is
-over, the last two give way to «Подписка Литреса закончилась». Without network the showcase loaded last is
-shown, marked «Показана сохранённая витрина».
+«Витрины» shows the showcase of one service at a time, with «Яндекс Книги | Литрес» at the top to
+switch (the choice is kept). Each section is a row of covers; «›» opens all of it (at Yandex, as
+much of it as its showcase gives). LitRes has «Рекомендуем вам», «Новинки по подписке» and
+«Популярное по подписке»; once the subscription is over, the last two give way to «Подписка
+Литреса закончилась». Without network the showcase loaded last is shown, marked «Показана
+сохранённая витрина».
 
 A tap on a found book opens its card: the cover, the annotation, the author and the series as
 links, and the buttons. «Читать» opens the book and puts it in the library on the Kindle at once

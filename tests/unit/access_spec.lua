@@ -98,3 +98,130 @@ describe("How a book is had", function()
         expect(Access.short(litres({ progress = { percent = 0 } }), app())):to_be("")
     end)
 end)
+
+describe("What a book's card offers", function()
+    local function yandex(extra)
+        local b = { ref = "yandex:1", provider = "yandex", id = "1", access = "subscription", extra = {} }
+        for k, v in pairs(extra or {}) do
+            b[k] = v
+        end
+        return b
+    end
+    local function details(book, extra)
+        local d = { book = book, readable = true, authors = {} }
+        for k, v in pairs(extra or {}) do
+            d[k] = v
+        end
+        return d
+    end
+
+    it("a book in the library: «Продолжить · N%»", function()
+        local here = yandex({ progress = { percent = 42 } })
+        local c = Access.card({
+            book = here,
+            here = here,
+            details = details(yandex()),
+            app = app(),
+            can_want = true,
+        })
+        expect(c.continue):to_be("Продолжить · 42%")
+        expect(c.read):to_be(false)
+        expect(c.want):to_be(false)
+    end)
+
+    it(
+        "a book of «хочу прочитать» never begun: «Читать», it opens from the library",
+        function()
+            local here = yandex({ shelf_state = "want", progress = { percent = 0 } })
+            local c = Access.card({
+                book = here,
+                here = here,
+                details = details(yandex()),
+                app = app(),
+                can_want = true,
+            })
+            expect(c.continue):to_be("Читать")
+            expect(c.want):to_be(false)
+        end
+    )
+
+    it("a deferred book only a purchase gives, in the library: no «Продолжить»", function()
+        local here = litres({ access = "purchase_only", shelf_state = "want" })
+        local d = details(litres({ access = "purchase_only" }), { readable = false })
+        local c = Access.card({ book = here, here = here, details = d, app = app(false), can_want = true })
+        expect(c.continue):to_be_nil()
+        expect(c.read):to_be(false)
+        expect(c.want):to_be(false)
+    end)
+
+    it(
+        "a book of the library Yandex no longer gives: «Недоступна…», unless it is here whole",
+        function()
+            local here = yandex()
+            local d = details(yandex(), { readable = false })
+            local c =
+                Access.card({ book = here, here = here, details = d, app = app(false), can_want = true })
+            expect(c.continue):to_be_nil()
+            expect(c.why):to_be("Недоступна по вашей подписке")
+            c = Access.card({ book = here, here = here, details = d, app = app(true), can_want = true })
+            expect(c.continue):to_be("Продолжить")
+        end
+    )
+
+    it(
+        "Yandex has a card for it already (the device lags): «Читать», no «Хочу прочитать»",
+        function()
+            local d = details(yandex({ in_library = true }))
+            local c = Access.card({ book = yandex(), details = d, app = app(), can_want = true })
+            expect(c.read):to_be(true)
+            expect(c.want):to_be(false)
+        end
+    )
+
+    it(
+        "a found book: «Читать» and «Хочу прочитать», unless deferred already or pressed",
+        function()
+            local c =
+                Access.card({ book = yandex(), details = details(yandex()), app = app(), can_want = true })
+            expect(c.read):to_be(true)
+            expect(c.want):to_be(true)
+            c = Access.card({
+                book = yandex(),
+                details = details(yandex(), { wanted = true }),
+                app = app(),
+                can_want = true,
+            })
+            expect(c.want):to_be(false)
+            c = Access.card({
+                book = yandex(),
+                details = details(yandex()),
+                app = app(),
+                can_want = true,
+                wanted = true,
+            })
+            expect(c.want):to_be(false)
+            c = Access.card({ book = yandex(), details = details(yandex()), app = app(), can_want = false })
+            expect(c.want):to_be(false)
+        end
+    )
+
+    it("not to be read: purchase only says nothing more, unreadable says why", function()
+        local c = Access.card({
+            book = litres(),
+            details = details(litres({ access = "purchase_only" }), { readable = false }),
+            app = app(),
+            can_want = true,
+        })
+        expect(c.read):to_be(false)
+        expect(c.why):to_be_nil()
+        c = Access.card({ book = yandex(), details = details(yandex(), { readable = false }), app = app() })
+        expect(c.read):to_be(false)
+        expect(c.why):to_be("Недоступна по вашей подписке")
+    end)
+
+    it("no details yet: nothing to offer, the card says it is loading", function()
+        local c = Access.card({ book = yandex(), app = app() })
+        expect(c.read):to_be(false)
+        expect(c.loading):to_be(true)
+    end)
+end)

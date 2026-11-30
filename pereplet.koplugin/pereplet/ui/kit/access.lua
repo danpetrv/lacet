@@ -95,4 +95,53 @@ function Access.note(book)
     return "Подписка закончилась: читать можно, но место не уходит на телефон"
 end
 
+local NOT_HAD = "Недоступна по вашей подписке"
+
+-- What a book's card offers. o: book (the card's), here (the same book in the device's library, or
+-- nil), details (the service's card, or nil while it comes), app, can_want (the service has
+-- «Хочу прочитать»), wanted (pressed here already).
+-- -> { continue = "Продолжить · 42%" | nil, read, want, why (a line instead of buttons) | nil,
+--      loading }. Nothing is offered that would only fail: a book of the library that cannot be
+-- read now (and is not here whole) is not «Продолжить»; a book the service has in its library
+-- already is not «Хочу прочитать» (Yandex would get a second card).
+function Access.card(o)
+    local out = { read = false, want = false }
+    local here, d, app = o.here, o.details, o.app
+    local readable = not d or d.readable
+    if here then
+        if Access.dim(here, app) then
+            if here.access ~= "purchase_only" then
+                out.why = Access.why_not(here)
+            end
+            return out
+        end
+        if readable or downloaded(here, app) then
+            local pct = here.progress and here.progress.percent
+            if pct and pct > 0 then
+                out.continue = "Продолжить · " .. pct .. "%"
+            else
+                -- «хочу прочитать», never begun: it is read, not continued
+                out.continue = here.shelf_state == "want" and "Читать" or "Продолжить"
+            end
+            return out
+        end
+        out.why = NOT_HAD
+        return out
+    end
+    if not d then
+        out.loading = true
+        return out
+    end
+    if d.book.access == "purchase_only" then
+        return out -- «только покупка» is said under the authors already
+    end
+    if not d.readable then
+        out.why = NOT_HAD
+        return out
+    end
+    out.read = true
+    out.want = o.can_want == true and not d.wanted and not d.book.in_library and not o.wanted
+    return out
+end
+
 return Access

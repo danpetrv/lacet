@@ -198,6 +198,31 @@ describe("LitRes provider", function()
         end
     )
 
+    it(
+        "a deferred book the subscription does not give is «только покупка», not «left the subscription»",
+        function()
+            local p, http = make()
+            local list = assert(json:decode(fixtures.read("litres/wishlist.json")))
+            list.payload.data[#list.payload.data + 1] = {
+                id = 9108,
+                title = "Отложенная за деньги",
+                art_type = 0,
+                my_art_status = 0,
+                is_available_with_subscription = false,
+                art_subscription_status_for_user = "no_subscription",
+                is_liked = true,
+            }
+            http.routes[API .. "/wishlist/arts?limit=50"] = { 200, assert(json:encode(list)) }
+            local by_id = {}
+            for _, b in ipairs(everything(p)) do
+                by_id[b.id] = b
+            end
+            expect(by_id["9108"].shelf_state):to_be("want")
+            expect(by_id["9108"].access):to_be("purchase_only")
+            expect(by_id["9108"].extra.reason):to_be_nil()
+        end
+    )
+
     it("the catalog: search kinds, a showcase, «Отложить»", function()
         local p = make()
         expect(p.capabilities.search_kinds):to_be(true)

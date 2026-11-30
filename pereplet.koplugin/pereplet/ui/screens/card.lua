@@ -42,45 +42,46 @@ end
 function Card.actions(ctx, screen)
     local app, book, d = ctx.app, screen.book, screen.details
     local here = app.library:find(book.ref)
-    if here then
-        local pct = here.progress and here.progress.percent
-        local text = (pct and pct > 0) and ("Продолжить · " .. pct .. "%")
-            or "Продолжить"
-        return {
-            {
-                text = text,
-                act = function()
-                    Reading.open(app, here)
-                end,
-            },
-        }
-    end
-    if not d then
+    local p = app.providers:get(book.provider)
+    local offer = Access.card({
+        book = book,
+        here = here,
+        details = d,
+        app = app,
+        can_want = p ~= nil and Provider.can(p, "add_to_library"),
+        wanted = screen.wanted,
+    })
+    if offer.loading and not here then
         return nil,
             screen.err and require("pereplet.ui.screens.list").why(screen.err) or "Загружаем…"
     end
-    if d.book.access == "purchase_only" then
-        return nil, nil -- «только покупка» is said under the authors already
+    local list = {}
+    if offer.continue then
+        list[#list + 1] = {
+            text = offer.continue,
+            act = function()
+                Reading.open(app, here)
+            end,
+        }
     end
-    if not d.readable then
-        return nil, NOT_HAD
-    end
-    local list = {
-        {
+    if offer.read then
+        list[#list + 1] = {
             text = "Читать",
             act = function()
                 screen.read(ctx)
             end,
-        },
-    }
-    local p = app.providers:get(book.provider)
-    if p and Provider.can(p, "add_to_library") and not d.wanted and not screen.wanted then
+        }
+    end
+    if offer.want then
         list[#list + 1] = {
             text = "Хочу прочитать",
             act = function()
                 screen.want(ctx)
             end,
         }
+    end
+    if #list == 0 then
+        return nil, offer.why
     end
     return list
 end

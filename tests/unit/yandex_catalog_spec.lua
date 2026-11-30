@@ -360,8 +360,18 @@ describe("Yandex catalog: «Читать» and «Хочу прочитать»",
         expect(#http.calls):to_be(1)
     end)
 
+    it("want: a book Yandex has a card for already gets no second one", function()
+        local c, http =
+            make({ [API .. "/books/book-02"] = { 200, fixtures.read("yandex/books/book-02.json") } })
+        expect(c:want("book-02")):to_be(true)
+        for _, call in ipairs(http.calls) do
+            expect(call.method):to_be("GET")
+        end
+    end)
+
     it("test_want_posts_pending", function()
         local c, http = make({
+            [API .. "/books/book-21"] = { 200, fixtures.read("yandex/books/book-21.json") },
             ["POST " .. API .. "/profile/library_cards"] = {
                 201,
                 json:encode({

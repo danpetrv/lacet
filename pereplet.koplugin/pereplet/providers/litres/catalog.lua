@@ -121,8 +121,8 @@ function LCatalog.new(deps)
             local b = type(found) == "table" and book(found.instance, on)
             local keep
             if b and kind == "purchase_only" then
-                -- Without the subscription a bought book is in the readable block already.
-                keep = b.access == "purchase_only" or (on and b.access == "owned")
+                -- A bought book is in the readable block.
+                keep = b.access == "purchase_only"
             elseif b then
                 keep = readable(b)
             end
@@ -142,12 +142,29 @@ function LCatalog.new(deps)
             res.others = (all or 0) > #items and true or nil
             return res
         end
-        res.total = all
-        -- How many more only buying gives: everything less the subscription's.
-        local whole = client:get(search_path(query, 0, false, 1))
+        -- The unfiltered search: the bought books the filter leaves out (they go first), and how
+        -- many more only buying gives: everything less the subscription's and the bought.
+        local whole = client:get(search_path(query, 0, false))
+        local bought = {}
+        local have = {}
+        for _, b in ipairs(items) do
+            have[b.id] = true
+        end
+        for _, found in ipairs(whole and type(whole.data) == "table" and whole.data or {}) do
+            local b = type(found) == "table" and book(found.instance, on)
+            if b and b.access == "owned" and not have[b.id] then
+                bought[#bought + 1] = b
+            end
+        end
+        for i = #bought, 1, -1 do
+            table.insert(items, 1, bought[i])
+        end
+        res.total = all and (all + #bought) or nil
         local more = whole and text_books(whole)
-        if more and all and more > all then
-            res.others = more - all
+        if more and all and more > all + #bought then
+            res.others = more - all - #bought
+        elseif not whole then
+            res.others = true -- not counted: there may be some
         end
         return res
     end
