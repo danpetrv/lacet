@@ -1,58 +1,79 @@
+![pereplet](assets/banner.png)
+
 # Pereplet
 
+**English** · [Русский](README.ru.md)
+
 **Pereplet** («Переплёт», "binding") is a reading app for jailbroken Kindles, built on
-[KOReader](https://koreader.rocks). It brings books from several Russian book services —
+[KOReader](https://koreader.rocks). It brings books from Russian book services —
 Yandex Books (Яндекс Книги) and LitRes (Литрес) — into one library. You pick books where you
-are used to, in the service's phone app or on its website, and read them on the Kindle, with
-the reading position synced both ways and with search and showcases right on the device.
+are used to, in the service's phone app or on its website, and read them on the Kindle. The
+reading position goes both ways, to the very letter: put the phone down, pick up the Kindle,
+and the page is where you stopped.
 
 The app's interface is in Russian.
 
-> **Work in progress.** The app installs, updates itself over the air, signs in to Yandex Books
-> and LitRes, shows both libraries as one, opens their books for reading and keeps the reading
-> position in step with the phone; it has its own sleep screen, reading settings and a shade. The
-> rest of the plan is below.
+> **Work in progress.** It installs, updates itself over the air, signs in to Yandex Books and
+> LitRes, shows both libraries as one, opens their books and keeps the reading position in step
+> with the phone. Search, showcases and notes come next: see the [roadmap](#-roadmap).
 
-## Signing in to Yandex Books
+- [📦 Install](#-install)
+- [📚 Yandex Books](#-yandex-books)
+- [📗 LitRes](#-litres)
+- [📖 Reading](#-reading): [the reading screen](#the-reading-screen), [the place you read to](#the-place-you-read-to)
+- [🌙 Sleep, settings, the shade](#-sleep-settings-the-shade)
+- [🧭 Roadmap](#-roadmap)
+- [🔒 Privacy](#-privacy)
+- [📝 About LitRes](#-about-litres)
+- [🔨 Development](#-development)
+- [🚀 Releasing](#-releasing)
+- [📄 License](#-license)
+
+## 📦 Install
+
+You need a jailbroken Kindle with hard-float firmware (5.16.3 or newer) and
+[KUAL](https://www.mobileread.com/forums/showthread.php?t=203326). Tested on a Kindle
+Paperwhite 12 and a Kindle Basic 2024.
+
+1. Download `pereplet-kindlehf.zip` from the [latest release](../../releases/latest).
+2. Connect the Kindle to a computer and unpack the archive into the root of its drive: this
+   adds `extensions/pereplet` and `documents/pereplet.sh`.
+3. Eject the Kindle. Start the app from KUAL («Переплёт») or with the «Переплёт» shortcut among
+   your books.
+
+It ships its own copy of KOReader, so it does not interfere with an installed KOReader or other
+KOReader-based apps. Only one of them can run at a time.
+
+From then on the app updates itself: once a day, when Wi-Fi is on, it looks for a new release,
+downloads it and installs it on the next start. If a new version fails to start, the start
+after that brings the previous one back.
+
+Each service is optional: connect one, the other or both in Settings → «Аккаунт».
+
+## 📚 Yandex Books
 
 Settings → «Аккаунт» → «Яндекс Книги» → «Войти». The Kindle shows a QR code: scan it with the
 phone camera, sign in to Yandex there, and type the code Yandex shows on the phone. The session
 renews itself; if it ever ends, the library stays on screen and the settings say «Сессия
 истекла».
 
-A tap on a book opens it as soon as its first chapter has arrived; the rest downloads while you
-read, and a chapter that is still on its way says «Глава загружается…» until it comes. A book
-downloaded in full opens without Wi-Fi.
+Your Yandex books show up in the library marked «Я». A tap on a book opens it as soon as its
+first chapter has arrived; the rest downloads while you read, and a chapter that is still on its
+way says «Глава загружается…» until it comes. A book downloaded in full opens without Wi-Fi.
 
-The reading screen works as in the Yandex Books app: the left and right thirds turn pages, a tap in
-the middle (or at the top) brings up the panels — the book and the way back, the chapter with the
-pages left in it, a slider, the progress, and «Оглавление», «Заметки», «Поиск», «Текст». «Текст»
-sets the light and its warmth, the font and its size, spacing, margins, alignment, hyphenation and
-how pages turn.
-
-The place you read to goes to Yandex Books, so the phone opens the book there; read without Wi-Fi,
-it waits on the Kindle and goes when the network is back. A book opened on the Kindle for the first
-time opens where you left it on the phone. If you have read further (or back) on the phone since,
-the Kindle asks when you open the book or wake it up: «Эту книгу читали на другом устройстве. Там
-42%, здесь 17%. Перейти туда?» — «Перейти» goes to that very letter, «Остаться» keeps your place
-here and sends it to the phone.
-
-## LitRes
+## 📗 LitRes
 
 Settings → «Аккаунт» → «Литрес» → «Войти», then the email and the password of your LitRes
-account. The app keeps both on the Kindle (see Privacy): a LitRes session ends now and then, and
-the app signs in again by itself. If the password has changed meanwhile, the settings say
-«Сессия истекла» and the library stays on screen.
+account. The app keeps both on the Kindle (see [Privacy](#-privacy)): a LitRes session ends now
+and then, and the app signs in again by itself. If the password has changed meanwhile, the
+settings say «Сессия истекла» and the library stays on screen.
 
 LitRes books join the same library, marked «Л»: what you are reading, the books you bought and
-the ones you finished — text books only, no audiobooks and no PDFs. «Читаю» puts the books of
-both services in one row, the latest read first. The line under a LitRes book says how you have
-it: «17% · по подписке» or «куплена». A new book from the subscription is started on the phone
-(search comes later): opened there, it shows up on the Kindle.
+the ones you finished — text books only, no audiobooks and no PDFs. The line under a LitRes book
+says how you have it: «17% · по подписке» or «куплена». A new book from the subscription is
+started on the phone (search on the Kindle comes later): opened there, it shows up on the Kindle.
 
-A LitRes book downloads whole (an FB3 file, a few megabytes) and then opens without Wi-Fi. The
-reading position goes both ways to the very letter: where the LitRes phone app left off, the
-Kindle opens, and the other way round, with the same «Перейти туда?» as for Yandex Books. When
+A LitRes book downloads whole (an FB3 file, a few megabytes) and then opens without Wi-Fi. When
 LitRes puts out a new edition of a book, the Kindle downloads it the next time you open the book
 with Wi-Fi and opens it at the phone's place; a position from an older edition that does not fit
 the new one is taken by its percent.
@@ -63,7 +84,29 @@ the phone does not see it. A book that was not downloaded is greyed out and says
 Once the subscription is back, the place goes to the phone again by itself. Bought books are not
 affected.
 
-## Sleep, reading settings, the shade
+## 📖 Reading
+
+«Читаю» puts the books of both services in one row, the latest read first. Below it are all
+books and the finished ones.
+
+### The reading screen
+
+It works as in the Yandex Books app: the left and right thirds turn pages, a tap in the middle
+(or at the top) brings up the panels — the book and the way back, the chapter with the pages left
+in it, a slider, the progress, and «Оглавление», «Заметки», «Поиск», «Текст». «Текст» sets the
+light and its warmth, the font and its size, spacing, margins, alignment, hyphenation and how
+pages turn.
+
+### The place you read to
+
+It goes to the service, so the phone opens the book there; read without Wi-Fi, it waits on the
+Kindle and goes when the network is back. A book opened on the Kindle for the first time opens
+where you left it on the phone. If you have read further (or back) on the phone since, the Kindle
+asks when you open the book or wake it up: «Эту книгу читали на другом устройстве. Там 42%,
+здесь 17%. Перейти туда?» — «Перейти» goes to that very letter, «Остаться» keeps your place
+here and sends it to the phone.
+
+## 🌙 Sleep, settings, the shade
 
 Settings → «Сон» chooses what the Kindle shows while it sleeps: the cover of the last book opened
 («На весь экран» fills the screen and cuts what is over — top and bottom, only the bottom or
@@ -82,58 +125,39 @@ A swipe down anywhere in the app pulls down the shade: airplane mode, Wi‑Fi, t
 KOReader's own updates are off in the app: Pereplet updates itself together with the KOReader it
 was tried on.
 
-## What it will do
+## 🧭 Roadmap
 
-- One library across services: «Читаю» (reading), all books, finished, on the device, shelves.
+- One library across services: «Читаю», all books, finished, on the device, shelves.
 - Yandex Books: what the official app has — showcase, search for books, authors, series and
   shelves, your shelves, serials, notes and quotes with sync, uploading your own files.
-- LitRes: books from the subscription and bought ones, search and collections limited to the
-  subscription, reading position sync, notes later.
+- LitRes: search and collections limited to the subscription; notes and quotes.
 - A service can stay unconnected: without a LitRes sign-in nothing of LitRes shows, and the
   other way round.
 - No audiobooks, no purchases from the app.
 
-## Requirements
-
-A jailbroken Kindle with hard-float firmware (5.16.3 or newer) and
-[KUAL](https://www.mobileread.com/forums/showthread.php?t=203326). Tested on a Kindle
-Paperwhite 12 and a Kindle Basic 2024.
-
-## Install
-
-1. Download `pereplet-kindlehf.zip` from the [latest release](../../releases/latest).
-2. Connect the Kindle to a computer and unpack the archive into the root of its drive: this
-   adds `extensions/pereplet` and `documents/pereplet.sh`.
-3. Eject the Kindle. Start the app from KUAL («Переплёт») or with the «Переплёт» shortcut among
-   your books.
-
-It ships its own copy of KOReader, so it does not interfere with an installed KOReader or other
-KOReader-based apps. Only one of them can run at a time.
-
-From then on the app updates itself: once a day, when Wi-Fi is on, it looks for a new release,
-downloads it and installs it on the next start. If a new version fails to start, the start
-after that brings the previous one back.
-
-## Privacy
+## 🔒 Privacy
 
 Everything stays on the Kindle, in `extensions/pereplet/home`: settings, downloaded books and
-the sign-in data of the services (`pereplet/accounts.json`: the Yandex tokens). For LitRes this includes the session and the password, so
-that the app can sign in again by itself. The Kindle's drive is FAT32 and has no file
-permissions: anyone who connects the Kindle to a computer can read these files.
+the sign-in data of the services (`pereplet/accounts.json`): the Yandex tokens, and for LitRes
+the session and the password, so that the app can sign in again by itself. The Kindle's drive
+is FAT32 and has no file permissions: anyone who connects the Kindle to a computer can read
+these files. Signing out of a service removes its sign-in data.
 
-The app talks only to the book services you sign in to and to GitHub (for updates).
+The app talks only to the book services you sign in to (and the servers of their covers) and to
+GitHub, for updates.
 
-## About LitRes
+## 📝 About LitRes
 
 LitRes has no public API for third-party readers with subscription books. Pereplet uses the
 same endpoints as the LitRes website, on behalf of your account. This is unofficial: the
 service may change them or restrict the account. Use at your own risk.
 
-## Development
+## 🔨 Development
 
 The plugin is `pereplet.koplugin` (Lua 5.1 / LuaJIT), in layers: `core` (pure logic), `app`,
-`infra` (network, storage, background jobs), `ui`, `platform` (app mode, start-up, updates).
-Modules are always namespaced: `require("pereplet.<layer>.<name>")`.
+`infra` (network, storage, background jobs), `providers` (one per service), `reader`, `ui`,
+`platform` (app mode, start-up, updates). Modules are always namespaced:
+`require("pereplet.<layer>.<name>")`.
 
 ```sh
 sh scripts/bootstrap-luajit.sh                     # LuaJIT into .tools/
@@ -144,7 +168,10 @@ bun scripts/cover/make-cover.ts                    # shortcut cover (scripts/cov
 sh tests/ui/run.sh <koreader-linux>/lib/koreader /tmp/ui   # real KOReader under xvfb (needs bun)
 ```
 
-## Releasing
+The UI scenarios run against a mock of both services (`tests/mock/`), with small books of our
+own as fixtures.
+
+## 🚀 Releasing
 
 The package needs the Yandex OAuth client id: CI takes it from the `YANDEX_CLIENT_ID` secret
 (register your own app at oauth.yandex.ru for a fork). Without it `scripts/package.sh` stops,
@@ -153,13 +180,13 @@ unless `PEREPLET_ALLOW_NO_CLIENT_ID=1` (a package that cannot sign in to Yandex)
 Commit subjects follow `feat:` / `fix:` / `docs:` / `ci:` / `build:`. A release is a tag:
 
 ```sh
-git tag -a v0.2.0 -m v0.2.0 && git push origin v0.2.0
+git tag -a v0.7.0 -m v0.7.0 && git push origin v0.7.0
 ```
 
 CI runs the checks, builds `pereplet-kindlehf.zip`, the update archive and its manifest, and
 publishes a GitHub release with notes built from the commits.
 
-## License
+## 📄 License
 
 [MIT](LICENSE). Icons from [Lucide](https://lucide.dev) (ISC, see
 `pereplet.koplugin/pereplet/icons/LICENSE.lucide`); the cover uses PT Serif (SIL OFL, see
