@@ -165,4 +165,61 @@ describe("Covers", function()
         clock2:advance(1)
         expect(#h2.calls):to_be(2)
     end)
+    it("the big cover for sleep: the first URL that gives a picture, kept as .full", function()
+        local covers, http, clock = make({
+            ["https://c.test/b-original.jpeg"] = { 404, "not found" },
+            ["https://c.test/b-ipad.jpeg"] = { 200, PNG },
+            ["https://c.test/b-large.jpeg"] = { 200, JPEG },
+        })
+        local b = book("b", "https://c.test/b-large.jpeg")
+        b.cover.full =
+            { "https://c.test/b-original.jpeg", "https://c.test/b-ipad.jpeg", "https://c.test/b-large.jpeg" }
+        expect(covers:full_path(b)):to_be_nil()
+        local got, gerr
+        covers:fetch_full(b, function(path, err)
+            got, gerr = path, err
+        end)
+        clock:advance(1)
+        expect(gerr):to_be_nil()
+        expect(got:match("/yandex/b%.full%.png$") ~= nil):to_be(true)
+        expect(covers:full_path(b)):to_be(got)
+        expect(tmp.read(got)):to_be(PNG)
+        expect(#http.calls):to_be(2)
+        -- The small cover is another file.
+        expect(covers:path(b)):to_be_nil()
+    end)
+
+    it("the big cover without network: a network error and no file", function()
+        local covers, _, clock = make({})
+        local b = book("o", "https://c.test/o-large.jpeg")
+        b.cover.full = { "https://c.test/o-original.jpeg", "https://c.test/o-large.jpeg" }
+        local got, gerr = "unset", nil
+        covers:fetch_full(b, function(path, err)
+            got, gerr = path, err
+        end)
+        clock:advance(1)
+        expect(got):to_be_nil()
+        expect(gerr.kind):to_be("network")
+        expect(covers:full_path(b)):to_be_nil()
+    end)
+
+    it("the big cover is fetched once: callers wait for the same job, then it is on disk", function()
+        local covers, http, clock = make({ ["https://c.test/w-original.jpeg"] = { 200, JPEG } })
+        local b = book("w", "https://c.test/w-large.jpeg")
+        b.cover.full = { "https://c.test/w-original.jpeg" }
+        local got = {}
+        local function cb(path)
+            got[#got + 1] = path
+        end
+        covers:fetch_full(b, cb)
+        covers:fetch_full(b, cb)
+        clock:advance(1)
+        expect(#got):to_be(2)
+        expect(got[1] ~= nil and got[1] == got[2]):to_be(true)
+        expect(#http.calls):to_be(1)
+        covers:fetch_full(b, cb)
+        expect(#got):to_be(3)
+        expect(got[3]):to_be(got[1])
+        expect(#http.calls):to_be(1)
+    end)
 end)

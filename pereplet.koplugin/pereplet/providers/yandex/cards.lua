@@ -38,6 +38,37 @@ local function shelf_state(card, percent)
     return "want"
 end
 
+-- Big covers for the sleep screen, the best first. Every cover of the service has its original
+-- beside it under the same name: "-large" or "-small" becomes "-original", then "-ipad"; the
+-- given ones close the list.
+local function full_covers(large, small)
+    local list, seen = {}, {}
+    local function add(url)
+        if type(url) == "string" and not seen[url] then
+            seen[url] = true
+            list[#list + 1] = url
+        end
+    end
+    local function bigger(url)
+        if type(url) ~= "string" then
+            return
+        end
+        local stem, ext = url:match("^(.*)%-large(%.%w+)$")
+        if not stem then
+            stem, ext = url:match("^(.*)%-small(%.%w+)$")
+        end
+        if stem then
+            add(stem .. "-original" .. ext)
+            add(stem .. "-ipad" .. ext)
+        end
+    end
+    bigger(large)
+    bigger(small)
+    add(large)
+    add(small)
+    return list
+end
+
 -- Returns Book; nil for an episode of a serial (the serial stands for it); nil, Err for
 -- something that is not a card.
 function Cards.to_book(card)
@@ -53,12 +84,17 @@ function Cards.to_book(card)
         percent = math.max(0, math.min(100, math.floor(card.progress)))
     end
     local cover = type(b.cover) == "table" and (b.cover.large or b.cover.small) or nil
+    if type(cover) == "string" then
+        cover = { url = cover, full = full_covers(b.cover.large, b.cover.small) }
+    else
+        cover = nil
+    end
     return Book.new({
         provider = "yandex",
         id = b.uuid,
         title = b.title,
         authors = authors(b),
-        cover = type(cover) == "string" and { url = cover } or nil,
+        cover = cover,
         kind = b.source_type == "serial" and "serial" or "book",
         access = "subscription",
         shelf_state = shelf_state(card, percent),

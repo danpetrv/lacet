@@ -32,7 +32,7 @@ describe("Yandex cards to books", function()
         expect(b.id):to_be("book-1")
         expect(b.title):to_be("Анна Каренина")
         expect(b.authors):to_equal({ { name = "Лев Толстой", ref = "yandex:author:a1" } })
-        expect(b.cover):to_equal({ url = "https://api.bookmate.ru/assets/c-large.jpeg" })
+        expect(b.cover.url):to_be("https://api.bookmate.ru/assets/c-large.jpeg")
         expect(b.kind):to_be("book")
         expect(b.access):to_be("subscription")
         expect(b.shelf_state):to_be("reading")
@@ -57,9 +57,29 @@ describe("Yandex cards to books", function()
     it("the small cover when there is no large one, none when neither", function()
         local c = card()
         c.book.cover = { small = "https://x/s.jpeg" }
-        expect(assert(Cards.to_book(c)).cover):to_equal({ url = "https://x/s.jpeg" })
+        expect(assert(Cards.to_book(c)).cover.url):to_be("https://x/s.jpeg")
         c.book.cover = nil
         expect(assert(Cards.to_book(c)).cover):to_be_nil()
+    end)
+
+    it("big covers for the sleep screen, the best first: the original beside each one", function()
+        local b = assert(Cards.to_book(card()))
+        expect(b.cover.full):to_equal({
+            "https://api.bookmate.ru/assets/c-original.jpeg",
+            "https://api.bookmate.ru/assets/c-ipad.jpeg",
+            "https://api.bookmate.ru/assets/c-large.jpeg",
+            "https://api.bookmate.ru/assets/c-small.jpeg",
+        })
+        local c = card()
+        c.book.cover = { small = "https://x/b/s-small.png" }
+        expect(assert(Cards.to_book(c)).cover.full):to_equal({
+            "https://x/b/s-original.png",
+            "https://x/b/s-ipad.png",
+            "https://x/b/s-small.png",
+        })
+        -- A name with no size in it: only what was given.
+        c.book.cover = { large = "https://x/plain.jpeg", small = "https://x/plain.jpeg" }
+        expect(assert(Cards.to_book(c)).cover.full):to_equal({ "https://x/plain.jpeg" })
     end)
 
     it("shelf states", function()

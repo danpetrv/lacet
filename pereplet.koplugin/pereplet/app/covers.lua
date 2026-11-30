@@ -22,6 +22,7 @@ function Covers.new(deps)
         queue = {},
         known = {}, -- ref -> "queued" | "loading" | "failed" | "offline"
         active = 0,
+        full_waiting = {}, -- ref -> callbacks waiting for the big cover's job
     }, Covers)
     -- Covers missed for lack of network get another chance when it is back.
     local retry = function()
@@ -44,14 +45,22 @@ function Covers:base(book)
     return self.dir .. "/" .. safe(book.provider) .. "/" .. safe(book.id)
 end
 
-function Covers:path(book)
-    local base = self:base(book)
+local function on_disk(fs, base)
     for _, ext in ipairs({ ".jpg", ".png" }) do
-        if self.fs:exists(base .. ext) then
+        if fs:exists(base .. ext) then
             return base .. ext
         end
     end
     return nil
+end
+
+function Covers:path(book)
+    return on_disk(self.fs, self:base(book))
+end
+
+-- The big cover (for the sleep screen), beside the small one: <id>.full.jpg|.png.
+function Covers:full_path(book)
+    return on_disk(self.fs, self:base(book) .. ".full")
 end
 
 local function kind_of(data)
@@ -126,6 +135,59 @@ function Covers:pump()
     while self.active < PARALLEL and #self.queue > 0 do
         self:start(table.remove(self.queue, 1))
     end
+end
+
+-- The big cover of a book, for the sleep screen: its URLs in turn, the first that gives a
+-- picture is kept. cb(path) or cb(nil, Err); one job per book, whoever asks meanwhile waits for
+-- it. Not remembered as failed: the next book opened asks again.
+function Covers:fetch_full(book, cb)
+    local have = self:full_path(book)
+    if have then
+        cb(have)
+        return
+    end
+    local waiting = self.full_waiting[book.ref]
+    if waiting then
+        waiting[#waiting + 1] = cb
+        return
+    end
+    local urls = type(book.cover) == "table" and book.cover.full
+    if type(urls) ~= "table" or #urls == 0 then
+        cb(nil, Err.new("invalid", "cover: no big one"))
+        return
+    end
+    waiting = { cb }
+    self.full_waiting[book.ref] = waiting
+    local http, fs, base = self.http, self.fs, self:base(book) .. ".full"
+    self.app.jobs:submit({
+        name = "cover.full." .. book.ref,
+        timeout = #urls * (TIMEOUT + 10),
+        fn = function()
+            local last
+            for _, url in ipairs(urls) do
+                local res, err = download(http, fs, url, base)
+                if res then
+                    return res
+                end
+                -- Without network the next URL would fail the same way.
+                if err and err.kind == "network" then
+                    return nil, err
+                end
+                last = err
+            end
+            return nil, last
+        end,
+        on_done = function(res, err)
+            self.full_waiting[book.ref] = nil
+            for _, f in ipairs(waiting) do
+                if res then
+                    f(res.file)
+                else
+                    f(nil, err)
+                end
+            end
+        end,
+    })
 end
 
 -- The covers these books need, in this order; ones on disk or already asked for are skipped.
