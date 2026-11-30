@@ -4,6 +4,7 @@
 -- opts.ctx(book): what the app knows of a book for its positions ({ extra, state, finished }).
 -- opts.position: a point in the provider's own form (an EPUB CFI by default).
 local Book = require("pereplet.core.book")
+local Catalog = require("pereplet.core.catalog")
 local Err = require("pereplet.core.err")
 local Provider = require("pereplet.core.provider")
 
@@ -43,15 +44,74 @@ return function(make_provider, opts)
         expect(pages <= 100):to_be(true)
     end)
 
-    it("search answers with books or an error value, never throws", function()
+    -- A list page: items are this provider's books or links, next is a cursor or nil.
+    local function a_page(p, res)
+        expect(type(res.items)):to_be("table")
+        for _, x in ipairs(res.items) do
+            expect(x.provider):to_be(p.id)
+            if Catalog.is_link(x) then
+                expect(x.ref):to_be(p.id .. ":" .. x.kind .. ":" .. x.id)
+            else
+                expect(x.ref):to_be(Book.ref(p.id, x.id))
+            end
+        end
+        expect(res.total == nil or type(res.total) == "number"):to_be(true)
+        expect(res.others == nil or res.others == true or type(res.others) == "number"):to_be(true)
+    end
+
+    it("search answers with books and links or an error value, never throws", function()
         local p = make_provider()
         local ok, res, err = pcall(p.search, "а")
         expect(ok):to_be(true)
         if res then
-            expect(type(res.items)):to_be("table")
+            a_page(p, res)
         else
             expect(Err.is(err)):to_be(true)
         end
+    end)
+
+    it("showcase answers with sections of books or an error value, never throws", function()
+        local p = make_provider()
+        if not Provider.can(p, "showcase") then
+            expect(p.showcase == nil or type(p.showcase) == "function"):to_be(true)
+            return
+        end
+        local ok, res, err = pcall(p.showcase)
+        expect(ok):to_be(true)
+        if not res then
+            expect(Err.is(err)):to_be(true)
+            return
+        end
+        expect(type(res.sections)):to_be("table")
+        for _, s in ipairs(res.sections) do
+            expect(type(s.id)):to_be("string")
+            expect(type(s.title)):to_be("string")
+            a_page(p, s)
+            for _, b in ipairs(s.items) do
+                expect(Catalog.is_link(b)):to_be(false)
+            end
+        end
+        expect(res.note == nil or type(res.note) == "string"):to_be(true)
+    end)
+
+    it("book answers with the card's details or an error value, never throws", function()
+        local p = make_provider()
+        local first = p.library().items[1]
+        local ok, d, err = pcall(p.book, first.id)
+        expect(ok):to_be(true)
+        if not d then
+            expect(Err.is(err)):to_be(true)
+            return
+        end
+        expect(d.book.ref):to_be(Book.ref(p.id, first.id))
+        expect(type(d.readable)):to_be("boolean")
+        expect(d.annotation == nil or type(d.annotation) == "string"):to_be(true)
+        expect(type(d.authors)):to_be("table")
+        for _, a in ipairs(d.authors) do
+            expect(type(a.id)):to_be("string")
+            expect(type(a.name)):to_be("string")
+        end
+        expect(d.series == nil or type(d.series.id) == "string"):to_be(true)
     end)
 
     if opts.positions == false then

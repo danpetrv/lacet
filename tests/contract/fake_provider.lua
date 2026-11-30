@@ -1,5 +1,7 @@
 -- A provider kept in memory: proves the contract can be met, and stands in for real ones in tests.
 local Book = require("pereplet.core.book")
+local Catalog = require("pereplet.core.catalog")
+local Err = require("pereplet.core.err")
 
 local Fake = {}
 
@@ -42,11 +44,26 @@ function Fake.new(opts)
                 items[#items + 1] = b
             end
         end
-        return { items = items }
+        items[#items + 1] =
+            assert(Catalog.link({ kind = "author", provider = id, id = "a1", title = "Автор" }))
+        return { items = items, total = #items }
+    end
+
+    function p.showcase()
+        return { sections = { { id = "all", title = "Всё", items = books } } }
     end
 
     function p.book(book_id)
-        return books[tonumber(book_id)] or nil
+        local b = books[tonumber(book_id)]
+        if not b then
+            return nil, Err.new("not_found", "fake: no book " .. tostring(book_id))
+        end
+        return {
+            book = b,
+            annotation = "О книге.",
+            authors = { { id = "a1", name = "Автор" } },
+            readable = true,
+        }
     end
 
     function p.open(book_id)
@@ -63,7 +80,7 @@ function Fake.new(opts)
         return true
     end
 
-    p.capabilities = {}
+    p.capabilities = { showcase = true }
     return p
 end
 

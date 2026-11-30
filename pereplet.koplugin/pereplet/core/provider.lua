@@ -7,8 +7,15 @@
 --                                            ("expired": the session ended by itself) and sign-in/out
 --   library(cursor, report)               -> { items = {Book}, next = cursor|nil } | nil, Err
 --                                            (report(n), optional: progress while it reads)
---   search(query, kind, cursor)           -> { items = {...}, next = cursor|nil, total = n } | nil, Err
---   book(id)                              -> Book | nil, Err
+--   search(query, kind, cursor)           -> { items = {Book|Link}, next = cursor|nil, total = n|nil,
+--                                               others = n|true|nil } | nil, Err
+--     kind: nil (what can be read) or "purchase_only" (LitRes: what only a purchase gives; the
+--     capability search_kinds says a provider has it). total: only if the service tells it.
+--     others: how many more are "purchase_only" (true: some, the number unknown).
+--     Link: an author, a series or a serial (core/catalog.lua).
+--   book(id)                              -> Details | nil, Err  (a book's card)
+--     Details = { book = Book, annotation (text, no HTML) | nil, authors = { { id, name } },
+--                 series = { id, title } | nil, readable = bool }
 --   open(id, state)                       -> BookSource (how to get the file) | nil, Err
 --
 -- A BookSource "in parts" (a book that comes file by file, built into an EPUB here):
@@ -24,6 +31,17 @@
 --     ctx, what the app knows of the book: { extra (the Book's), state (its BookSource's),
 --     finished (it is on «Прочитано»), available }. Never called for a book that is not
 --     available. Network work: inside a job.
+--
+--
+-- Optional, by capabilities (network work, inside a job):
+--   showcase(cursor)                      -> { sections = { { id, title, items = {Book} } },
+--                                               next = cursor|nil, note = text|nil }   [showcase]
+--     note: said instead of sections that are not to be had («Подписка Литреса закончилась»).
+--   section(id, cursor), author_books(id, cursor), series_books(id, cursor)
+--                                         -> { items = {Book}, next = cursor|nil } | nil, Err
+--   take(id)                              -> Book | nil, Err   «Читать»: the book as it stands in
+--                                            the service's library once taken (Yandex adds a card)
+--   want(id)                              -> true | nil, Err   «Хочу прочитать»   [add_to_library]
 --
 -- Failures are values (nil, Err), never exceptions.
 local Provider = {}
