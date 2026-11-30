@@ -2,6 +2,10 @@
 -- library.json, so the books are there at once after a start, with or without network. A
 -- refresh runs one job per service; screens hear "library_changed" and read again.
 --
+-- A book opened from search or a showcase is added here at once (add): the service may not list
+-- it until a position reaches it, and only the library's books have their positions sent. It is
+-- kept under "added" until the service lists it itself.
+--
 -- Events: library_changed(provider_id), signed_out(provider_id) (the session ended by itself),
 -- library_failed(provider_id, err) (no network, the service is down).
 local Shelves = require("pereplet.core.shelves")
@@ -68,7 +72,13 @@ function Library:load()
                     books[#books + 1] = b
                 end
             end
-            self.by_provider[id] = { books = books, at = entry.at }
+            local added = {}
+            for _, b in ipairs(type(entry.added) == "table" and entry.added or {}) do
+                if is_book(b, id) then
+                    added[#added + 1] = b
+                end
+            end
+            self.by_provider[id] = { books = books, at = entry.at, added = added }
         end
     end
 end
@@ -83,6 +93,14 @@ local function visible(p)
     return p.account():state() ~= "signed_out"
 end
 
+local function refs(books)
+    local set = {}
+    for _, b in ipairs(books or {}) do
+        set[b.ref] = true
+    end
+    return set
+end
+
 function Library:books()
     local out = {}
     for _, p in ipairs(self.app.providers:all()) do
@@ -91,9 +109,39 @@ function Library:books()
             for _, b in ipairs(entry.books) do
                 out[#out + 1] = b
             end
+            for _, b in ipairs(entry.added or {}) do
+                out[#out + 1] = b
+            end
         end
     end
     return out
+end
+
+-- A book of the library by its ref, or nil.
+function Library:find(ref)
+    for _, b in ipairs(self:books()) do
+        if b.ref == ref then
+            return b
+        end
+    end
+    return nil
+end
+
+-- A book from search or a showcase, there to be read: in the library at once.
+function Library:add(book)
+    local entry = self.by_provider[book.provider] or { books = {} }
+    entry.added = entry.added or {}
+    local have = refs(entry.books)
+    for ref in pairs(refs(entry.added)) do
+        have[ref] = true
+    end
+    if have[book.ref] then
+        return
+    end
+    entry.added[#entry.added + 1] = book
+    self.by_provider[book.provider] = entry
+    self:save()
+    self.app.events:emit("library_changed", book.provider)
 end
 
 function Library:shelves()
@@ -142,7 +190,14 @@ function Library:apply(p, generation, res, err)
     if res then
         self.errors[p.id] = nil
         self.last_ok = self.app.clock:now()
-        self.by_provider[p.id] = { books = res.items or {}, at = os.time() }
+        local listed = refs(res.items)
+        local added = {}
+        for _, b in ipairs((self.by_provider[p.id] or {}).added or {}) do
+            if not listed[b.ref] then
+                added[#added + 1] = b
+            end
+        end
+        self.by_provider[p.id] = { books = res.items or {}, at = os.time(), added = added }
         self:save()
         events:emit("library_changed", p.id)
     elseif err and err.kind == "auth" then
