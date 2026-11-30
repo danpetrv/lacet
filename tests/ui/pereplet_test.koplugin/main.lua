@@ -1238,48 +1238,45 @@ quick("settings_reading_rows", function()
 end)
 
 quick("settings_sleep_rows", function()
-    keeping(
-        {
-            "pereplet_sleep_screen",
-            "pereplet_sleep_cover_fit",
-            "pereplet_sleep_cover_crop",
-            "auto_suspend_timeout_seconds",
-        },
-        function()
-            local w = settings_window()
-            local ok, err = pcall(function()
-                G_reader_settings:saveSetting("pereplet_sleep_cover_fit", "stretch")
-                w:refresh()
-                check(settings_to("СОН", w), "no «СОН»")
-                check(
-                    not settings_to("Обрезать", w),
-                    "«Обрезать» without «На весь экран»"
-                )
-                choose(w, "Обложка", "На весь экран")
-                check(G_reader_settings:readSetting("pereplet_sleep_cover_fit") == "fill", "fit")
-                check(G_reader_settings:isFalse("screensaver_stretch_images"), "KOReader's keys not written")
-                check(
-                    settings_to("Обрезать", w),
-                    "no «Обрезать» with «На весь экран»"
-                )
-                shot("settings-sleep")
-                choose(w, "Обрезать", "Только сверху")
-                check(G_reader_settings:readSetting("pereplet_sleep_cover_crop") == "top", "crop")
-                choose(w, "Заставка", "Текущая страница")
-                check(G_reader_settings:readSetting("pereplet_sleep_screen") == "page", "screen")
-                check(G_reader_settings:readSetting("screensaver_type") == "disable", "KOReader's type")
-                choose(w, "Уходить в сон через", "5 мин")
-                check(G_reader_settings:readSetting("auto_suspend_timeout_seconds") == 300, "seconds")
-                local a = reader().autosuspend
-                if a then
-                    check(a.auto_suspend_timeout_seconds == 300, "autosuspend kept its old timeout")
-                end
-                check(settings_to("5 мин ›", w), "the row does not say 5 мин")
-            end)
-            w:close()
-            check(ok, tostring(err))
-        end
-    )
+    keeping({
+        "pereplet_sleep_screen",
+        "pereplet_sleep_cover_fit",
+        "pereplet_sleep_cover_crop",
+        "auto_suspend_timeout_seconds",
+    }, function()
+        local w = settings_window()
+        local ok, err = pcall(function()
+            G_reader_settings:saveSetting("pereplet_sleep_cover_fit", "stretch")
+            w:refresh()
+            check(settings_to("СОН", w), "no «СОН»")
+            check(
+                not settings_to("Обрезать", w),
+                "«Обрезать» without «На весь экран»"
+            )
+            choose(w, "Обложка", "На весь экран")
+            check(G_reader_settings:readSetting("pereplet_sleep_cover_fit") == "fill", "fit")
+            check(G_reader_settings:isFalse("screensaver_stretch_images"), "KOReader's keys not written")
+            check(
+                settings_to("Обрезать", w),
+                "no «Обрезать» with «На весь экран»"
+            )
+            shot("settings-sleep")
+            choose(w, "Обрезать", "Только сверху")
+            check(G_reader_settings:readSetting("pereplet_sleep_cover_crop") == "top", "crop")
+            choose(w, "Заставка", "Текущая страница")
+            check(G_reader_settings:readSetting("pereplet_sleep_screen") == "page", "screen")
+            check(G_reader_settings:readSetting("screensaver_type") == "disable", "KOReader's type")
+            choose(w, "Уходить в сон через", "5 мин")
+            check(G_reader_settings:readSetting("auto_suspend_timeout_seconds") == 300, "seconds")
+            local a = reader().autosuspend
+            if a then
+                check(a.auto_suspend_timeout_seconds == 300, "autosuspend kept its old timeout")
+            end
+            check(settings_to("5 мин ›", w), "the row does not say 5 мин")
+        end)
+        w:close()
+        check(ok, tostring(err))
+    end)
 end)
 
 -- Whether the clock in the top margin draws anything.
