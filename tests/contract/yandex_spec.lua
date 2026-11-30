@@ -149,14 +149,6 @@ describe("Yandex provider", function()
         expect(p.account():state()):to_be("expired")
     end)
 
-    it("what comes in later steps says not yet", function()
-        local p = make()
-        local res, err = p.book("book-1")
-        expect(res):to_be_nil()
-        expect(err.kind):to_be("invalid")
-        expect(select(2, p.search("а")).kind):to_be("invalid")
-    end)
-
     it("library passes the progress of its pages on", function()
         local pages = 0
         assert(make().library(nil, function()
@@ -289,5 +281,33 @@ describe("Yandex positions", function()
             "invalid"
         )
         expect(select(2, p.push_position("book-01", { percent = 1 }, CTX)).kind):to_be("invalid")
+    end)
+end)
+
+describe("Yandex provider: the catalog", function()
+    it("can show a showcase and add to the library; its search is the catalog's", function()
+        local p, _, http = make()
+        expect(p.capabilities.showcase):to_be(true)
+        expect(p.capabilities.add_to_library):to_be(true)
+        expect(p.capabilities.search_kinds):to_be_nil()
+        http.routes["POST " .. GQL] = function(req)
+            local body = assert(Json.new(codec):decode(req.body))
+            expect(body.query):to_be(fixtures.read("yandex/graphql/Search.graphql"))
+            return { status = 200, body = fixtures.read("yandex/search-1.json") }
+        end
+        local res = assert(p.search("сад"))
+        expect(res.items[1].id):to_be("book-21")
+        for _, m in ipairs({ "showcase", "author_books", "series_books", "take", "want" }) do
+            expect(type(p[m])):to_be("function")
+        end
+        expect(p.section):to_be_nil()
+    end)
+
+    it("the card of a book", function()
+        local p, _, http = make()
+        http.routes[API .. "/books/book-21"] = { 200, fixtures.read("yandex/books/book-21.json") }
+        local d = assert(p.book("book-21"))
+        expect(d.readable):to_be(true)
+        expect(d.book.ref):to_be("yandex:book-21")
     end)
 end)

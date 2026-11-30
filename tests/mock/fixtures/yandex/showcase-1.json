@@ -1,0 +1,683 @@
+{
+ "data": {
+  "showcase": {
+   "__typename": "Showcase",
+   "name": "Книги",
+   "uuid": "showcase-main",
+   "availableFilters": [],
+   "children": [],
+   "parents": [],
+   "items": {
+    "page": [
+     {
+      "__typename": "FeaturedSection",
+      "uuid": "sec-featured",
+      "name": "promo_internal",
+      "items": {
+       "cursor": "",
+       "page": [
+        {
+         "__typename": "TextBook",
+         "book": {
+          "__typename": "Book",
+          "uuid": "book-24",
+          "initUuid": "book-24",
+          "name": "Реклама",
+          "annotation": null,
+          "editorAnnotation": null,
+          "cover": {
+           "url": "https://api.bookmate.ru/assets/books-covers/24/c24-large.jpeg",
+           "ratio": 1.5,
+           "backgroundColorHex": "#ffffff",
+           "__typename": "Cover"
+          },
+          "authors": [
+           {
+            "__typename": "Person",
+            "uuid": "author-chekhov",
+            "name": "Антон Чехов",
+            "worksCount": 14,
+            "roles": [
+             "AUTHOR"
+            ],
+            "avatar": {
+             "__typename": "Cover",
+             "url": "https://api.bookmate.ru/assets/avatars/default-1.png",
+             "ratio": 1,
+             "backgroundColorHex": null
+            }
+           }
+          ]
+         },
+         "availability": {
+          "__typename": "Availability",
+          "subscriptions": {
+           "types": [
+            "BOOKMATE"
+           ]
+          },
+          "ageRestriction": null
+         },
+         "progress": {
+          "__typename": "Progress",
+          "finished": false,
+          "inLibrary": false,
+          "progress": 0,
+          "isPublic": true
+         },
+         "readersCount": 100
+        }
+       ]
+      }
+     },
+     {
+      "__typename": "SimpleSection",
+      "uuid": "sec-new",
+      "name": "Новое в подписке",
+      "items": {
+       "cursor": "",
+       "page": [
+        {
+         "__typename": "TextBook",
+         "book": {
+          "__typename": "Book",
+          "uuid": "book-21",
+          "initUuid": "book-21",
+          "name": "Вишнёвый сад и другие пьесы",
+          "annotation": null,
+          "editorAnnotation": null,
+          "cover": {
+           "url": "https://api.bookmate.ru/assets/books-covers/21/c21-large.jpeg",
+           "ratio": 1.5,
+           "backgroundColorHex": "#ffffff",
+           "__typename": "Cover"
+          },
+          "authors": [
+           {
+            "__typename": "Person",
+            "uuid": "author-chekhov",
+            "name": "Антон Чехов",
+            "worksCount": 14,
+            "roles": [
+             "AUTHOR"
+            ],
+            "avatar": {
+             "__typename": "Cover",
+             "url": "https://api.bookmate.ru/assets/avatars/default-1.png",
+             "ratio": 1,
+             "backgroundColorHex": null
+            }
+           }
+          ]
+         },
+         "availability": {
+          "__typename": "Availability",
+          "subscriptions": {
+           "types": [
+            "BOOKMATE"
+           ]
+          },
+          "ageRestriction": null
+         },
+         "progress": {
+          "__typename": "Progress",
+          "finished": false,
+          "inLibrary": false,
+          "progress": 0,
+          "isPublic": true
+         },
+         "readersCount": 100
+        },
+        {
+         "__typename": "AudioBook",
+         "book": {
+          "__typename": "Book",
+          "uuid": "audio-02",
+          "initUuid": "audio-02",
+          "name": "Аудио",
+          "annotation": null,
+          "editorAnnotation": null,
+          "cover": {
+           "url": "https://api.bookmate.ru/assets/books-covers/34/c34-large.jpeg",
+           "ratio": 1.5,
+           "backgroundColorHex": "#ffffff",
+           "__typename": "Cover"
+          },
+          "authors": [
+           {
+            "__typename": "Person",
+            "uuid": "author-chekhov",
+            "name": "Антон Чехов",
+            "worksCount": 14,
+            "roles": [
+             "AUTHOR"
+            ],
+            "avatar": {
+             "__typename": "Cover",
+             "url": "https://api.bookmate.ru/assets/avatars/default-1.png",
+             "ratio": 1,
+             "backgroundColorHex": null
+            }
+           }
+          ]
+         },
+         "availability": null,
+         "progress": null
+        },
+        {
+         "__typename": "TextBook",
+         "book": {
+          "__typename": "Book",
+          "uuid": "book-24",
+          "initUuid": "book-24",
+          "name": "Дама с собачкой",
+          "annotation": null,
+          "editorAnnotation": null,
+          "cover": {
+           "url": "https://api.bookmate.ru/assets/books-covers/24/c24-large.jpeg",
+           "ratio": 1.5,
+           "backgroundColorHex": "#ffffff",
+           "__typename": "Cover"
+          },
+          "authors": [
+           {
+            "__typename": "Person",
+            "uuid": "author-chekhov",
+            "name": "Антон Чехов",
+            "worksCount": 14,
+            "roles": [
+             "AUTHOR"
+            ],
+            "avatar": {
+             "__typename": "Cover",
+             "url": "https://api.bookmate.ru/assets/avatars/default-1.png",
+             "ratio": 1,
+             "backgroundColorHex": null
+            }
+           }
+          ]
+         },
+         "availability": {
+          "__typename": "Availability",
+          "subscriptions": {
+           "types": [
+            "BOOKMATE"
+           ]
+          },
+          "ageRestriction": null
+         },
+         "progress": {
+          "__typename": "Progress",
+          "finished": false,
+          "inLibrary": false,
+          "progress": 0,
+          "isPublic": true
+         },
+         "readersCount": 100
+        },
+        {
+         "__typename": "TextBook",
+         "book": {
+          "__typename": "Book",
+          "uuid": "book-25",
+          "initUuid": "book-25",
+          "name": "Палата № 7",
+          "annotation": null,
+          "editorAnnotation": null,
+          "cover": {
+           "url": "https://api.bookmate.ru/assets/books-covers/25/c25-large.jpeg",
+           "ratio": 1.5,
+           "backgroundColorHex": "#ffffff",
+           "__typename": "Cover"
+          },
+          "authors": [
+           {
+            "__typename": "Person",
+            "uuid": "author-chekhov",
+            "name": "Антон Чехов",
+            "worksCount": 14,
+            "roles": [
+             "AUTHOR"
+            ],
+            "avatar": {
+             "__typename": "Cover",
+             "url": "https://api.bookmate.ru/assets/avatars/default-1.png",
+             "ratio": 1,
+             "backgroundColorHex": null
+            }
+           }
+          ]
+         },
+         "availability": {
+          "__typename": "Availability",
+          "subscriptions": {
+           "types": [
+            "BOOKMATE"
+           ]
+          },
+          "ageRestriction": null
+         },
+         "progress": {
+          "__typename": "Progress",
+          "finished": false,
+          "inLibrary": false,
+          "progress": 0,
+          "isPublic": true
+         },
+         "readersCount": 100
+        },
+        {
+         "__typename": "TextBook",
+         "book": {
+          "__typename": "Book",
+          "uuid": "book-26",
+          "initUuid": "book-26",
+          "name": "Степь",
+          "annotation": null,
+          "editorAnnotation": null,
+          "cover": {
+           "url": "https://api.bookmate.ru/assets/books-covers/26/c26-large.jpeg",
+           "ratio": 1.5,
+           "backgroundColorHex": "#ffffff",
+           "__typename": "Cover"
+          },
+          "authors": [
+           {
+            "__typename": "Person",
+            "uuid": "author-chekhov",
+            "name": "Антон Чехов",
+            "worksCount": 14,
+            "roles": [
+             "AUTHOR"
+            ],
+            "avatar": {
+             "__typename": "Cover",
+             "url": "https://api.bookmate.ru/assets/avatars/default-1.png",
+             "ratio": 1,
+             "backgroundColorHex": null
+            }
+           }
+          ]
+         },
+         "availability": {
+          "__typename": "Availability",
+          "subscriptions": {
+           "types": [
+            "BOOKMATE"
+           ]
+          },
+          "ageRestriction": null
+         },
+         "progress": {
+          "__typename": "Progress",
+          "finished": false,
+          "inLibrary": false,
+          "progress": 0,
+          "isPublic": true
+         },
+         "readersCount": 100
+        },
+        {
+         "__typename": "TextBook",
+         "book": {
+          "__typename": "Book",
+          "uuid": "book-22",
+          "initUuid": "book-22",
+          "name": "Сад камней",
+          "annotation": null,
+          "editorAnnotation": null,
+          "cover": {
+           "url": "https://api.bookmate.ru/assets/books-covers/22/c22-large.jpeg",
+           "ratio": 1.5,
+           "backgroundColorHex": "#ffffff",
+           "__typename": "Cover"
+          },
+          "authors": [
+           {
+            "__typename": "Person",
+            "uuid": "author-chekhov",
+            "name": "Антон Чехов",
+            "worksCount": 14,
+            "roles": [
+             "AUTHOR"
+            ],
+            "avatar": {
+             "__typename": "Cover",
+             "url": "https://api.bookmate.ru/assets/avatars/default-1.png",
+             "ratio": 1,
+             "backgroundColorHex": null
+            }
+           }
+          ]
+         },
+         "availability": {
+          "__typename": "Availability",
+          "subscriptions": {
+           "types": [
+            "BOOKMATE"
+           ]
+          },
+          "ageRestriction": null
+         },
+         "progress": {
+          "__typename": "Progress",
+          "finished": false,
+          "inLibrary": false,
+          "progress": 0,
+          "isPublic": true
+         },
+         "readersCount": 100
+        }
+       ]
+      }
+     },
+     {
+      "__typename": "SimpleSection",
+      "uuid": "sec-audio",
+      "name": "Слушать в дороге",
+      "items": {
+       "cursor": "",
+       "page": [
+        {
+         "__typename": "AudioBook",
+         "book": {
+          "__typename": "Book",
+          "uuid": "audio-03",
+          "initUuid": "audio-03",
+          "name": "А1",
+          "annotation": null,
+          "editorAnnotation": null,
+          "cover": {
+           "url": "https://api.bookmate.ru/assets/books-covers/35/c35-large.jpeg",
+           "ratio": 1.5,
+           "backgroundColorHex": "#ffffff",
+           "__typename": "Cover"
+          },
+          "authors": [
+           {
+            "__typename": "Person",
+            "uuid": "author-chekhov",
+            "name": "Антон Чехов",
+            "worksCount": 14,
+            "roles": [
+             "AUTHOR"
+            ],
+            "avatar": {
+             "__typename": "Cover",
+             "url": "https://api.bookmate.ru/assets/avatars/default-1.png",
+             "ratio": 1,
+             "backgroundColorHex": null
+            }
+           }
+          ]
+         },
+         "availability": null,
+         "progress": null
+        },
+        {
+         "__typename": "AudioBook",
+         "book": {
+          "__typename": "Book",
+          "uuid": "audio-04",
+          "initUuid": "audio-04",
+          "name": "А2",
+          "annotation": null,
+          "editorAnnotation": null,
+          "cover": {
+           "url": "https://api.bookmate.ru/assets/books-covers/36/c36-large.jpeg",
+           "ratio": 1.5,
+           "backgroundColorHex": "#ffffff",
+           "__typename": "Cover"
+          },
+          "authors": [
+           {
+            "__typename": "Person",
+            "uuid": "author-chekhov",
+            "name": "Антон Чехов",
+            "worksCount": 14,
+            "roles": [
+             "AUTHOR"
+            ],
+            "avatar": {
+             "__typename": "Cover",
+             "url": "https://api.bookmate.ru/assets/avatars/default-1.png",
+             "ratio": 1,
+             "backgroundColorHex": null
+            }
+           }
+          ]
+         },
+         "availability": null,
+         "progress": null
+        },
+        {
+         "__typename": "TextBook",
+         "book": {
+          "__typename": "Book",
+          "uuid": "book-27",
+          "initUuid": "book-27",
+          "name": "Остров Сахалин",
+          "annotation": null,
+          "editorAnnotation": null,
+          "cover": {
+           "url": "https://api.bookmate.ru/assets/books-covers/27/c27-large.jpeg",
+           "ratio": 1.5,
+           "backgroundColorHex": "#ffffff",
+           "__typename": "Cover"
+          },
+          "authors": [
+           {
+            "__typename": "Person",
+            "uuid": "author-chekhov",
+            "name": "Антон Чехов",
+            "worksCount": 14,
+            "roles": [
+             "AUTHOR"
+            ],
+            "avatar": {
+             "__typename": "Cover",
+             "url": "https://api.bookmate.ru/assets/avatars/default-1.png",
+             "ratio": 1,
+             "backgroundColorHex": null
+            }
+           }
+          ]
+         },
+         "availability": {
+          "__typename": "Availability",
+          "subscriptions": {
+           "types": [
+            "BOOKMATE"
+           ]
+          },
+          "ageRestriction": null
+         },
+         "progress": {
+          "__typename": "Progress",
+          "finished": false,
+          "inLibrary": false,
+          "progress": 0,
+          "isPublic": true
+         },
+         "readersCount": 100
+        }
+       ]
+      }
+     },
+     {
+      "__typename": "Notification",
+      "consumer": "x",
+      "notificationPayloadId": "n",
+      "payload": "{}",
+      "templateId": "t",
+      "feedbackToken": "f"
+     },
+     {
+      "__typename": "TopSection",
+      "uuid": "sec-top",
+      "name": "Популярное",
+      "items": {
+       "cursor": "",
+       "page": [
+        {
+         "__typename": "TextBook",
+         "book": {
+          "__typename": "Book",
+          "uuid": "book-26",
+          "initUuid": "book-26",
+          "name": "Степь",
+          "annotation": null,
+          "editorAnnotation": null,
+          "cover": {
+           "url": "https://api.bookmate.ru/assets/books-covers/26/c26-large.jpeg",
+           "ratio": 1.5,
+           "backgroundColorHex": "#ffffff",
+           "__typename": "Cover"
+          },
+          "authors": [
+           {
+            "__typename": "Person",
+            "uuid": "author-chekhov",
+            "name": "Антон Чехов",
+            "worksCount": 14,
+            "roles": [
+             "AUTHOR"
+            ],
+            "avatar": {
+             "__typename": "Cover",
+             "url": "https://api.bookmate.ru/assets/avatars/default-1.png",
+             "ratio": 1,
+             "backgroundColorHex": null
+            }
+           }
+          ]
+         },
+         "availability": {
+          "__typename": "Availability",
+          "subscriptions": {
+           "types": [
+            "BOOKMATE"
+           ]
+          },
+          "ageRestriction": null
+         },
+         "progress": {
+          "__typename": "Progress",
+          "finished": false,
+          "inLibrary": false,
+          "progress": 0,
+          "isPublic": true
+         },
+         "readersCount": 100
+        },
+        {
+         "__typename": "TextBook",
+         "book": {
+          "__typename": "Book",
+          "uuid": "book-25",
+          "initUuid": "book-25",
+          "name": "Палата № 7",
+          "annotation": null,
+          "editorAnnotation": null,
+          "cover": {
+           "url": "https://api.bookmate.ru/assets/books-covers/25/c25-large.jpeg",
+           "ratio": 1.5,
+           "backgroundColorHex": "#ffffff",
+           "__typename": "Cover"
+          },
+          "authors": [
+           {
+            "__typename": "Person",
+            "uuid": "author-chekhov",
+            "name": "Антон Чехов",
+            "worksCount": 14,
+            "roles": [
+             "AUTHOR"
+            ],
+            "avatar": {
+             "__typename": "Cover",
+             "url": "https://api.bookmate.ru/assets/avatars/default-1.png",
+             "ratio": 1,
+             "backgroundColorHex": null
+            }
+           }
+          ]
+         },
+         "availability": {
+          "__typename": "Availability",
+          "subscriptions": {
+           "types": [
+            "BOOKMATE"
+           ]
+          },
+          "ageRestriction": null
+         },
+         "progress": {
+          "__typename": "Progress",
+          "finished": false,
+          "inLibrary": false,
+          "progress": 0,
+          "isPublic": true
+         },
+         "readersCount": 100
+        },
+        {
+         "__typename": "TextBook",
+         "book": {
+          "__typename": "Book",
+          "uuid": "book-24",
+          "initUuid": "book-24",
+          "name": "Дама с собачкой",
+          "annotation": null,
+          "editorAnnotation": null,
+          "cover": {
+           "url": "https://api.bookmate.ru/assets/books-covers/24/c24-large.jpeg",
+           "ratio": 1.5,
+           "backgroundColorHex": "#ffffff",
+           "__typename": "Cover"
+          },
+          "authors": [
+           {
+            "__typename": "Person",
+            "uuid": "author-chekhov",
+            "name": "Антон Чехов",
+            "worksCount": 14,
+            "roles": [
+             "AUTHOR"
+            ],
+            "avatar": {
+             "__typename": "Cover",
+             "url": "https://api.bookmate.ru/assets/avatars/default-1.png",
+             "ratio": 1,
+             "backgroundColorHex": null
+            }
+           }
+          ]
+         },
+         "availability": {
+          "__typename": "Availability",
+          "subscriptions": {
+           "types": [
+            "BOOKMATE"
+           ]
+          },
+          "ageRestriction": null
+         },
+         "progress": {
+          "__typename": "Progress",
+          "finished": false,
+          "inLibrary": false,
+          "progress": 0,
+          "isPublic": true
+         },
+         "readersCount": 100
+        }
+       ]
+      }
+     }
+    ],
+    "cursor": "sc-2"
+   }
+  }
+ }
+}

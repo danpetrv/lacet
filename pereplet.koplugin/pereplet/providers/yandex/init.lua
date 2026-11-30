@@ -1,22 +1,19 @@
 -- «Яндекс Книги» behind the provider contract (core/provider.lua): sign-in, the library,
--- reading in parts and the reading position; search comes in a later step.
+-- reading in parts, the reading position, and the catalog (search, the showcase, a book's card).
 local Cards = require("pereplet.providers.yandex.cards")
-local Err = require("pereplet.core.err")
+local YCatalog = require("pereplet.providers.yandex.catalog")
 local Positions = require("pereplet.providers.yandex.positions")
 
 local Yandex = {}
 
 local ID = "yandex"
 
-local function not_yet()
-    return nil, Err.new("invalid", "not yet")
-end
-
 -- deps: client, oauth, credentials, parts. The network calls (library, finish_signin, what
 -- open's source does, positions) belong in a job.
 function Yandex.new(deps)
     local client, oauth, credentials, parts = deps.client, deps.oauth, deps.credentials, deps.parts
     local positions = Positions.new({ client = client })
+    local catalog = YCatalog.new({ client = client })
 
     local account = {}
 
@@ -58,7 +55,8 @@ function Yandex.new(deps)
         title = "Яндекс Книги",
         title_genitive = "Яндекс Книг",
         badge = "Я",
-        capabilities = {},
+        -- No section(): a showcase section comes whole, its list is what the showcase gave.
+        capabilities = { showcase = true, add_to_library = true },
     }
 
     function p.account()
@@ -81,7 +79,6 @@ function Yandex.new(deps)
         return { items = items, next = nil }
     end
 
-    p.book = not_yet
     -- A book in parts (see core/provider.lua); state is what its describe() gave before.
     function p.open(id, state)
         return parts:source(id, state)
@@ -94,7 +91,12 @@ function Yandex.new(deps)
     function p.push_position(id, position, ctx)
         return positions:push(id, position, ctx)
     end
-    p.search = not_yet
+    -- The catalog: see providers/yandex/catalog.lua.
+    for _, m in ipairs({ "search", "showcase", "author_books", "series_books", "book", "take", "want" }) do
+        p[m] = function(...)
+            return catalog[m](catalog, ...)
+        end
+    end
 
     return p
 end

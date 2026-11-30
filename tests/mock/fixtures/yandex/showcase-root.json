@@ -1,0 +1,17 @@
+{
+ "data": {
+  "rootShowcases": {
+   "children": [
+    {
+     "__typename": "Showcase",
+     "name": "Книги",
+     "uuid": "showcase-main",
+     "availableFilters": [],
+     "children": [],
+     "parents": []
+    }
+   ],
+   "notification": null
+  }
+ }
+}

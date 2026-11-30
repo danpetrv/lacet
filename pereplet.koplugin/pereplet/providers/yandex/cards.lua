@@ -69,6 +69,14 @@ local function full_covers(large, small)
     return list
 end
 
+local function cover(b)
+    local url = type(b.cover) == "table" and (b.cover.large or b.cover.small) or nil
+    if type(url) ~= "string" then
+        return nil
+    end
+    return { url = url, full = full_covers(b.cover.large, b.cover.small) }
+end
+
 -- Returns Book; nil for an episode of a serial (the serial stands for it); nil, Err for
 -- something that is not a card.
 function Cards.to_book(card)
@@ -83,18 +91,12 @@ function Cards.to_book(card)
     if type(card.progress) == "number" then
         percent = math.max(0, math.min(100, math.floor(card.progress)))
     end
-    local cover = type(b.cover) == "table" and (b.cover.large or b.cover.small) or nil
-    if type(cover) == "string" then
-        cover = { url = cover, full = full_covers(b.cover.large, b.cover.small) }
-    else
-        cover = nil
-    end
     return Book.new({
         provider = "yandex",
         id = b.uuid,
         title = b.title,
         authors = authors(b),
-        cover = cover,
+        cover = cover(b),
         kind = b.source_type == "serial" and "serial" or "book",
         access = "subscription",
         shelf_state = shelf_state(card, percent),
@@ -102,6 +104,26 @@ function Cards.to_book(card)
         read_at = type(card.accessed_at) == "number" and card.accessed_at or nil,
         in_library = true,
         extra = { card = card.uuid },
+    })
+end
+
+-- A book as the REST API gives it outside a card (/books/{id}, an author's books, a series'
+-- parts) -> Book; in the library only if Yandex says it has a card for it.
+function Cards.rest_book(b)
+    if type(b) ~= "table" or type(b.uuid) ~= "string" then
+        return nil, Err.new("invalid", "a book without uuid")
+    end
+    local card = type(b.library_card_uuid) == "string" and b.library_card_uuid or nil
+    return Book.new({
+        provider = "yandex",
+        id = b.uuid,
+        title = b.title,
+        authors = authors(b),
+        cover = cover(b),
+        kind = b.source_type == "serial" and "serial" or "book",
+        access = "subscription",
+        in_library = card ~= nil,
+        extra = { card = card },
     })
 end
 

@@ -1,0 +1,306 @@
+{
+ "data": {
+  "search": {
+   "page": [
+    {
+     "__typename": "TextBook",
+     "book": {
+      "__typename": "Book",
+      "uuid": "book-21",
+      "initUuid": "book-21",
+      "name": "Вишнёвый сад и другие пьесы",
+      "annotation": "Пьесы последних лет.",
+      "editorAnnotation": null,
+      "cover": {
+       "url": "https://api.bookmate.ru/assets/books-covers/21/c21-large.jpeg",
+       "ratio": 1.5,
+       "backgroundColorHex": "#ffffff",
+       "__typename": "Cover"
+      },
+      "authors": [
+       {
+        "__typename": "Person",
+        "uuid": "author-chekhov",
+        "name": "Антон Чехов",
+        "worksCount": 14,
+        "roles": [
+         "AUTHOR"
+        ],
+        "avatar": {
+         "__typename": "Cover",
+         "url": "https://api.bookmate.ru/assets/avatars/default-1.png",
+         "ratio": 1,
+         "backgroundColorHex": null
+        }
+       }
+      ]
+     },
+     "availability": {
+      "__typename": "Availability",
+      "subscriptions": {
+       "types": [
+        "BOOKMATE"
+       ]
+      },
+      "ageRestriction": null
+     },
+     "progress": {
+      "__typename": "Progress",
+      "finished": false,
+      "inLibrary": false,
+      "progress": 0,
+      "isPublic": true
+     },
+     "readersCount": 100
+    },
+    {
+     "__typename": "Person",
+     "uuid": "author-chekhov",
+     "name": "Антон Чехов",
+     "worksCount": 14,
+     "roles": [
+      "AUTHOR"
+     ],
+     "avatar": {
+      "__typename": "Cover",
+      "url": "https://api.bookmate.ru/assets/avatars/default-1.png",
+      "ratio": 1,
+      "backgroundColorHex": null
+     }
+    },
+    {
+     "__typename": "Person",
+     "uuid": "person-translator",
+     "name": "Переводчик Пьес",
+     "worksCount": 30,
+     "roles": [
+      "TRANSLATOR"
+     ],
+     "avatar": null
+    },
+    {
+     "__typename": "Person",
+     "uuid": "person-empty",
+     "name": "Автор Без Книг",
+     "worksCount": 0,
+     "roles": [
+      "AUTHOR"
+     ],
+     "avatar": null
+    },
+    {
+     "__typename": "Series",
+     "uuid": "series-01",
+     "name": "Пьесы Чехова",
+     "authors": [
+      {
+       "__typename": "Person",
+       "uuid": "author-chekhov",
+       "name": "Антон Чехов",
+       "worksCount": 14,
+       "roles": [
+        "AUTHOR"
+       ],
+       "avatar": {
+        "__typename": "Cover",
+        "url": "https://api.bookmate.ru/assets/avatars/default-1.png",
+        "ratio": 1,
+        "backgroundColorHex": null
+       }
+      }
+     ],
+     "cover": {
+      "url": "https://api.bookmate.ru/assets/books-covers/31/c31-large.jpeg",
+      "ratio": 1.5,
+      "backgroundColorHex": "#ffffff",
+      "__typename": "Cover"
+     },
+     "items": {
+      "followersCount": 3,
+      "total": 3
+     }
+    },
+    {
+     "__typename": "TextSerial",
+     "book": {
+      "__typename": "Book",
+      "uuid": "serial-01",
+      "initUuid": "serial-01",
+      "name": "Сад. Сериал",
+      "annotation": null,
+      "editorAnnotation": null,
+      "cover": {
+       "url": "https://api.bookmate.ru/assets/books-covers/32/c32-large.jpeg",
+       "ratio": 1.5,
+       "backgroundColorHex": "#ffffff",
+       "__typename": "Cover"
+      },
+      "authors": [
+       {
+        "__typename": "Person",
+        "uuid": "author-chekhov",
+        "name": "Антон Чехов",
+        "worksCount": 14,
+        "roles": [
+         "AUTHOR"
+        ],
+        "avatar": {
+         "__typename": "Cover",
+         "url": "https://api.bookmate.ru/assets/avatars/default-1.png",
+         "ratio": 1,
+         "backgroundColorHex": null
+        }
+       }
+      ]
+     },
+     "availability": null,
+     "episodes": {
+      "total": 12
+     },
+     "readersCount": 5
+    },
+    {
+     "__typename": "AudioBook",
+     "book": {
+      "__typename": "Book",
+      "uuid": "audio-01",
+      "initUuid": "audio-01",
+      "name": "Вишнёвый сад (аудио)",
+      "annotation": null,
+      "editorAnnotation": null,
+      "cover": {
+       "url": "https://api.bookmate.ru/assets/books-covers/33/c33-large.jpeg",
+       "ratio": 1.5,
+       "backgroundColorHex": "#ffffff",
+       "__typename": "Cover"
+      },
+      "authors": [
+       {
+        "__typename": "Person",
+        "uuid": "author-chekhov",
+        "name": "Антон Чехов",
+        "worksCount": 14,
+        "roles": [
+         "AUTHOR"
+        ],
+        "avatar": {
+         "__typename": "Cover",
+         "url": "https://api.bookmate.ru/assets/avatars/default-1.png",
+         "ratio": 1,
+         "backgroundColorHex": null
+        }
+       }
+      ]
+     },
+     "availability": null,
+     "progress": null
+    },
+    {
+     "__typename": "TextBook",
+     "book": {
+      "__typename": "Book",
+      "uuid": "book-02",
+      "initUuid": "book-02",
+      "name": "Вишнёвый сад",
+      "annotation": null,
+      "editorAnnotation": null,
+      "cover": {
+       "url": "https://api.bookmate.ru/assets/books-covers/2/c2-large.jpeg",
+       "ratio": 1.5,
+       "backgroundColorHex": "#ffffff",
+       "__typename": "Cover"
+      },
+      "authors": [
+       {
+        "__typename": "Person",
+        "uuid": "author-chekhov",
+        "name": "Антон Чехов",
+        "worksCount": 14,
+        "roles": [
+         "AUTHOR"
+        ],
+        "avatar": {
+         "__typename": "Cover",
+         "url": "https://api.bookmate.ru/assets/avatars/default-1.png",
+         "ratio": 1,
+         "backgroundColorHex": null
+        }
+       }
+      ]
+     },
+     "availability": {
+      "__typename": "Availability",
+      "subscriptions": {
+       "types": [
+        "BOOKMATE"
+       ]
+      },
+      "ageRestriction": null
+     },
+     "progress": {
+      "__typename": "Progress",
+      "finished": false,
+      "inLibrary": true,
+      "progress": 0,
+      "isPublic": true
+     },
+     "readersCount": 100
+    },
+    {
+     "__typename": "TextBook",
+     "book": {
+      "__typename": "Book",
+      "uuid": "book-22",
+      "initUuid": "book-22",
+      "name": "Сад камней",
+      "annotation": null,
+      "editorAnnotation": null,
+      "cover": {
+       "url": "https://api.bookmate.ru/assets/books-covers/22/c22-large.jpeg",
+       "ratio": 1.5,
+       "backgroundColorHex": "#ffffff",
+       "__typename": "Cover"
+      },
+      "authors": [
+       {
+        "__typename": "Person",
+        "uuid": "author-chekhov",
+        "name": "Антон Чехов",
+        "worksCount": 14,
+        "roles": [
+         "AUTHOR"
+        ],
+        "avatar": {
+         "__typename": "Cover",
+         "url": "https://api.bookmate.ru/assets/avatars/default-1.png",
+         "ratio": 1,
+         "backgroundColorHex": null
+        }
+       }
+      ]
+     },
+     "availability": {
+      "__typename": "Availability",
+      "subscriptions": {
+       "types": [
+        "BOOKMATE"
+       ]
+      },
+      "ageRestriction": null
+     },
+     "progress": {
+      "__typename": "Progress",
+      "finished": false,
+      "inLibrary": false,
+      "progress": 0,
+      "isPublic": true
+     },
+     "readersCount": 100
+    }
+   ],
+   "cursor": "cursor-2",
+   "rankedFilter": null,
+   "misspell": null
+  }
+ }
+}

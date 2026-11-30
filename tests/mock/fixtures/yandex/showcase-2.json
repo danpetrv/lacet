@@ -1,0 +1,16 @@
+{
+ "data": {
+  "showcase": {
+   "__typename": "Showcase",
+   "name": "Книги",
+   "uuid": "showcase-main",
+   "availableFilters": [],
+   "children": [],
+   "parents": [],
+   "items": {
+    "page": [],
+    "cursor": ""
+   }
+  }
+ }
+}

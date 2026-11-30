@@ -1,0 +1,28 @@
+{
+ "book": {
+  "uuid": "book-21",
+  "title": "Вишнёвый сад и другие пьесы",
+  "authors": "Антон Чехов",
+  "authors_objects": [
+   {
+    "uuid": "author-chekhov",
+    "name": "Антон Чехов"
+   }
+  ],
+  "annotation": "<p>Пьесы последних лет: «Вишнёвый сад»,&nbsp;«Три сестры».</p><p>С&nbsp;комментариями.</p>",
+  "cover": {
+   "small": "https://api.bookmate.ru/assets/books-covers/21/c21-small.jpeg",
+   "large": "https://api.bookmate.ru/assets/books-covers/21/c21-large.jpeg"
+  },
+  "source_type": "html",
+  "can_be_read": true,
+  "in_library": false,
+  "library_card_uuid": null,
+  "series_list": [
+   {
+    "uuid": "series-01",
+    "title": "Пьесы Чехова"
+   }
+  ]
+ }
+}

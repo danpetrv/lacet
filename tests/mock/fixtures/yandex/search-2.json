@@ -1,0 +1,57 @@
+{
+ "data": {
+  "search": {
+   "page": [
+    {
+     "__typename": "TextBook",
+     "book": {
+      "__typename": "Book",
+      "uuid": "book-23",
+      "initUuid": "book-23",
+      "name": "Сад расходящихся тропок",
+      "annotation": null,
+      "editorAnnotation": null,
+      "cover": {
+       "url": "https://api.bookmate.ru/assets/books-covers/23/c23-large.jpeg",
+       "ratio": 1.5,
+       "backgroundColorHex": "#ffffff",
+       "__typename": "Cover"
+      },
+      "authors": [
+       {
+        "__typename": "Person",
+        "uuid": "author-borges",
+        "name": "Хорхе Луис Борхес",
+        "worksCount": 5,
+        "roles": [
+         "AUTHOR"
+        ],
+        "avatar": null
+       }
+      ]
+     },
+     "availability": {
+      "__typename": "Availability",
+      "subscriptions": {
+       "types": [
+        "BOOKMATE"
+       ]
+      },
+      "ageRestriction": null
+     },
+     "progress": {
+      "__typename": "Progress",
+      "finished": false,
+      "inLibrary": false,
+      "progress": 0,
+      "isPublic": true
+     },
+     "readersCount": 100
+    }
+   ],
+   "cursor": "",
+   "rankedFilter": null,
+   "misspell": null
+  }
+ }
+}

@@ -37,4 +37,79 @@ function Catalog.is_link(x)
     return type(x) == "table" and x.link == true
 end
 
+local NAMED = {
+    amp = "&",
+    lt = "<",
+    gt = ">",
+    quot = '"',
+    apos = "'",
+    nbsp = "\194\160",
+    laquo = "«",
+    raquo = "»",
+    mdash = "—",
+    ndash = "–",
+    hellip = "…",
+    bdquo = "„",
+    ldquo = "“",
+    rdquo = "”",
+}
+
+local function utf8(n)
+    if n < 0x80 then
+        return string.char(n)
+    elseif n < 0x800 then
+        return string.char(0xC0 + math.floor(n / 0x40), 0x80 + n % 0x40)
+    elseif n < 0x10000 then
+        return string.char(0xE0 + math.floor(n / 0x1000), 0x80 + math.floor(n / 0x40) % 0x40, 0x80 + n % 0x40)
+    end
+    return string.char(
+        0xF0 + math.floor(n / 0x40000),
+        0x80 + math.floor(n / 0x1000) % 0x40,
+        0x80 + math.floor(n / 0x40) % 0x40,
+        0x80 + n % 0x40
+    )
+end
+
+local function entity(name)
+    local hex = name:match("^#[xX](%x+)$")
+    if hex then
+        return utf8(tonumber(hex, 16))
+    end
+    local dec = name:match("^#(%d+)$")
+    if dec then
+        return utf8(tonumber(dec))
+    end
+    return NAMED[name]
+end
+
+-- A service's annotation (HTML or plain text) as text: paragraphs apart by a blank line, a br a
+-- line break, tags gone, entities letters. nil when nothing is left.
+function Catalog.plain(html)
+    if type(html) ~= "string" then
+        return nil
+    end
+    local s = html:gsub("%s+", " ")
+    s = s:gsub("<[bB][rR]%s*/?>", "\n")
+    s = s:gsub("</?[pP][^>]*>", "\n\n")
+    s = s:gsub("<[^>]*>", "")
+    s = s:gsub("&(#?%w+);", function(name)
+        return entity(name)
+    end)
+    s = s:gsub(" *\n *", "\n"):gsub("\n\n\n+", "\n\n")
+    s = s:match("^%s*(.-)%s*$")
+    return s ~= "" and s or nil
+end
+
+-- 1 книга, 3 книги, 5 книг.
+function Catalog.count(n, one, few, many)
+    local d10, d100 = n % 10, n % 100
+    local word = many
+    if d10 == 1 and d100 ~= 11 then
+        word = one
+    elseif d10 >= 2 and d10 <= 4 and (d100 < 12 or d100 > 14) then
+        word = few
+    end
+    return n .. " " .. word
+end
+
 return Catalog

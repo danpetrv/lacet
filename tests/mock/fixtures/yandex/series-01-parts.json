@@ -1,0 +1,104 @@
+{
+ "parts": [
+  {
+   "position": 1,
+   "position_label": "1",
+   "resource_type": "book",
+   "resource": {
+    "uuid": "book-21",
+    "title": "Вишнёвый сад и другие пьесы",
+    "authors": "Антон Чехов",
+    "authors_objects": [
+     {
+      "uuid": "author-chekhov",
+      "name": "Антон Чехов"
+     }
+    ],
+    "annotation": null,
+    "cover": {
+     "small": "https://api.bookmate.ru/assets/books-covers/21/c21-small.jpeg",
+     "large": "https://api.bookmate.ru/assets/books-covers/21/c21-large.jpeg"
+    },
+    "source_type": "html",
+    "can_be_read": true,
+    "in_library": false,
+    "library_card_uuid": null
+   }
+  },
+  {
+   "position": 1,
+   "position_label": "1",
+   "resource_type": "audiobook",
+   "resource": {
+    "uuid": "audio-05",
+    "title": "Вишнёвый сад (аудио)",
+    "authors": "Антон Чехов",
+    "authors_objects": [
+     {
+      "uuid": "author-chekhov",
+      "name": "Антон Чехов"
+     }
+    ],
+    "annotation": null,
+    "cover": {
+     "small": "https://api.bookmate.ru/assets/books-covers/37/c37-small.jpeg",
+     "large": "https://api.bookmate.ru/assets/books-covers/37/c37-large.jpeg"
+    },
+    "source_type": "html",
+    "can_be_read": true,
+    "in_library": false,
+    "library_card_uuid": null
+   }
+  },
+  {
+   "position": 2,
+   "position_label": "2",
+   "resource_type": "book",
+   "resource": {
+    "uuid": "book-24",
+    "title": "Дама с собачкой",
+    "authors": "Антон Чехов",
+    "authors_objects": [
+     {
+      "uuid": "author-chekhov",
+      "name": "Антон Чехов"
+     }
+    ],
+    "annotation": null,
+    "cover": {
+     "small": "https://api.bookmate.ru/assets/books-covers/24/c24-small.jpeg",
+     "large": "https://api.bookmate.ru/assets/books-covers/24/c24-large.jpeg"
+    },
+    "source_type": "html",
+    "can_be_read": true,
+    "in_library": false,
+    "library_card_uuid": null
+   }
+  },
+  {
+   "position": 3,
+   "position_label": "3",
+   "resource_type": "audiobook",
+   "resource": {
+    "uuid": "audio-06",
+    "title": "Только аудио",
+    "authors": "Антон Чехов",
+    "authors_objects": [
+     {
+      "uuid": "author-chekhov",
+      "name": "Антон Чехов"
+     }
+    ],
+    "annotation": null,
+    "cover": {
+     "small": "https://api.bookmate.ru/assets/books-covers/38/c38-small.jpeg",
+     "large": "https://api.bookmate.ru/assets/books-covers/38/c38-large.jpeg"
+    },
+    "source_type": "html",
+    "can_be_read": true,
+    "in_library": false,
+    "library_card_uuid": null
+   }
+  }
+ ]
+}

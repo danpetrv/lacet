@@ -51,3 +51,47 @@ describe("Catalog.link", function()
         expect(Catalog.is_link("yandex:author:x")):to_be(false)
     end)
 end)
+
+describe("Catalog.plain", function()
+    it("paragraphs become blank lines, tags go, entities are letters", function()
+        local s = Catalog.plain(
+            "<p>Пьесы: «Сад»,&nbsp;«Три&nbsp;сестры».</p>\n<p>С <em>комментариями</em> &amp; письмами.</p>"
+        )
+        expect(s):to_be(
+            "Пьесы: «Сад»,\194\160«Три\194\160сестры».\n\nС комментариями & письмами."
+        )
+    end)
+
+    it("br is a line break, runs of spaces are one", function()
+        expect(Catalog.plain("Раз<br/>два   три\n\tчетыре")):to_be(
+            "Раз\nдва три четыре"
+        )
+    end)
+
+    it("numeric entities and the usual named ones", function()
+        expect(Catalog.plain("&#171;А&#187; &#x2014; &laquo;Б&raquo; &mdash; &lt;В&gt; &quot;Г&quot;")):to_be(
+            '«А» — «Б» — <В> "Г"'
+        )
+    end)
+
+    it("nothing for nothing", function()
+        expect(Catalog.plain(nil)):to_be_nil()
+        expect(Catalog.plain("  <p> </p> ")):to_be_nil()
+    end)
+end)
+
+describe("Catalog.count", function()
+    it("russian plural forms", function()
+        local function c(n)
+            return Catalog.count(n, "книга", "книги", "книг")
+        end
+        expect(c(1)):to_be("1 книга")
+        expect(c(3)):to_be("3 книги")
+        expect(c(5)):to_be("5 книг")
+        expect(c(11)):to_be("11 книг")
+        expect(c(14)):to_be("14 книг")
+        expect(c(21)):to_be("21 книга")
+        expect(c(22)):to_be("22 книги")
+        expect(c(112)):to_be("112 книг")
+    end)
+end)

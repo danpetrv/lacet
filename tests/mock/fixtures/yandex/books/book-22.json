@@ -1,0 +1,22 @@
+{
+ "book": {
+  "uuid": "book-22",
+  "title": "Сад камней",
+  "authors": "Антон Чехов",
+  "authors_objects": [
+   {
+    "uuid": "author-chekhov",
+    "name": "Антон Чехов"
+   }
+  ],
+  "annotation": "Недоступна.",
+  "cover": {
+   "small": "https://api.bookmate.ru/assets/books-covers/22/c22-small.jpeg",
+   "large": "https://api.bookmate.ru/assets/books-covers/22/c22-large.jpeg"
+  },
+  "source_type": "html",
+  "can_be_read": false,
+  "in_library": false,
+  "library_card_uuid": null
+ }
+}

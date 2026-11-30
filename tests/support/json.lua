@@ -40,7 +40,9 @@ local function encode(v, out)
             end)
             .. '"'
     elseif t == "table" then
-        if next(v) ~= nil and is_array(v) then
+        -- As rapidjson: a table marked __jsontype = "array" is an array even when empty.
+        local mt = getmetatable(v)
+        if (mt and mt.__jsontype == "array") or (next(v) ~= nil and is_array(v)) then
             out[#out + 1] = "["
             for i, x in ipairs(v) do
                 if i > 1 then

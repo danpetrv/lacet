@@ -1,0 +1,22 @@
+{
+ "book": {
+  "uuid": "book-02",
+  "title": "Вишнёвый сад",
+  "authors": "Антон Чехов",
+  "authors_objects": [
+   {
+    "uuid": "author-chekhov",
+    "name": "Антон Чехов"
+   }
+  ],
+  "annotation": "Пьеса.",
+  "cover": {
+   "small": "https://api.bookmate.ru/assets/books-covers/2/c2-small.jpeg",
+   "large": "https://api.bookmate.ru/assets/books-covers/2/c2-large.jpeg"
+  },
+  "source_type": "html",
+  "can_be_read": true,
+  "in_library": true,
+  "library_card_uuid": "card-02"
+ }
+}
