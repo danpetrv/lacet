@@ -2402,6 +2402,573 @@ scenarios[#scenarios + 1] = {
     end,
 }
 
+-- LitRes. -----------------------------------------------------------------------------------
+-- Its mock (tests/mock/litres.ts) keeps one test book, 9001 (the FB3 fixture), and a few more:
+-- 9004 bought, 9005 left the subscription, 9006 finished, 9007 on the lists' second page.
+local Access = require("pereplet.ui.kit.access")
+local Fb3Path = require("pereplet.core.fb3.path")
+
+local LITRES = "litres:9001"
+
+local function lmock(method, path)
+    local http = require("socket.http")
+    local ltn12 = require("ltn12")
+    local chunks = {}
+    local _, code = http.request({
+        method = method,
+        url = os.getenv("PEREPLET_LITRES_URL") .. path,
+        sink = ltn12.sink.table(chunks),
+    })
+    return code, table.concat(chunks)
+end
+
+local function lmock_json(method, path)
+    local code, body = lmock(method, path)
+    check(code == 200, path .. ": HTTP " .. tostring(code))
+    return require("rapidjson").decode(body)
+end
+
+-- The requests about one book that went to LitRes itself (not the covers' CDN); only its
+-- downloads, if `site`.
+local function about(id, site)
+    local n = 0
+    for _, r in ipairs(lmock_json("GET", "/test/requests")) do
+        local ours = r.path:find("/" .. id, 1, true) and not r.path:find("^/cdn/")
+        if ours and (not site or r.path:find("^/site/")) then
+            n = n + 1
+        end
+    end
+    return n
+end
+
+local function fb3_index()
+    return app().books:index(LITRES)
+end
+
+local function xp_of(path)
+    return Fb3Path.to_xpointer(fb3_index(), path)
+end
+
+-- n letters of the open book from xp on, as crengine shows them.
+local function text_at(xp, n)
+    local base, off = xp:match("^(.*)%.(%d+)$")
+    return reader().document:getTextFromXPointers(xp, base .. "." .. (tonumber(off) + n)) or ""
+end
+
+-- Where xp is, in whole percents of the pages (what LitRes's apps send).
+local function pct_of(xp)
+    local doc = reader().document
+    return math.floor(doc:getPageFromXPointer(xp) / doc:getPageCount() * 100)
+end
+
+local function first_page()
+    reader().rolling:onGotoXPointer("/FictionBook/body[1]/title")
+end
+
+-- The reader closed, the library back; then k().
+local function back_to_library(k)
+    return function(done)
+        if not reader() then
+            return k(done)
+        end
+        open_chrome():go_back()
+        after(function()
+            return not reader() and UIManager:isWidgetShown(app().shell)
+        end, 30, "no library after closing", function() end)(function(ok, err)
+            if not ok then
+                return done(ok, err)
+            end
+            k(done)
+        end)
+    end
+end
+
+-- Chains steps: each is function(done) -> calls done(ok, err).
+local function steps(list)
+    return function(done)
+        local function go(i)
+            if not list[i] then
+                return done(true)
+            end
+            list[i](function(ok, err)
+                if not ok then
+                    return done(ok, err)
+                end
+                go(i + 1)
+            end)
+        end
+        go(1)
+    end
+end
+
+local function step(fn)
+    return function(done)
+        done(pcall(fn))
+    end
+end
+
+-- Read on the phone: the mock takes the position, then the reader wakes and is asked. The
+-- reader starts at the first page (at the last, if `from_end`): far from the phone's place.
+local function phone_then_ask(path, percent, from_end)
+    return steps({
+        step(function()
+            if from_end then
+                local doc = reader().document
+                reader().rolling:onGotoXPointer(doc:getPageXPointer(doc:getPageCount()))
+            else
+                first_page()
+            end
+            lmock("POST", "/test/phone?art=9001&xpointer=" .. path .. "&percent=" .. percent)
+            app():on_resume()
+        end),
+        after(
+            function()
+                return confirm_box() ~= nil
+            end,
+            20,
+            "no «Перейти туда?»",
+            function()
+                local box = confirm_box()
+                check(box.text:find("Там " .. math.floor(percent) .. "%", 1, true), box.text)
+                box.ok_callback()
+                UIManager:close(box)
+            end
+        ),
+    })
+end
+
+scenarios[#scenarios + 1] = {
+    name = "litres_signin_bad_password",
+    run = back_to_library(function(done)
+        local res, err = pcall(function()
+            lmock("POST", "/test/reset")
+            app().shell:show("settings")
+            check(settings_to("Литрес"), "no «Литрес» in the settings")
+            shot("litres-settings-signed-out")
+            settings_screen().actions.sign_in(ctx(), "litres")
+            local screen = app().shell:top()
+            check(screen.title == "Вход в Литрес", tostring(screen.title))
+            screen.submit(ctx(), "reader@example.com", "wrong")
+        end)
+        if not res then
+            return done(res, err)
+        end
+        after(
+            function()
+                return app().shell:top().status == "Неверная почта или пароль"
+            end,
+            30,
+            "no «Неверная почта или пароль»",
+            function()
+                check(
+                    shows("Неверная почта или пароль"),
+                    table.concat(texts(app().shell[1]), " | ")
+                )
+                check(app().providers:get("litres").account():state() == "signed_out", "signed in anyway")
+                shot("litres-signin-bad-password")
+            end
+        )(done)
+    end),
+}
+
+scenarios[#scenarios + 1] = {
+    name = "litres_signin",
+    run = function(done)
+        local screen = app().shell:top()
+        screen.submit(ctx(), " reader@example.com ", "secret-pass")
+        after(
+            function()
+                local n = 0
+                for _, b in ipairs(app().library:books()) do
+                    n = n + (b.provider == "litres" and 1 or 0)
+                end
+                return n == 5 and app().shell.current == "library"
+            end,
+            40,
+            "not signed in, or no LitRes books after it",
+            function()
+                local creds = app().credentials:get("litres")
+                check(creds.sid == "mock-sid-1" and creds.login == "reader@example.com", "session not kept")
+                check(creds.password == "secret-pass", "the password is not kept for the next sign-in")
+                app().shell:show("settings")
+                check(settings_to("Литрес"), "no «Литрес»")
+                shot("litres-settings-signed-in")
+                app().shell:show("library")
+            end
+        )(done)
+    end,
+}
+
+-- Both services in one «Читаю», by when each book was read last.
+scenarios[#scenarios + 1] = {
+    name = "litres_library_mixed",
+    run = function(done)
+        app().credentials:set("yandex", { access = "mock-access", refresh = "mock-refresh" })
+        app().library:refresh({ force = true })
+        after(
+            function()
+                local seen = {}
+                for _, b in ipairs(app().library:shelves().reading) do
+                    seen[b.provider] = true
+                end
+                return seen.yandex and seen.litres and not app().shell.refresh_pending
+            end,
+            40,
+            "«Читаю» has not both services",
+            function()
+                local reading = app().library:shelves().reading
+                for i = 2, #reading do
+                    local a, b = reading[i - 1].read_at or 0, reading[i].read_at or 0
+                    check(a >= b, "not by read_at: " .. reading[i - 1].ref .. " before " .. reading[i].ref)
+                end
+                app().shell:show("library")
+                shot("litres-library-mixed")
+            end
+        )(done)
+    end,
+}
+
+quick("litres_captions", function()
+    local function caption(id)
+        return require("pereplet.ui.kit.cover").caption(library_book(id), app())
+    end
+    check(caption("9001") == "17% · по подписке", caption("9001"))
+    check(caption("9004") == "40% · куплена", caption("9004"))
+    check(caption("9005") == "Недоступно", caption("9005"))
+    check(caption("9006") == "Прочитана · по подписке", caption("9006"))
+    check(Access.dim(library_book("9005"), app()), "9005 is not dimmed")
+    check(not Access.dim(library_book("9001"), app()), "9001 is dimmed")
+    check(not library_book("9002") and not library_book("9003"), "audio or PDF in the library")
+end)
+
+scenarios[#scenarios + 1] = {
+    name = "litres_open_book",
+    run = function(done)
+        local book = library_book("9001")
+        Reading.open(app(), book)
+        after(
+            function()
+                return reader() and reader().document and app().reading_sync ~= nil
+            end,
+            60,
+            "the FB3 never opened",
+            function()
+                local file = reader().document.file
+                check(file == app().books:file(LITRES) and file:match("%.fb3$"), "file " .. tostring(file))
+                check(fb3_index(), "no index of the book")
+                check(app().books:meta(LITRES).version == 90011, "version")
+                check(
+                    text_at(xp_of("/1/5/3/41/1.12"), 8) == "арый смо",
+                    text_at(xp_of("/1/5/3/41/1.12"), 8)
+                )
+                shot("litres-reader")
+            end
+        )(done)
+    end,
+}
+
+scenarios[#scenarios + 1] = {
+    name = "litres_sleep_cover",
+    run = after(
+        function()
+            return G_reader_settings:readSetting("pereplet_last_cover")
+                == app().covers:full_path(library_book("9001"))
+        end,
+        30,
+        "the LitRes book's big cover never became the sleep cover",
+        function()
+            local f = io.open(app().covers:full_path(library_book("9001")), "rb")
+            check(f, "no big cover file")
+            f:close()
+        end
+    ),
+}
+
+-- The book is new here (no place of its own yet): it goes where the phone is, without asking.
+scenarios[#scenarios + 1] = {
+    name = "litres_position_from_phone",
+    run = function(done)
+        local xp = xp_of("/1/5/3/82/1.55")
+        lmock("POST", "/test/phone?art=9001&xpointer=/1/5/3/82/1.55&percent=" .. pct_of(xp))
+        app():on_resume()
+        after(
+            function()
+                return on_page(xp)
+            end,
+            20,
+            "did not go to the phone's letter",
+            function()
+                check(text_at(xp, 8) == "вых пасс", "there: " .. text_at(xp, 8))
+                check(not confirm_box(), "asked about a book new here")
+            end
+        )(done)
+    end,
+}
+
+-- After a footnote's mark: the phone counts every node (text, the mark, text).
+scenarios[#scenarios + 1] = {
+    name = "litres_position_inline",
+    run = function(done)
+        local xp = xp_of("/1/5/4/2/3.5")
+        steps({
+            phone_then_ask("/1/5/4/2/3.5", pct_of(xp)),
+            after(
+                function()
+                    return on_page(xp)
+                end,
+                10,
+                "did not go after the footnote",
+                function()
+                    check(xp:find("/text()[2].5", 1, true), xp)
+                    check(text_at(xp, 8) == "осле сно", "there: " .. text_at(xp, 8))
+                end
+            ),
+        })(done)
+    end,
+}
+
+scenarios[#scenarios + 1] = {
+    name = "litres_position_to_phone",
+    run = function(done)
+        reader().rolling:onGotoXPointer(xp_of("/1/5/3/60/1.20"))
+        local at = Fb3Path.from_xpointer(fb3_index(), reader().document:getXPointer())
+        after(
+            function()
+                local posted = lmock_json("GET", "/test/positions")
+                local last = posted[#posted]
+                return last and last.xpointer == at and app().sync:pending(LITRES) == nil
+            end,
+            20,
+            "the page's path never reached LitRes: " .. tostring(at),
+            function()
+                local posted = lmock_json("GET", "/test/positions")
+                local last = posted[#posted]
+                check(last.art == 9001 and last.device_name == "Kindle" and last.is_epub == false, "fields")
+                check(type(last.percent) == "number", "no percent")
+                -- the path the phone gets opens at this very page
+                check(on_page(Fb3Path.to_xpointer(fb3_index(), at)), "the path is not this page")
+            end
+        )(done)
+    end,
+}
+
+-- The phone's path with a percent far from where the path is: another edition's; the percent.
+scenarios[#scenarios + 1] = {
+    name = "litres_far_percent",
+    run = function(done)
+        -- a place not agreed on before (an agreed one is no news)
+        local xp = xp_of("/1/5/3/80/1.3")
+        local far = pct_of(xp) > 50 and 5 or 90
+        steps({
+            phone_then_ask("/1/5/3/80/1.3", far, far < 50),
+            after(
+                function()
+                    local doc = reader().document
+                    local want = math.max(1, math.floor(far / 100 * doc:getPageCount() + 0.5))
+                    return math.abs(doc:getCurrentPage() - want) <= 1
+                end,
+                10,
+                "did not go by the percent",
+                function()
+                    check(not on_page(xp), "went by the path")
+                end
+            ),
+        })(done)
+    end,
+}
+
+-- A new edition at LitRes: opened with network, the new file comes, and the phone's place in it.
+scenarios[#scenarios + 1] = {
+    name = "litres_new_edition",
+    run = function(done)
+        local pct = pct_of(xp_of("/1/5/3/41/1.12"))
+        back_to_library(function(d)
+            lmock("POST", "/test/edition?file=90012")
+            -- the phone read the new edition: its paragraphs moved one on after chapter 5's start
+            lmock("POST", "/test/phone?art=9001&xpointer=/1/5/3/42/1.12&percent=" .. pct)
+            app().library:refresh({ force = true })
+            steps({
+                after(
+                    function()
+                        local b = library_book("9001")
+                        return b and b.extra.release_file_id == 90012
+                    end,
+                    30,
+                    "the library did not learn of the edition",
+                    function()
+                        Reading.open(app(), library_book("9001"))
+                    end
+                ),
+                after(
+                    function()
+                        return reader()
+                            and app().reading_sync
+                            and app().books:meta(LITRES).version == 90012
+                            and on_page(xp_of("/1/5/3/42/1.12"))
+                    end,
+                    60,
+                    "not the new edition at the phone's place",
+                    function()
+                        check(
+                            text_at(xp_of("/1/5/3/42/1.12"), 8) == "арый смо",
+                            text_at(xp_of("/1/5/3/42/1.12"), 8)
+                        )
+                        check(not confirm_box(), "asked about a new edition's place")
+                        check(app().books:previous(LITRES) == nil, "the edition is still news")
+                    end
+                ),
+            })(d)
+        end)(done)
+    end,
+}
+
+-- The subscription ends: the book here reads on and LitRes hears nothing of it; the one not
+-- here is «Недоступно». It comes back: the place goes.
+scenarios[#scenarios + 1] = {
+    name = "litres_out_of_subscription",
+    run = back_to_library(function(done)
+        local mark
+        lmock("POST", "/test/subscription?active=0")
+        app().library:refresh({ force = true })
+        steps({
+            after(
+                function()
+                    local b = library_book("9001")
+                    return b and b.access == "unavailable" and not app().shell.refresh_pending
+                end,
+                30,
+                "the library did not learn the subscription ended",
+                function()
+                    local caption = require("pereplet.ui.kit.cover").caption
+                    check(
+                        caption(library_book("9001"), app()):find("вне подписки", 1, true),
+                        "9001 caption"
+                    )
+                    check(caption(library_book("9007"), app()) == "Недоступно", "9007 caption")
+                    shot("litres-out-of-subscription")
+                    mark = about(9001)
+                    Reading.last_message = nil
+                    Reading.open(app(), library_book("9001"))
+                end
+            ),
+            after(
+                function()
+                    return reader() and app().reading_sync and Reading.last_message ~= nil
+                end,
+                30,
+                "the book out of the subscription did not open",
+                function()
+                    check(
+                        Reading.last_message
+                            == "Подписка закончилась: читать можно, но место не уходит на телефон",
+                        Reading.last_message
+                    )
+                    reader().rolling:onGotoXPointer(xp_of("/1/5/3/60/1.20"))
+                end
+            ),
+            later(5, function()
+                check(about(9001) == mark, "LitRes was asked about the book: " .. (about(9001) - mark))
+                check(app().sync:pending(LITRES) ~= nil, "the place did not stay here")
+            end),
+            back_to_library(function(d)
+                Reading.last_message = nil
+                Reading.open(app(), library_book("9007"))
+                after(
+                    function()
+                        return Reading.last_message ~= nil
+                    end,
+                    20,
+                    "no word on why",
+                    function()
+                        check(
+                            Reading.last_message == "Подписка Литреса закончилась",
+                            Reading.last_message
+                        )
+                        check(not reader(), "a reader opened")
+                    end
+                )(d)
+            end),
+            step(function()
+                lmock("POST", "/test/subscription?active=1")
+                app().library:refresh({ force = true })
+            end),
+            after(function()
+                local posted = lmock_json("GET", "/test/positions")
+                local last = posted[#posted]
+                return last and last.art == 9001 and app().sync:pending(LITRES) == nil
+            end, 30, "the place did not go when the subscription came back", function() end),
+        })(done)
+    end),
+}
+
+scenarios[#scenarios + 1] = {
+    name = "litres_offline_open",
+    run = function(done)
+        local mark = about(9001, true)
+        lmock("POST", "/test/down")
+        Reading.open(app(), library_book("9001"))
+        after(
+            function()
+                return reader() and app().reading_sync
+            end,
+            30,
+            "the book here did not open without network",
+            function()
+                lmock("POST", "/test/up")
+                check(reader().document.file == app().books:file(LITRES), "not the book here")
+                check(about(9001, true) == mark, "the opening downloaded something")
+            end
+        )(function(ok, err)
+            lmock("POST", "/test/up")
+            done(ok, err)
+        end)
+    end,
+}
+
+-- The session ends: one quiet sign-in with the saved password. The password changed: expired.
+scenarios[#scenarios + 1] = {
+    name = "litres_session_ends",
+    run = back_to_library(function(done)
+        lmock("POST", "/test/expire")
+        app().library:refresh({ force = true })
+        steps({
+            after(
+                function()
+                    local c = app().credentials:get("litres")
+                    return c and c.sid == "mock-sid-2" and not app().shell.refresh_pending
+                end,
+                30,
+                "no quiet sign-in",
+                function()
+                    check(app().providers:get("litres").account():state() == "signed_in", "not signed in")
+                    lmock("POST", "/test/password?value=changed")
+                    lmock("POST", "/test/expire")
+                    app().shell.last_notice = nil
+                    app().library:refresh({ force = true })
+                end
+            ),
+            after(
+                function()
+                    return app().shell.last_notice ~= nil
+                end,
+                30,
+                "no notice of the ended session",
+                function()
+                    check(
+                        app().shell.last_notice
+                            == "Литрес: сессия истекла. Войдите снова в Настройках",
+                        tostring(app().shell.last_notice)
+                    )
+                    check(app().providers:get("litres").account():state() == "expired", "not expired")
+                    local c = app().credentials:get("litres")
+                    check(c.password == nil and c.login == "reader@example.com", "the password stayed")
+                    check(library_book("9001"), "the library went")
+                end
+            ),
+        })(done)
+    end),
+}
+
 local function finish()
     local lines, all = {}, true
     for _, r in ipairs(results) do

@@ -22,6 +22,7 @@
 //   POST /litres/test/password?value=                the password changes (signing in again fails)
 //   GET  /litres/test/positions                      the positions POSTed by the app
 //   GET  /litres/test/requests                       what came in (method, path), for the driver
+//   POST /litres/test/down, /litres/test/up          every LitRes route answers 503 while down
 //   POST /litres/test/reset                          everything as at the start
 // Nothing here sells: a path with "purchase" in it is a 500 and is noted in requests.
 
@@ -40,6 +41,7 @@ function fresh() {
     sids: 1,
     anon: 0,
     edition: 90011,
+    down: false,
     positions: new Map<number, Record<string, any>>(),
     posted: [] as Record<string, any>[],
     requests: [] as { method: string; path: string }[],
@@ -262,11 +264,13 @@ export async function litres(req: Request, url: URL, path: string, fixtures: str
     else if (path === "/test/password") state.password = q.get("value") ?? "";
     else if (path === "/test/positions") return json(state.posted);
     else if (path === "/test/requests") return json(state.requests);
+    else if (path === "/test/down" || path === "/test/up") state.down = path === "/test/down";
     else return new Response("not found", { status: 404 });
     return json({ active: state.active, edition: state.edition });
   }
   state.requests.push({ method: req.method, path: path + url.search });
   if (path.includes("purchase")) return new Response("never", { status: 500 });
+  if (state.down) return new Response("unavailable", { status: 503 });
 
   const cover = path.match(/^\/cdn\/pub\/c\/(cover_415|cover)\/(\d+)\.jpg$/);
   if (cover) {

@@ -49,6 +49,15 @@ function Access.caption(book, app)
     return table.concat(parts, " · ")
 end
 
+-- Under a cover in «Читаю»: the percent; «Недоступно» for a book that cannot be opened.
+function Access.short(book, app)
+    if Access.dim(book, app) then
+        return "Недоступно"
+    end
+    local pct = book.progress and book.progress.percent
+    return pct and (pct .. "%") or ""
+end
+
 -- A book that cannot be opened: not to be had and not here.
 function Access.dim(book, app)
     return book.access == "unavailable" and not downloaded(book, app)

@@ -8,10 +8,10 @@ the reading position synced both ways and with search and showcases right on the
 
 The app's interface is in Russian.
 
-> **Work in progress.** The app installs, updates itself over the air, signs in to Yandex Books,
-> shows your library, opens Yandex books for reading and keeps the reading position in step with
-> the phone; it has its own sleep screen, reading settings and a shade. The rest of the plan is
-> below.
+> **Work in progress.** The app installs, updates itself over the air, signs in to Yandex Books
+> and LitRes, shows both libraries as one, opens their books for reading and keeps the reading
+> position in step with the phone; it has its own sleep screen, reading settings and a shade. The
+> rest of the plan is below.
 
 ## Signing in to Yandex Books
 
@@ -36,6 +36,32 @@ time opens where you left it on the phone. If you have read further (or back) on
 the Kindle asks when you open the book or wake it up: «Эту книгу читали на другом устройстве. Там
 42%, здесь 17%. Перейти туда?» — «Перейти» goes to that very letter, «Остаться» keeps your place
 here and sends it to the phone.
+
+## LitRes
+
+Settings → «Аккаунт» → «Литрес» → «Войти», then the email and the password of your LitRes
+account. The app keeps both on the Kindle (see Privacy): a LitRes session ends now and then, and
+the app signs in again by itself. If the password has changed meanwhile, the settings say
+«Сессия истекла» and the library stays on screen.
+
+LitRes books join the same library, marked «Л»: what you are reading, the books you bought and
+the ones you finished — text books only, no audiobooks and no PDFs. «Читаю» puts the books of
+both services in one row, the latest read first. The line under a LitRes book says how you have
+it: «17% · по подписке» or «куплена». A new book from the subscription is started on the phone
+(search comes later): opened there, it shows up on the Kindle.
+
+A LitRes book downloads whole (an FB3 file, a few megabytes) and then opens without Wi-Fi. The
+reading position goes both ways to the very letter: where the LitRes phone app left off, the
+Kindle opens, and the other way round, with the same «Перейти туда?» as for Yandex Books. When
+LitRes puts out a new edition of a book, the Kindle downloads it the next time you open the book
+with Wi-Fi and opens it at the phone's place; a position from an older edition that does not fit
+the new one is taken by its percent.
+
+When the subscription ends, or a book leaves it, a downloaded book still opens and reads: it is
+marked «вне подписки», and its place stays on the Kindle — nothing about it goes to LitRes, so
+the phone does not see it. A book that was not downloaded is greyed out and says «Недоступно».
+Once the subscription is back, the place goes to the phone again by itself. Bought books are not
+affected.
 
 ## Sleep, reading settings, the shade
 
