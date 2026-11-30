@@ -4,6 +4,7 @@
 -- A chapter that is a stub in the build the reader has open gives no CFI: its text is not the
 -- book's.
 local Cfi = require("pereplet.core.epub.cfi")
+local Fb3Positions = require("pereplet.app.fb3_positions")
 local Locate = require("pereplet.core.epub.locate")
 local Xml = require("pereplet.core.epub.xml")
 
@@ -99,6 +100,47 @@ function Positions.to_xpointer(books, ref, cfi)
         return fragment
     end
     return fragment .. "/body/" .. path .. "." .. offset
+end
+
+-- The translator for a book of the app, by its form: an EPUB in parts speaks CFI, a one-file FB3
+-- speaks LitRes's paths. -> {
+--   to_point(xp, next_xp) -> { start, end_ } | nil,
+--   to_xpointer(start) -> xp | nil,
+--   there(server, doc) -> xp | nil: where in the open document the service's position is }
+function Positions.for_book(books, ref)
+    local meta = books:meta(ref)
+    if meta and meta.format == "file" then
+        local index = books:index(ref)
+        return {
+            to_point = function(xp, next_xp)
+                return Fb3Positions.to_point(index, xp, next_xp)
+            end,
+            to_xpointer = function(start)
+                return Fb3Positions.to_xpointer(index, start)
+            end,
+            there = function(server, doc)
+                local t = Fb3Positions.target(index, server, function(xp)
+                    local page = doc:getPageFromXPointer(xp)
+                    return page and page / math.max(1, doc:getPageCount()) or nil
+                end)
+                if not t then
+                    return nil
+                end
+                return t.xp or Fb3Positions.at_percent(doc, t.percent)
+            end,
+        }
+    end
+    return {
+        to_point = function(xp, next_xp)
+            return Positions.to_cfi(books, ref, xp, next_xp)
+        end,
+        to_xpointer = function(start)
+            return Positions.to_xpointer(books, ref, start)
+        end,
+        there = function(server)
+            return Positions.to_xpointer(books, ref, server.start)
+        end,
+    }
 end
 
 return Positions

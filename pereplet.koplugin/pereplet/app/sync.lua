@@ -168,6 +168,20 @@ function Sync:put(ref, position)
     end
 end
 
+-- The book's file changed (a new edition): the position waiting to go was taken in the old one;
+-- it goes as the new points at the same place (the caller finds them by its percent).
+-- -> true if there was one.
+function Sync:rebase(ref, point)
+    local entry = self:pending(ref)
+    if not (entry and point and point.start) then
+        return false
+    end
+    entry.start, entry.end_ = point.start, point.end_ or point.start
+    entry.seq = (entry.seq or 0) + 1
+    self.store:write(name(ref, ".json"), entry)
+    return true
+end
+
 function Sync:drop(ref)
     self.store:remove(name(ref, ".json"))
     self:set_index(ref, false)

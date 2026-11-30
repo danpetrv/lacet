@@ -129,6 +129,15 @@ function Books:ref_of(file)
     return Book.ref(meta.provider, meta.id)
 end
 
+-- The reader has moved the book's place to the new edition: no longer news.
+function Books:forget_previous(ref)
+    local meta = self:meta(ref)
+    if meta and meta.previous ~= nil then
+        meta.previous = nil
+        self:write_json(self:base(ref) .. "/book.json", meta)
+    end
+end
+
 function Books:whole(ref)
     local meta = self:meta(ref)
     if meta and meta.format == "file" then

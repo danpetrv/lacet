@@ -519,6 +519,10 @@ describe("Books of one file", function()
             "/FictionBook/body[1]/section[4]/section[2]/p[39]/text().0"
         )
         expect(books:previous("litres:9001")):to_be(90011)
+        -- the reader has dealt with it: the mark goes, the rest stays
+        books:forget_previous("litres:9001")
+        expect(books:previous("litres:9001")):to_be_nil()
+        expect(books:meta("litres:9001").version):to_be(90012)
     end)
 
     it("test_new_edition_fails_keeps_old", function()
