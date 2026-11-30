@@ -456,10 +456,10 @@ local function fake_unzip(fs)
 end
 
 local function make_file(p, dir)
-    local books, clock, app
-    books, clock, app, dir = make(p, dir)
+    local _, clock, app
+    _, clock, app, dir = make(p, dir)
     local fs = tmp.fs()
-    books = Books.new({ app = app, dir = dir, fs = fs, json = Json.new(codec), unzip = fake_unzip(fs) })
+    local books = Books.new({ app = app, dir = dir, fs = fs, json = Json.new(codec), unzip = fake_unzip(fs) })
     return books, clock, app, dir, fs
 end
 
