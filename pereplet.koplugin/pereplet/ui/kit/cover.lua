@@ -44,7 +44,7 @@ local function badge(letter, side)
         background = Blitbuffer.COLOR_WHITE,
         CenterContainer:new({
             dimen = Geom:new({ w = side, h = side }),
-            Base.text(letter, math.max(9, math.floor(side * 0.45)), { bold = true }),
+            Base.text(letter, math.max(8, math.floor(side * 0.38)), { bold = true }),
         }),
     })
 end
