@@ -24,8 +24,11 @@
 //   POST /yandex/test/down, /yandex/test/up           every Yandex route answers 503 while down
 //   POST /yandex/test/slow?ms=N                       book files come N ms late (0: at once)
 //   GET  /yandex/test/requests                        what came in, for the driver to check
+//
+// LitRes: /litres/… — see tests/mock/litres.ts.
 import { createCipheriv, randomBytes } from "node:crypto";
 import { deflateSync } from "node:zlib";
+import { litres } from "./litres.ts";
 
 const port = Number(process.argv[2] ?? 18766);
 const root = process.env.MOCK_DIR;
@@ -295,6 +298,7 @@ Bun.serve({
   async fetch(req: Request) {
     const url = new URL(req.url);
     if (url.pathname.startsWith("/yandex/")) return yandex(req, url, url.pathname.slice("/yandex".length));
+    if (url.pathname.startsWith("/litres/")) return litres(req, url, url.pathname.slice("/litres".length), fixtures, png);
     const [, channel, name, ...rest] = url.pathname.split("/");
     if (req.method !== "GET" || !channels.has(channel ?? "") || !name || rest.length > 0 || name.includes("..")) {
       return new Response("not found", { status: 404 });

@@ -1,0 +1,31 @@
+{
+ "status": 200,
+ "error": null,
+ "payload": {
+  "data": [
+   {
+    "id": 9006,
+    "title": "Прочитанная книга",
+    "art_type": 0,
+    "persons": [
+     {
+      "full_name": "Анна Тестова",
+      "role": "author"
+     }
+    ],
+    "cover_url": "/pub/c/cover/9006.jpg",
+    "read_percent": 100,
+    "is_available_with_subscription": true,
+    "art_subscription_status_for_user": "active_subscription",
+    "my_art_status": 0,
+    "read_at": "2026-08-01T08:00:00",
+    "release_file_id": 90061,
+    "is_finished": true
+   }
+  ],
+  "pagination": {
+   "next_page": null,
+   "previous_page": null
+  }
+ }
+}

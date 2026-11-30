@@ -1,0 +1,50 @@
+{
+ "status": 200,
+ "error": null,
+ "payload": {
+  "data": [
+   {
+    "id": 9005,
+    "title": "Ушедшая из подписки",
+    "art_type": 0,
+    "persons": [
+     {
+      "full_name": "Анна Тестова",
+      "role": "author"
+     }
+    ],
+    "cover_url": "/pub/c/cover/9005.jpg",
+    "read_percent": 60,
+    "is_available_with_subscription": false,
+    "art_subscription_status_for_user": "no_subscription",
+    "my_art_status": 0,
+    "read_at": "2026-10-01T12:00:00",
+    "release_file_id": 90051,
+    "is_finished": false
+   },
+   {
+    "id": 9007,
+    "title": "Вторая страница",
+    "art_type": 0,
+    "persons": [
+     {
+      "full_name": "Анна Тестова",
+      "role": "author"
+     }
+    ],
+    "cover_url": "/pub/c/cover/9007.jpg",
+    "read_percent": 3,
+    "is_available_with_subscription": true,
+    "art_subscription_status_for_user": "active_subscription",
+    "my_art_status": 0,
+    "read_at": "2026-09-01T08:00:00",
+    "release_file_id": 90071,
+    "is_finished": false
+   }
+  ],
+  "pagination": {
+   "next_page": null,
+   "previous_page": null
+  }
+ }
+}

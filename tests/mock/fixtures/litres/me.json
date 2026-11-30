@@ -1,0 +1,13 @@
+{
+ "status": 200,
+ "error": null,
+ "payload": {
+  "data": {
+   "id": 1,
+   "subscription": {
+    "is_active": true,
+    "valid_till": "2026-12-13T09:15:30"
+   }
+  }
+ }
+}

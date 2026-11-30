@@ -1,0 +1,50 @@
+{
+ "status": 200,
+ "error": null,
+ "payload": {
+  "data": [
+   {
+    "id": 9004,
+    "title": "Купленная книга",
+    "art_type": 0,
+    "persons": [
+     {
+      "full_name": "Анна Тестова",
+      "role": "author"
+     }
+    ],
+    "cover_url": "/pub/c/cover/9004.jpg",
+    "read_percent": 40,
+    "is_available_with_subscription": false,
+    "art_subscription_status_for_user": "no_subscription",
+    "my_art_status": 1,
+    "read_at": "2026-11-27T20:00:00",
+    "release_file_id": 90041,
+    "is_finished": false
+   },
+   {
+    "id": 9003,
+    "title": "Учебник в PDF",
+    "art_type": 4,
+    "persons": [
+     {
+      "full_name": "Анна Тестова",
+      "role": "author"
+     }
+    ],
+    "cover_url": "/pub/c/cover/9003.jpg",
+    "read_percent": 0,
+    "is_available_with_subscription": true,
+    "art_subscription_status_for_user": "active_subscription",
+    "my_art_status": 1,
+    "read_at": null,
+    "release_file_id": 90031,
+    "is_finished": false
+   }
+  ],
+  "pagination": {
+   "next_page": null,
+   "previous_page": null
+  }
+ }
+}

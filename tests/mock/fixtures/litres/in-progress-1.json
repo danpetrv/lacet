@@ -1,0 +1,69 @@
+{
+ "status": 200,
+ "error": null,
+ "payload": {
+  "data": [
+   {
+    "id": 9001,
+    "title": "Проверочная книга",
+    "art_type": 0,
+    "persons": [
+     {
+      "full_name": "Анна Тестова",
+      "role": "author"
+     }
+    ],
+    "cover_url": "/pub/c/cover/9001.jpg",
+    "read_percent": 17,
+    "is_available_with_subscription": true,
+    "art_subscription_status_for_user": "active_subscription",
+    "my_art_status": 0,
+    "read_at": "2026-11-29T09:16:49",
+    "release_file_id": 90011,
+    "is_finished": false
+   },
+   {
+    "id": 9002,
+    "title": "Аудиокнига",
+    "art_type": 1,
+    "persons": [
+     {
+      "full_name": "Анна Тестова",
+      "role": "author"
+     }
+    ],
+    "cover_url": "/pub/c/cover/9002.jpg",
+    "read_percent": 9,
+    "is_available_with_subscription": true,
+    "art_subscription_status_for_user": "active_subscription",
+    "my_art_status": 0,
+    "read_at": "2026-11-28T10:00:00",
+    "release_file_id": 90021,
+    "is_finished": false
+   },
+   {
+    "id": 9004,
+    "title": "Купленная книга",
+    "art_type": 0,
+    "persons": [
+     {
+      "full_name": "Анна Тестова",
+      "role": "author"
+     }
+    ],
+    "cover_url": "/pub/c/cover/9004.jpg",
+    "read_percent": 40,
+    "is_available_with_subscription": false,
+    "art_subscription_status_for_user": "no_subscription",
+    "my_art_status": 1,
+    "read_at": "2026-11-27T20:00:00",
+    "release_file_id": 90041,
+    "is_finished": false
+   }
+  ],
+  "pagination": {
+   "next_page": "/api/users/me/arts/in-progress?limit=50&after=PmR0OjIwMjYtMTEtMjc%3D",
+   "previous_page": null
+  }
+ }
+}

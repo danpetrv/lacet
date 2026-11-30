@@ -29,33 +29,13 @@ local DELAY = 60 -- seconds after a page turn
 local MIN_STEP, MAX_STEP = 1, 300 -- seconds one update may add to the time read
 local TIMEOUT = 60
 
-local function uuid4()
-    local b = { Random.bytes(16):byte(1, 16) }
-    b[7] = b[7] % 16 + 0x40
-    b[9] = b[9] % 64 + 0x80
-    local hex = {}
-    for i, x in ipairs(b) do
-        hex[i] = string.format("%02x", x)
-    end
-    local s = table.concat(hex)
-    return s:sub(1, 8)
-        .. "-"
-        .. s:sub(9, 12)
-        .. "-"
-        .. s:sub(13, 16)
-        .. "-"
-        .. s:sub(17, 20)
-        .. "-"
-        .. s:sub(21)
-end
-
 -- deps: app (providers, jobs, events, clock, scheduler, library, books), store, delay (seconds
 -- after a page turn, a minute by default), uuid (tests).
 function Sync.new(deps)
     local self = setmetatable({
         app = deps.app,
         store = deps.store,
-        uuid = deps.uuid or uuid4,
+        uuid = deps.uuid or Random.uuid4,
         delay = deps.delay or DELAY,
         sessions = {}, -- ref -> { id, last = time }
         sending = {}, -- ref -> true while a job runs
