@@ -1018,6 +1018,436 @@ quick("power_over_a_book_closes_it_first", function()
     check(table.concat(order, ",") == "book,app", "order: " .. table.concat(order, ","))
 end)
 
+-- Sleep, the reading settings, the shade. -----------------------------------------------------
+local Screensaver = require("ui/screensaver")
+local lfs = require("libs/libkoreader-lfs")
+
+-- Saves KOReader's and our settings that a scenario changes, and puts them back.
+local function keeping(keys, body)
+    local was = {}
+    for _, k in ipairs(keys) do
+        was[k] = G_reader_settings:readSetting(k)
+    end
+    local ok, err = pcall(body)
+    for _, k in ipairs(keys) do
+        if was[k] == nil then
+            G_reader_settings:delSetting(k)
+        else
+            G_reader_settings:saveSetting(k, was[k])
+        end
+    end
+    check(ok, tostring(err))
+end
+
+local SLEEP_KEYS = {
+    "pereplet_sleep_screen",
+    "pereplet_sleep_cover_fit",
+    "pereplet_sleep_cover_crop",
+    "pereplet_last_cover",
+}
+
+-- KOReader's sleep, as the device would go through it: setup, show, then waking.
+local function sleep_and_wake(name)
+    Screensaver:setup()
+    local seen = {
+        type = Screensaver.screensaver_type,
+        image = Screensaver.image,
+        file = Screensaver.image_file,
+    }
+    if seen.image then
+        seen.w, seen.h = seen.image:getWidth(), seen.image:getHeight()
+    end
+    Screensaver:show()
+    UIManager:forceRePaint()
+    if name then
+        shot(name)
+    end
+    Screensaver:close()
+    UIManager:forceRePaint()
+    check(not require("device").screen_saver_mode, "still in screen saver mode after waking")
+    return seen
+end
+
+scenarios[#scenarios + 1] = {
+    name = "sleep_cover_is_the_big_one",
+    run = after(
+        function()
+            local c = G_reader_settings:readSetting("pereplet_last_cover")
+            return c and c:match("%.full%.png$")
+        end,
+        30,
+        "the opened book's big cover never became the sleep cover",
+        function()
+            check(
+                G_reader_settings:readSetting("pereplet_last_cover")
+                    == app().covers:full_path(library_book("book-01")),
+                "not this book's"
+            )
+        end
+    ),
+}
+
+quick("sleep_cover_fill", function()
+    keeping(SLEEP_KEYS, function()
+        G_reader_settings:saveSetting("pereplet_sleep_screen", "cover")
+        G_reader_settings:saveSetting("pereplet_sleep_cover_fit", "fill")
+        G_reader_settings:saveSetting("pereplet_sleep_cover_crop", "bottom")
+        local W, H = screen_size()
+        local seen = sleep_and_wake("sleep-cover-fill")
+        check(seen.type == "cover", "type " .. tostring(seen.type))
+        check(seen.image ~= nil, "no picture made for the screen")
+        check(seen.w == W and seen.h == H, "the picture is " .. tostring(seen.w) .. "x" .. tostring(seen.h))
+        check(G_reader_settings:readSetting("screensaver_type") == "document_cover", "KOReader's type")
+        check(G_reader_settings:isFalse("screensaver_stretch_images"), "stretched")
+        -- Stretched: KOReader's own picture from the file, to the whole screen.
+        G_reader_settings:saveSetting("pereplet_sleep_cover_fit", "stretch")
+        seen = sleep_and_wake("sleep-cover-stretch")
+        check(seen.type == "cover" and seen.image ~= nil, "no stretched cover")
+        check(G_reader_settings:isTrue("screensaver_stretch_images"), "not stretched")
+        check(G_reader_settings:hasNot("screensaver_stretch_limit_percentage"), "a stretch limit")
+    end)
+end)
+
+quick("sleep_cover_broken", function()
+    keeping(SLEEP_KEYS, function()
+        local path = OUT .. "/broken-cover.jpg"
+        write(path, "\255\216\255 not a picture at all")
+        G_reader_settings:saveSetting("pereplet_last_cover", path)
+        G_reader_settings:saveSetting("pereplet_sleep_screen", "cover")
+        G_reader_settings:saveSetting("pereplet_sleep_cover_fit", "fill")
+        local seen = sleep_and_wake()
+        check(seen.type == "disable", "type " .. tostring(seen.type))
+        -- Gone from the disk: the same.
+        G_reader_settings:saveSetting("pereplet_last_cover", OUT .. "/no-such-cover.jpg")
+        G_reader_settings:saveSetting("pereplet_sleep_cover_fit", "stretch")
+        seen = sleep_and_wake()
+        check(seen.type == "disable", "gone: type " .. tostring(seen.type))
+    end)
+end)
+
+quick("sleep_own_picture", function()
+    keeping(SLEEP_KEYS, function()
+        local dir = app().sleep.own_dir
+        check(lfs.attributes(dir, "mode") == "directory", "no folder " .. tostring(dir))
+        local f = assert(io.open("resources/koreader.png", "rb"))
+        local png = f:read("*a")
+        f:close()
+        write(dir .. "/mine.png", png)
+        -- A newer file macOS leaves beside it: not a picture.
+        write(dir .. "/._mine.png", "AppleDouble")
+        lfs.touch(dir .. "/mine.png", os.time() - 60)
+        G_reader_settings:saveSetting("pereplet_sleep_screen", "own")
+        local seen = sleep_and_wake("sleep-own")
+        check(
+            G_reader_settings:readSetting("screensaver_document_cover") == dir .. "/mine.png",
+            "document_cover " .. tostring(G_reader_settings:readSetting("screensaver_document_cover"))
+        )
+        check(seen.type == "cover" and seen.image ~= nil, "type " .. tostring(seen.type))
+        os.remove(dir .. "/mine.png")
+        os.remove(dir .. "/._mine.png")
+        -- The folder empty: the book's cover.
+        sleep_and_wake()
+        check(
+            G_reader_settings:readSetting("screensaver_document_cover")
+                == G_reader_settings:readSetting("pereplet_last_cover"),
+            "not the book's cover with the folder empty"
+        )
+        G_reader_settings:saveSetting("pereplet_sleep_screen", "page")
+        seen = sleep_and_wake()
+        check(seen.type == "disable", "page: type " .. tostring(seen.type))
+    end)
+end)
+
+-- The settings over the book.
+local function settings_window()
+    local Window = require("pereplet.ui.window")
+    local w = Window:new({ app = app(), screen = settings_screen() })
+    UIManager:show(w)
+    UIManager:forceRePaint()
+    return w, { app = app(), shell = w }
+end
+
+-- The innermost widget with a callback that shows this text.
+local function tappable(widget, text)
+    local found
+    local function walk(w)
+        if type(w) ~= "table" then
+            return
+        end
+        if type(w.callback) == "function" and says(w, text) then
+            found = w
+        end
+        for _, child in ipairs(w) do
+            walk(child)
+        end
+    end
+    walk(widget)
+    return found
+end
+
+-- A row of the settings tapped, then a value picked in the list it opens.
+local function choose(window, row, value)
+    check(settings_to(row, window), "no row «" .. row .. "»")
+    local r = tappable(window[1], row)
+    check(r, "row «" .. row .. "» does not take a tap")
+    r.callback()
+    UIManager:forceRePaint()
+    local dialog = topmost()
+    check(dialog and dialog ~= window, "no list for «" .. row .. "»")
+    local b = tappable(dialog, value)
+    check(b, "no «" .. value .. "» in " .. table.concat(texts(dialog), " | "))
+    b.callback()
+    UIManager:forceRePaint()
+    check(topmost() == window, "the list stayed")
+end
+
+quick("settings_reading_rows", function()
+    keeping({ "full_refresh_count", "night_full_refresh_count", "night_mode" }, function()
+        local w, c = settings_window()
+        local ok, err = pcall(function()
+            for _, t in ipairs({
+                "ЧТЕНИЕ",
+                "Часы на странице",
+                "Тёмная тема",
+                "Обновление экрана",
+            }) do
+                check(settings_to(t, w), "no «" .. t .. "»")
+            end
+            choose(w, "Обновление экрана", "Каждые 12 страниц")
+            check(G_reader_settings:readSetting("full_refresh_count") == 12, "full_refresh_count")
+            check(
+                UIManager.FULL_REFRESH_COUNT == 12,
+                "KOReader's rate " .. tostring(UIManager.FULL_REFRESH_COUNT)
+            )
+            check(settings_to("Каждые 12 страниц ›", w), "the row does not say it")
+            choose(w, "Обновление экрана", "Каждую главу")
+            check(G_reader_settings:readSetting("full_refresh_count") == -1, "chapter")
+            settings_screen().actions.set_refresh(c, 6)
+            local night = G_reader_settings:isTrue("night_mode")
+            settings_screen().actions.toggle_dark(c)
+            UIManager:forceRePaint()
+            check(G_reader_settings:isTrue("night_mode") == not night, "the dark theme did not change once")
+            shot("settings-dark")
+            settings_screen().actions.toggle_dark(c)
+            UIManager:forceRePaint()
+            check(G_reader_settings:isTrue("night_mode") == night, "the dark theme did not come back")
+        end)
+        w:close()
+        check(ok, tostring(err))
+    end)
+end)
+
+quick("settings_sleep_rows", function()
+    keeping(
+        {
+            "pereplet_sleep_screen",
+            "pereplet_sleep_cover_fit",
+            "pereplet_sleep_cover_crop",
+            "auto_suspend_timeout_seconds",
+        },
+        function()
+            local w = settings_window()
+            local ok, err = pcall(function()
+                G_reader_settings:saveSetting("pereplet_sleep_cover_fit", "stretch")
+                w:refresh()
+                check(settings_to("СОН", w), "no «СОН»")
+                check(
+                    not settings_to("Обрезать", w),
+                    "«Обрезать» without «На весь экран»"
+                )
+                choose(w, "Обложка", "На весь экран")
+                check(G_reader_settings:readSetting("pereplet_sleep_cover_fit") == "fill", "fit")
+                check(G_reader_settings:isFalse("screensaver_stretch_images"), "KOReader's keys not written")
+                check(
+                    settings_to("Обрезать", w),
+                    "no «Обрезать» with «На весь экран»"
+                )
+                shot("settings-sleep")
+                choose(w, "Обрезать", "Только сверху")
+                check(G_reader_settings:readSetting("pereplet_sleep_cover_crop") == "top", "crop")
+                choose(w, "Заставка", "Текущая страница")
+                check(G_reader_settings:readSetting("pereplet_sleep_screen") == "page", "screen")
+                check(G_reader_settings:readSetting("screensaver_type") == "disable", "KOReader's type")
+                choose(w, "Уходить в сон через", "5 мин")
+                check(G_reader_settings:readSetting("auto_suspend_timeout_seconds") == 300, "seconds")
+                local a = reader().autosuspend
+                if a then
+                    check(a.auto_suspend_timeout_seconds == 300, "autosuspend kept its old timeout")
+                end
+                check(settings_to("5 мин ›", w), "the row does not say 5 мин")
+            end)
+            w:close()
+            check(ok, tostring(err))
+        end
+    )
+end)
+
+-- Whether the clock in the top margin draws anything.
+local function clock_ink()
+    local Blitbuffer = require("ffi/blitbuffer")
+    local W = screen_size()
+    local h = app().reading_view:top_margin()
+    local bb = Blitbuffer.new(W, h, Blitbuffer.TYPE_BB8)
+    bb:fill(Blitbuffer.COLOR_WHITE)
+    reader().view.view_modules.pereplet_time:paintTo(bb, 0, 0)
+    local dark = 0
+    for y = 0, h - 1 do
+        for x = 0, W - 1 do
+            if bb:getPixel(x, y):getColor8().a < 128 then
+                dark = dark + 1
+            end
+        end
+    end
+    bb:free()
+    return dark
+end
+
+quick("clock_off_hides_time", function()
+    keeping({ "pereplet_reading_clock" }, function()
+        local c = { app = app() }
+        check(clock_ink() > 0, "no clock to begin with")
+        settings_screen().actions.set_clock(c, false)
+        check(clock_ink() == 0, "the clock is still drawn")
+        settings_screen().actions.set_clock(c, true)
+        check(clock_ink() > 0, "the clock did not come back")
+    end)
+end)
+
+-- A swipe down from the middle of the screen.
+local function swipe_down()
+    local W, H = screen_size()
+    UIManager:forceRePaint()
+    UIManager:sendEvent(Event:new("Gesture", {
+        ges = "swipe",
+        direction = "south",
+        distance = math.floor(H * 0.3),
+        pos = Geom:new({ x = math.floor(W / 2), y = math.floor(H * 0.3), w = 0, h = 0 }),
+        time = require("ui/time").now(),
+    }))
+    UIManager:forceRePaint()
+end
+
+local function shades()
+    local n = 0
+    for _, e in ipairs(UIManager._window_stack) do
+        if e.widget.name == "PerepletShade" then
+            n = n + 1
+        end
+    end
+    return n
+end
+
+local function close_shades()
+    for i = #UIManager._window_stack, 1, -1 do
+        local w = UIManager._window_stack[i].widget
+        if w.name == "PerepletShade" then
+            w:close()
+        end
+    end
+    UIManager:forceRePaint()
+end
+
+quick("shade_opens_on_swipe_in_book", function()
+    swipe_down()
+    local shade = topmost()
+    check(shade and shade.name == "PerepletShade", "no shade: " .. tostring(shade and shade.name))
+    for _, t in ipairs({
+        "Авиарежим",
+        "Wi‑Fi",
+        "Тёмная тема",
+        "Синхр.",
+        "Все настройки",
+    }) do
+        check(says(shade, t), "no «" .. t .. "» in " .. table.concat(texts(shade), " | "))
+    end
+    shot("shade-book")
+    -- Over itself: no second one.
+    swipe_down()
+    check(shades() == 1, shades() .. " shades")
+    close_shades()
+end)
+
+quick("shade_dark_tile", function()
+    keeping({ "night_mode" }, function()
+        swipe_down()
+        local shade = topmost()
+        check(shade and shade.name == "PerepletShade", "no shade")
+        local night = G_reader_settings:isTrue("night_mode")
+        shade:tap("dark")
+        UIManager:forceRePaint()
+        check(G_reader_settings:isTrue("night_mode") == not night, "the dark theme did not change")
+        check(shade.state.dark == not night, "the tile does not show it")
+        shot("shade-dark")
+        shade:tap("dark")
+        UIManager:forceRePaint()
+        check(G_reader_settings:isTrue("night_mode") == night, "the dark theme did not come back")
+        -- Airplane mode (remembered here, there is no Kindle under us).
+        local was = shade.state.airplane
+        shade:tap("airplane")
+        check(shade.state.airplane == not was, "airplane tile")
+        shade:tap("airplane")
+        close_shades()
+    end)
+end)
+
+quick("shade_settings_tile", function()
+    swipe_down()
+    local shade = topmost()
+    check(shade and shade.name == "PerepletShade", "no shade")
+    shade:tap("settings")
+    UIManager:forceRePaint()
+    check(shades() == 0, "the shade stayed")
+    local w = topmost()
+    check(w and w.name == "PerepletWindow", "no settings over the book: " .. tostring(w and w.name))
+    w:close()
+    UIManager:forceRePaint()
+end)
+
+quick("shade_not_over_keyboard", function()
+    -- The keyboard up: its keys take swipes.
+    local InputDialog = require("ui/widget/inputdialog")
+    local input = InputDialog:new({ title = "Поиск", input = "" })
+    UIManager:show(input)
+    input:onShowKeyboard()
+    UIManager:forceRePaint()
+    swipe_down()
+    local n = shades()
+    UIManager:close(input)
+    UIManager:forceRePaint()
+    check(n == 0, "a shade over the keyboard")
+    -- Asleep: nothing.
+    local Device = require("device")
+    Device.screen_saver_mode = true
+    swipe_down()
+    Device.screen_saver_mode = false
+    n = shades()
+    close_shades()
+    check(n == 0, "a shade over the sleep screen")
+end)
+
+quick("shade_closes_on_tap_below", function()
+    local W, H = screen_size()
+    swipe_down()
+    check(shades() == 1, "no shade")
+    local shade = topmost()
+    -- A tap on the shade itself (not a tile) keeps it.
+    tap_at(W / 2, shade.area.h - 5)
+    check(shades() == 1, "a tap on the shade put it away")
+    tap_at(W / 2, H * 0.9)
+    check(shades() == 0, "a tap below the shade did not put it away")
+    -- A swipe up puts it away too.
+    swipe_down()
+    UIManager:sendEvent(Event:new("Gesture", {
+        ges = "swipe",
+        direction = "north",
+        distance = math.floor(H * 0.3),
+        pos = Geom:new({ x = math.floor(W / 2), y = math.floor(H * 0.6), w = 0, h = 0 }),
+        time = require("ui/time").now(),
+    }))
+    UIManager:forceRePaint()
+    check(shades() == 0, "a swipe up did not put it away")
+end)
+
 scenarios[#scenarios + 1] = {
     name = "chrome_back_to_library",
     run = function(done)
@@ -1037,6 +1467,26 @@ scenarios[#scenarios + 1] = {
         )(done)
     end,
 }
+
+quick("shade_opens_on_swipe_in_library", function()
+    check(UIManager:isWidgetShown(app().shell), "not in the library")
+    swipe_down()
+    local shade = topmost()
+    check(shade and shade.name == "PerepletShade", "no shade over the library")
+    shot("shade-library")
+    shade:tap("settings")
+    UIManager:forceRePaint()
+    check(shades() == 0, "the shade stayed")
+    check(app().shell.current == "settings", "not on the settings: " .. tostring(app().shell.current))
+    app().shell:show("library")
+end)
+
+quick("no_koreader_updates", function()
+    local Device = require("device")
+    check(Device:hasOTAUpdates() == false, "KOReader's own updates are offered")
+    local info = require("ui/elements/common_info_menu_table")
+    check(info.ota_update == nil, "KOReader's menu has «Update»")
+end)
 
 scenarios[#scenarios + 1] = {
     name = "open_denied",

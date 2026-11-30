@@ -27,6 +27,7 @@ local Http = require("pereplet.infra.http")
 local HttpKo = require("pereplet.infra.http_ko")
 local Launcher = require("pereplet.platform.launcher")
 local PlatformSleep = require("pereplet.platform.sleep")
+local NoOta = require("pereplet.platform.no_ota")
 local Radio = require("pereplet.platform.radio")
 local Shade = require("pereplet.ui.shade")
 local NetworkMgr = require("ui/network/manager")
@@ -241,6 +242,7 @@ function Pereplet:init()
         if AppMode.enabled() then
             add_sleep(app)
             add_shade(app)
+            NoOta.apply(require("device"), package.loaded)
         end
         local ext = os.getenv("PEREPLET_DIR")
         if AppMode.enabled() and ext then
