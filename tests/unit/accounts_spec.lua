@@ -36,6 +36,13 @@ local function service()
         p.state = "signed_in"
         return true
     end
+    function account.sign_in(_, email, password)
+        if email ~= "reader@example.com" or password ~= "secret" then
+            return nil, Err.new("auth", "wrong email or password")
+        end
+        p.state = "signed_in"
+        return true
+    end
     function account.sign_out()
         p.state = "signed_out"
         return true
@@ -129,5 +136,24 @@ describe("Accounts", function()
         local url, err = accounts:signin_url("nope")
         expect(url):to_be_nil()
         expect(err.kind):to_be("invalid")
+    end)
+
+    it("by email and password: in a job, then the library at once", function()
+        local accounts, _, clock, p, changed = make()
+        local got
+        accounts:sign_in("yandex", "reader@example.com", "wrong", function(ok, err)
+            got = { ok = ok, err = err }
+        end)
+        clock:advance(1)
+        expect(got.ok):to_be_nil()
+        expect(got.err.kind):to_be("auth")
+        expect(#changed):to_be(0)
+        accounts:sign_in("yandex", "reader@example.com", "secret", function(ok, err)
+            got = { ok = ok, err = err }
+        end)
+        clock:advance(1)
+        expect(got.ok):to_be(true)
+        expect(changed):to_equal({ "yandex" })
+        expect(p.library_calls):to_be(1)
     end)
 end)

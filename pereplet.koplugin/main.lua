@@ -17,6 +17,8 @@ local Library = require("pereplet.app.library")
 local Pkce = require("pereplet.core.pkce")
 local Random = require("pereplet.infra.random")
 local Aes = require("pereplet.infra.aes")
+local Litres = require("pereplet.providers.litres.init")
+local LitresClient = require("pereplet.providers.litres.client")
 local Yandex = require("pereplet.providers.yandex.init")
 local YandexParts = require("pereplet.providers.yandex.parts")
 local YandexClient = require("pereplet.providers.yandex.client")
@@ -54,8 +56,14 @@ local function read_line(path)
 end
 
 -- Where book covers may come from (seen in the service's answers).
-local COVER_HOSTS =
-    { "api.bookmate.ru", "*.bookmate.ru", "*.bookmate.yandex.net", "*.mds.yandex.net", "yastatic.net" }
+local COVER_HOSTS = {
+    "api.bookmate.ru",
+    "*.bookmate.ru",
+    "*.bookmate.yandex.net",
+    "*.mds.yandex.net",
+    "yastatic.net",
+    "cdn.litres.ru",
+}
 
 -- Yandex Books. PEREPLET_YANDEX_URL points everything at a mock server (the UI tests).
 local function add_yandex(app, credentials, json, version, cache)
@@ -97,6 +105,29 @@ local function add_yandex(app, credentials, json, version, cache)
     return mock ~= nil
 end
 
+-- LitRes. PEREPLET_LITRES_URL points everything at a mock server (the UI tests): its /api,
+-- /site (downloads) and /cdn (covers).
+local function add_litres(app, credentials, json, version)
+    local mock = os.getenv("PEREPLET_LITRES_URL")
+    local http = Http.new({
+        transport = HttpKo.transport,
+        user_agent = "Pereplet/" .. version,
+        allow_local = mock ~= nil,
+        hosts = not mock and { "api.litres.ru", "www.litres.ru" } or nil,
+    })
+    local client = LitresClient.new({
+        http = http,
+        json = json,
+        credentials = credentials,
+        base = mock and (mock .. "/api") or nil,
+        site = mock and (mock .. "/site") or nil,
+    })
+    app.providers:register(
+        Litres.new({ client = client, credentials = credentials, cdn = mock and (mock .. "/cdn") or nil })
+    )
+    return mock ~= nil
+end
+
 local function build()
     local scheduler = Scheduler.new(UIManager)
     local fs = Fs.new()
@@ -120,6 +151,7 @@ local function build()
     app.credentials = Credentials.new({ store = store })
     local cache = Store.new({ root = root .. "/cache", fs = fs, json = json })
     local mock = add_yandex(app, app.credentials, json, version, cache)
+    mock = add_litres(app, app.credentials, json, version) or mock
     app.library = Library.new({ app = app })
     app.accounts = Accounts.new({ app = app })
     app.books = Books.new({ app = app, dir = root .. "/books", fs = fs, json = json })

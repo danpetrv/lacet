@@ -25,6 +25,7 @@ local IconButton = require("pereplet.ui.kit.iconbutton")
 local Pager = require("pereplet.ui.kit.pager")
 local Pages = require("pereplet.core.pages")
 local SignIn = require("pereplet.ui.screens.signin_yandex")
+local SignInLitres = require("pereplet.ui.screens.signin_litres")
 local Sleep = require("pereplet.core.sleep")
 
 local PAD = 24
@@ -38,7 +39,11 @@ end
 -- What a tap on a row does; the UI scenarios call these too.
 Settings.actions = {}
 
-function Settings.actions.sign_in(ctx)
+-- Each service its own way in: Yandex by a QR code, LitRes by email and password.
+function Settings.actions.sign_in(ctx, id)
+    if id == "litres" then
+        return ctx.shell:push(SignInLitres.screen())
+    end
     ctx.shell:push(SignIn.screen())
 end
 

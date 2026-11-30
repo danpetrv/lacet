@@ -31,6 +31,19 @@ end
 
 -- cb(true) or cb(nil, Err), on the UI loop.
 function Accounts:finish(id, code, cb)
+    return self:signin_job(id, cb, function(p)
+        return p.account():finish_signin(code)
+    end)
+end
+
+-- A service that signs in by email and password (LitRes); cb as for finish.
+function Accounts:sign_in(id, email, password, cb)
+    return self:signin_job(id, cb, function(p)
+        return p.account():sign_in(email, password)
+    end)
+end
+
+function Accounts:signin_job(id, cb, work)
     local p, err = self:provider(id)
     if not p then
         return cb(nil, err)
@@ -39,7 +52,7 @@ function Accounts:finish(id, code, cb)
         name = "signin." .. id,
         timeout = 60,
         fn = function()
-            return p.account():finish_signin(code)
+            return work(p)
         end,
         on_done = function(ok, ferr)
             if not ok then
