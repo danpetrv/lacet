@@ -30,8 +30,16 @@ local Shell = InputContainer:extend({
 })
 
 -- What the app announces that may change what a screen shows.
-local EVENTS =
-    { "library_changed", "cover_ready", "signed_out", "library_failed", "account_changed", "book_whole" }
+local EVENTS = {
+    "library_changed",
+    "cover_ready",
+    "signed_out",
+    "library_failed",
+    "account_changed",
+    "book_whole",
+    "search_changed",
+    "showcase_changed",
+}
 
 function Shell:init()
     local screen = Device.screen

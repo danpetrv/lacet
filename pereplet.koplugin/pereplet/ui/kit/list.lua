@@ -25,6 +25,7 @@ local List = InputContainer:extend({
     on_back = nil,
     on_page = nil, -- function(n)
     empty_text = "Здесь пока пусто",
+    count = nil, -- the number after the title: #items by default, false for none
 })
 
 function List:pages()
@@ -39,8 +40,12 @@ function List:init()
         heading[#heading + 1] = Base.tap(Base.text("‹", 34, { bold = true }), self.on_back)
         heading[#heading + 1] = HorizontalSpan:new({ width = Base.px(16) })
     end
-    heading[#heading + 1] =
-        Base.text(self.title .. " · " .. #self.items, 24, { bold = true, max_width = inner - Base.px(60) })
+    local count = self.count
+    if count == nil then
+        count = #self.items
+    end
+    local title = count and (self.title .. " · " .. count) or self.title
+    heading[#heading + 1] = Base.text(title, 24, { bold = true, max_width = inner - Base.px(60) })
     local head = FrameContainer:new({ bordersize = 0, padding = pad, padding_bottom = Base.px(12), heading })
     local foot_h = Base.px(64)
     local rows_h = self.height - head:getSize().h - foot_h - Size.line.medium

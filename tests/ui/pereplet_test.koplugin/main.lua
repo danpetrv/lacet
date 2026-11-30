@@ -2582,7 +2582,8 @@ scenarios[#scenarios + 1] = {
                 for _, b in ipairs(app().library:books()) do
                     n = n + (b.provider == "litres" and 1 or 0)
                 end
-                return n == 5 and app().shell.current == "library"
+                -- four lists: «Читаю», bought, «Прочитанные», «Отложено» (9103)
+                return n == 6 and app().shell.current == "library"
             end,
             40,
             "not signed in, or no LitRes books after it",

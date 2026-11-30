@@ -17,9 +17,12 @@ local function progress(book)
     return nil
 end
 
--- «17% · по подписке», «куплена», «60% · вне подписки», «Недоступно»; «17% · скачана · Яндекс
--- Книги» for a service that does not say how.
+-- «17% · по подписке», «куплена», «60% · вне подписки», «Недоступно», «только покупка» (found
+-- in the catalog); «17% · скачана · Яндекс Книги» for a service that does not say how.
 function Access.caption(book, app)
+    if book.access == "purchase_only" then
+        return "только покупка"
+    end
     local parts = {}
     local function add(s)
         if s then
@@ -51,6 +54,9 @@ end
 
 -- Under a cover in «Читаю»: the percent; «Недоступно» for a book that cannot be opened.
 function Access.short(book, app)
+    if book.access == "purchase_only" then
+        return "только покупка"
+    end
     if Access.dim(book, app) then
         return "Недоступно"
     end
@@ -60,6 +66,9 @@ end
 
 -- A book that cannot be opened: not to be had and not here.
 function Access.dim(book, app)
+    if book.access == "purchase_only" then
+        return true
+    end
     return book.access == "unavailable" and not downloaded(book, app)
 end
 

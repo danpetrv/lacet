@@ -52,6 +52,16 @@ describe("How a book is had", function()
         expect(Access.caption(y, app(true))):to_be("5% · скачана · Яндекс Книги")
     end)
 
+    it("test_purchase_only_caption: a book only a purchase gives is said so, and pale", function()
+        local b = litres({ access = "purchase_only" })
+        expect(Access.caption(b, app())):to_be("только покупка")
+        expect(Access.dim(b, app())):to_be(true)
+        expect(Access.short(b, app())):to_be("только покупка")
+        -- a book of the catalog, not in the library: no service name for Yandex either
+        local y = { ref = "yandex:2", provider = "yandex", access = "subscription", in_library = false }
+        expect(Access.caption(y, app())):to_be("Яндекс Книги")
+    end)
+
     it("test_dim_only_what_cannot_be_had", function()
         expect(Access.dim(litres({ access = "unavailable" }), app(false))):to_be(true)
         expect(Access.dim(litres({ access = "unavailable" }), app(true))):to_be(false)
