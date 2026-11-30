@@ -175,7 +175,7 @@ function View:place()
         page = doc:getCurrentPage(),
         pages = doc:getPageCount(),
         fragment = tonumber((doc:getXPointer() or ""):match("DocFragment%[(%d+)%]")),
-        fragments = self.session and #self.session.meta.spine or nil,
+        fragments = self.session and self.session.meta.spine and #self.session.meta.spine or nil,
         stubs = self:has_stubs(),
     })
 end

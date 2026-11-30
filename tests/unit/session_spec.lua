@@ -235,4 +235,24 @@ describe("Reader session", function()
             expect(ui.reloads):to_be(1)
         end
     )
+
+    it("a book of one file: no stubs, nothing to fetch, nothing to swap", function()
+        local ui = fake_ui("/FictionBook/body/section/p/text().0", "/FictionBook/body/section/p/text().0")
+        ui.document.file = "/data/books/litres/9001/book.fb3"
+        local app = fake_app({})
+        app.books.meta = function()
+            return { format = "file", provider = "litres", id = "9001", version = 90011, ext = "fb3" }
+        end
+        local s = Session.attach(ui, app)
+        expect(s.ref):to_be("yandex:b")
+        expect(s.kind):to_be("file")
+        expect(s.stubs):to_equal({})
+        s:check()
+        expect(app.rest_started):to_be(0)
+        expect(app.rebuilt):to_be(0)
+        expect(ui.went):to_equal({})
+        app.events:emit("network")
+        expect(app.rest_started):to_be(0)
+        s:close()
+    end)
 end)

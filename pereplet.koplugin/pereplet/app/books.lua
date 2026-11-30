@@ -8,12 +8,22 @@
 --   book.epub.next, next.json         a newer build, put in place by swap() when the reader can
 --   whole        every file is here: the book opens without network
 --
+-- A book that is one file (a source of kind "file": LitRes's FB3) is simpler:
+--   book.json    { format = "file", provider, id, version, ext, previous }: version is the
+--                service's id of the file, previous the one it replaced (a new edition)
+--   book.fb3     what the reader opens, whole: it opens without network
+--   fb3index.json  the tree of its text (core/fb3/path.lua), for positions
+-- A new edition is fetched on opening, with network; the old file stays until the new one is in.
+--
 -- Each file has one writer, so the app and its jobs never write the same file at once.
 -- Events: book_parts(ref) (a file arrived), book_whole(ref).
 local Assemble = require("pereplet.core.epub.assemble")
 local Book = require("pereplet.core.book")
+local Archive = require("pereplet.infra.archive")
 local Err = require("pereplet.core.err")
+local Fb3Path = require("pereplet.core.fb3.path")
 local Opf = require("pereplet.core.epub.opf")
+local Package = require("pereplet.core.fb3.package")
 local Paths = require("pereplet.core.epub.paths")
 local Zip = require("pereplet.core.epub.zip")
 
@@ -25,13 +35,15 @@ local MAX_FAILURES = 5
 local FIRST_DOCS = 4
 local TIMEOUT = 120 -- seconds without news from a job
 
--- deps: app (providers, jobs, events, scheduler), dir, fs, json (core Json).
+-- deps: app (providers, jobs, events, scheduler), dir, fs, json (core Json), unzip (path, name
+-- -> bytes | nil, Err: a file out of a ZIP; infra/archive by default).
 function Books.new(deps)
     return setmetatable({
         app = deps.app,
         dir = deps.dir,
         fs = deps.fs,
         json = deps.json,
+        unzip = deps.unzip or Archive.read,
         state = {}, -- ref -> { waiters = {cb}, rest = bool }
     }, Books)
 end
@@ -46,6 +58,10 @@ function Books:base(ref)
 end
 
 function Books:file(ref)
+    local meta = self:meta(ref)
+    if meta and meta.format == "file" then
+        return self:base(ref) .. "/book." .. (meta.ext or "fb3")
+    end
     return self:base(ref) .. "/book.epub"
 end
 
@@ -86,7 +102,19 @@ end
 -- What the book is made of (book.json), or nil.
 function Books:meta(ref)
     local meta = self:read_json(self:base(ref) .. "/book.json")
-    return type(meta) == "table" and meta.format == FORMAT and meta or nil
+    return type(meta) == "table" and (meta.format == FORMAT or meta.format == "file") and meta or nil
+end
+
+-- The tree of a one-file book's text (core/fb3/path.lua), or nil.
+function Books:index(ref)
+    local index = self:read_json(self:base(ref) .. "/fb3index.json")
+    return type(index) == "table" and index or nil
+end
+
+-- The file a new edition replaced, when the last opening brought one; else nil.
+function Books:previous(ref)
+    local meta = self:meta(ref)
+    return meta and meta.format == "file" and meta.previous or nil
 end
 
 -- The ref of a file the reader has open, if it is one of these books.
@@ -102,6 +130,10 @@ function Books:ref_of(file)
 end
 
 function Books:whole(ref)
+    local meta = self:meta(ref)
+    if meta and meta.format == "file" then
+        return true
+    end
     return self.fs:exists(self:base(ref) .. "/whole")
 end
 
@@ -400,7 +432,104 @@ function Books:fetch_rest(ref, report)
     return { complete = complete, fetched = fetched }
 end
 
+-- The file job: the book's file, its tree, then put in place. A failure leaves what was here.
+function Books:fetch_file(book)
+    local base = self:base(book.ref)
+    local p = self.app.providers:get(book.provider)
+    local src = p.open(book.id, book.extra)
+    local data, err = src.fetch()
+    if not data then
+        return nil, err
+    end
+    local ext = src.format or "fb3"
+    local tmp = base .. "/book." .. ext .. ".tmp"
+    self.fs:mkdir_p(base)
+    assert(self.fs:write(tmp, data))
+    local function give_up(e)
+        self.fs:remove(tmp)
+        return nil, e
+    end
+    local types = self.unzip(tmp, "[Content_Types].xml")
+    local rels = self.unzip(tmp, "fb3/_rels/description.xml.rels")
+    local body
+    body, err = self.unzip(tmp, Package.body_path(types, rels))
+    if not body then
+        return give_up(Err.new("invalid", "not an FB3 book: " .. tostring(err)))
+    end
+    local index
+    index, err = Fb3Path.index(body)
+    if not index then
+        return give_up(err)
+    end
+    local old = self:meta(book.ref)
+    local before = old and old.format == "file" and old.version or nil
+    self:write_json(base .. "/fb3index.next", index)
+    assert(self.fs:rename(tmp, base .. "/book." .. ext))
+    assert(self.fs:rename(base .. "/fb3index.next", base .. "/fb3index.json"))
+    self:write_json(base .. "/book.json", {
+        format = "file",
+        provider = book.provider,
+        id = book.id,
+        version = src.version,
+        ext = ext,
+        previous = (before ~= nil and before ~= src.version) and before or nil,
+    })
+    return { file = base .. "/book." .. ext }
+end
+
 -- On the UI loop. ---------------------------------------------------------------------------
+
+-- Whether the service gives this book as one file.
+function Books:is_file(book)
+    local meta = self:meta(book.ref)
+    if meta then
+        return meta.format == "file"
+    end
+    local p = self.app.providers:get(book.provider)
+    local src = p and p.open(book.id)
+    return type(src) == "table" and src.kind == "file"
+end
+
+-- A one-file book: here and current -> at once; a new edition -> fetched, the old one if that
+-- fails; not here -> fetched. A book the service no longer gives opens only if it is here.
+function Books:open_file(book, cb)
+    local ref = book.ref
+    local st = self.state[ref]
+    local meta = self:meta(ref)
+    local file = self:file(ref)
+    local have = meta ~= nil and meta.format == "file" and self.fs:exists(file)
+    local wanted = type(book.extra) == "table" and book.extra.release_file_id or nil
+    if book.access == "unavailable" or (have and (wanted == nil or wanted == meta.version)) then
+        return self:later(function()
+            if have then
+                cb(file)
+            else
+                cb(nil, Err.new("denied", "not in the subscription"))
+            end
+        end)
+    end
+    st.waiters = { cb }
+    self.app.jobs:submit({
+        name = "book.open." .. ref,
+        timeout = TIMEOUT,
+        fn = function()
+            return self:fetch_file(book)
+        end,
+        on_done = function(res, err)
+            local waiters = st.waiters
+            st.waiters = nil
+            for _, w in ipairs(waiters) do
+                if res then
+                    w(res.file)
+                elseif have then
+                    w(file)
+                else
+                    w(nil, err)
+                end
+            end
+        end,
+    })
+end
 
 function Books:later(fn)
     self.app.scheduler:next_tick(fn)
@@ -414,6 +543,9 @@ function Books:open(book, cb)
     if st.waiters then
         st.waiters[#st.waiters + 1] = cb
         return
+    end
+    if self.app.providers:get(book.provider) and self:is_file(book) then
+        return self:open_file(book, cb)
     end
     local file = self:file(ref)
     if self:whole(ref) then

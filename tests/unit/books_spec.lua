@@ -389,3 +389,195 @@ describe("Books", function()
         expect(reports >= 3):to_be(true) -- the description, the cover page, chapter 1, its style
     end)
 end)
+
+-- A book that is one file (LitRes, FB3). The service's file for a version is "FB3:<version>";
+-- "unzipping" it gives the fixture book (version 90012: the new edition, one paragraph more at
+-- the start of chapter 5).
+local FIX = "litres/book/"
+local NEW_P = "<subtitle>* * *</subtitle>\n<p>Абзац нового издания.</p>"
+
+local function file_book(extra)
+    local b = {
+        ref = "litres:9001",
+        provider = "litres",
+        id = "9001",
+        title = "Проверочная книга",
+        kind = "book",
+        access = "subscription",
+        extra = { release_file_id = 90011 },
+    }
+    for k, v in pairs(extra or {}) do
+        b[k] = v
+    end
+    return b
+end
+
+local function file_service(opts)
+    opts = opts or {}
+    local p = { id = "litres", title = "Литрес", badge = "Л", capabilities = {}, calls = {} }
+    function p.account()
+        return {
+            state = function()
+                return "signed_in"
+            end,
+        }
+    end
+    function p.open(_, state)
+        local src = { kind = "file", format = "fb3", version = state and state.release_file_id }
+        function src.fetch()
+            p.calls[#p.calls + 1] = src.version
+            if opts.fail and opts.fail[src.version] then
+                return nil, opts.fail[src.version]
+            end
+            return "FB3:" .. tostring(src.version)
+        end
+        return src
+    end
+    for _, f in ipairs({ "library", "search", "book", "pull_position", "push_position" }) do
+        p[f] = function()
+            return nil, Err.new("invalid", "no")
+        end
+    end
+    return p
+end
+
+local function fake_unzip(fs)
+    return function(path, name)
+        local data = fs:read(path)
+        if not (data and data:match("^FB3:")) then
+            return nil, Err.new("invalid", "not an archive")
+        end
+        local body = fixtures.read(FIX .. name)
+        if name == "fb3/body.xml" and data == "FB3:90012" then
+            body = body:gsub("<subtitle>%* %* %*</subtitle>", NEW_P, 1)
+        end
+        return body
+    end
+end
+
+local function make_file(p, dir)
+    local books, clock, app
+    books, clock, app, dir = make(p, dir)
+    local fs = tmp.fs()
+    books = Books.new({ app = app, dir = dir, fs = fs, json = Json.new(codec), unzip = fake_unzip(fs) })
+    return books, clock, app, dir, fs
+end
+
+describe("Books of one file", function()
+    local Path = require("pereplet.core.fb3.path")
+
+    it("test_file_book_downloads_and_indexes", function()
+        local p = file_service()
+        local books, clock, _, _, fs = make_file(p)
+        local got = open(books, clock, file_book())
+        expect(got.err):to_be_nil()
+        expect(got.file:match("/litres/9001/book%.fb3$") ~= nil):to_be(true)
+        expect(fs:read(got.file)):to_be("FB3:90011")
+        expect(p.calls):to_equal({ 90011 })
+        local ref = "litres:9001"
+        expect(books:file(ref)):to_be(got.file)
+        expect(books:ref_of(got.file)):to_be(ref)
+        expect(books:meta(ref)):to_equal({
+            format = "file",
+            provider = "litres",
+            id = "9001",
+            version = 90011,
+            ext = "fb3",
+        })
+        expect(books:stubs(ref)):to_equal({})
+        expect(books:whole(ref)):to_be(true)
+        local index = assert(books:index(ref))
+        expect(Path.to_xpointer(index, "/1/5/3/41/1.0")):to_be(
+            "/FictionBook/body[1]/section[4]/section[2]/p[38]/text().0"
+        )
+    end)
+
+    it("test_file_book_opens_offline", function()
+        local p = file_service()
+        local books, clock = make_file(p)
+        open(books, clock, file_book())
+        p.fail = nil
+        local offline = file_service({ fail = { [90011] = Err.new("network", "offline") } })
+        local again, clock2 = make_file(offline, books.dir)
+        local got = open(again, clock2, file_book())
+        expect(got.err):to_be_nil()
+        expect(got.file:match("book%.fb3$") ~= nil):to_be(true)
+        expect(offline.calls):to_equal({})
+    end)
+
+    it("test_new_edition_on_open", function()
+        local p = file_service()
+        local books, clock, _, _, fs = make_file(p)
+        open(books, clock, file_book())
+        local got = open(books, clock, file_book({ extra = { release_file_id = 90012 } }))
+        expect(got.err):to_be_nil()
+        expect(p.calls):to_equal({ 90011, 90012 })
+        expect(fs:read(got.file)):to_be("FB3:90012")
+        expect(books:meta("litres:9001").version):to_be(90012)
+        -- the index is the new edition's: chapter 5's paragraphs moved one on
+        expect(Path.to_xpointer(books:index("litres:9001"), "/1/5/3/42/1.0")):to_be(
+            "/FictionBook/body[1]/section[4]/section[2]/p[39]/text().0"
+        )
+        expect(books:previous("litres:9001")):to_be(90011)
+    end)
+
+    it("test_new_edition_fails_keeps_old", function()
+        local p = file_service({ fail = { [90012] = Err.new("network", "offline") } })
+        local books, clock, _, _, fs = make_file(p)
+        open(books, clock, file_book())
+        local got = open(books, clock, file_book({ extra = { release_file_id = 90012 } }))
+        expect(got.err):to_be_nil()
+        expect(fs:read(got.file)):to_be("FB3:90011")
+        expect(books:meta("litres:9001").version):to_be(90011)
+        expect(books:index("litres:9001")):to_be_truthy()
+        expect(books:previous("litres:9001")):to_be_nil()
+    end)
+
+    it("test_unavailable_not_downloaded_denied", function()
+        local p = file_service()
+        local books, clock = make_file(p)
+        local got = open(books, clock, file_book({ access = "unavailable" }))
+        expect(got.file):to_be_nil()
+        expect(got.err.kind):to_be("denied")
+        expect(p.calls):to_equal({})
+    end)
+
+    it("test_unavailable_downloaded_opens_without_network", function()
+        local p = file_service()
+        local books, clock = make_file(p)
+        open(books, clock, file_book())
+        local got =
+            open(books, clock, file_book({ access = "unavailable", extra = { release_file_id = 90012 } }))
+        expect(got.err):to_be_nil()
+        expect(got.file:match("book%.fb3$") ~= nil):to_be(true)
+        expect(p.calls):to_equal({ 90011 })
+    end)
+
+    it("a failed first download leaves nothing behind", function()
+        local p = file_service({ fail = { [90011] = Err.new("denied", "HTTP 403") } })
+        local books, clock, _, dir, fs = make_file(p)
+        local got = open(books, clock, file_book())
+        expect(got.err.kind):to_be("denied")
+        expect(books:meta("litres:9001")):to_be_nil()
+        expect(fs:exists(dir .. "/litres/9001/book.fb3")):to_be(false)
+    end)
+
+    it("a file that is not an FB3 is an error, and leaves the old one", function()
+        local p = file_service()
+        local books, clock, _, _, fs = make_file(p)
+        open(books, clock, file_book())
+        p.open = function()
+            return {
+                kind = "file",
+                format = "fb3",
+                version = 90012,
+                fetch = function()
+                    return "<html>not a book</html>"
+                end,
+            }
+        end
+        local got = open(books, clock, file_book({ extra = { release_file_id = 90012 } }))
+        expect(fs:read(got.file)):to_be("FB3:90011")
+        expect(books:meta("litres:9001").version):to_be(90011)
+    end)
+end)

@@ -3,6 +3,7 @@
 -- stub whose chapter has come, puts the newer build in place and reloads. After a reload a place
 -- that is gone (it was inside a stub) becomes the start of the same chapter.
 -- KOReader numbers the spine's items as /body/DocFragment[n], every itemref (a picture too).
+-- A book that is one file (FB3) is whole from the start: its session has nothing to fetch or swap.
 local Session = {}
 Session.__index = Session
 
@@ -26,6 +27,12 @@ function Session.attach(ui, app)
     local meta = ref and app.books:meta(ref)
     if not meta then
         return nil
+    end
+    if meta.format == "file" then
+        return setmetatable(
+            { ui = ui, app = app, ref = ref, meta = meta, kind = "file", stubs = {}, tokens = {} },
+            Session
+        )
     end
     local self =
         setmetatable({ ui = ui, app = app, ref = ref, meta = meta, tokens = {}, stuck = {} }, Session)
@@ -81,7 +88,7 @@ end
 
 -- The reader moved, or a file came: a stub here or just ahead whose chapter is in?
 function Session:check()
-    if self.closed or self.busy then
+    if self.closed or self.busy or self.kind == "file" then
         return
     end
     local n = fragment_of_xp(self.ui.document:getXPointer())
