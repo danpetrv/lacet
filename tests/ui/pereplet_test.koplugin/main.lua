@@ -3024,6 +3024,80 @@ scenarios[#scenarios + 1] = {
     end),
 }
 
+-- The power button asks what to do: leave, sleep, or turn the Kindle off. A Kindle stands in for
+-- the emulator, which can do neither of the last two.
+quick("power_menu", function()
+    app().shell:show("settings")
+    local kindle = {
+        canSuspend = function()
+            return true
+        end,
+        isKindle = function()
+            return true
+        end,
+    }
+    local dialog = settings_screen().actions.power(ctx(), kindle)
+    UIManager:forceRePaint()
+    local said = texts(dialog)
+    local want =
+        { "Выйти из приложения", "Сон", "Выключить устройство" }
+    local at = 0
+    for _, t in ipairs(said) do
+        if t == want[at + 1] then
+            at = at + 1
+        end
+    end
+    check(at == 3, "menu: " .. table.concat(said, " | "))
+    check(settings_screen().actions.power(ctx(), kindle) == dialog, "a second menu over the first")
+    shot("power-menu")
+    -- a tap beside it: nothing happens, the menu goes
+    local W, H = screen_size()
+    tap_at(W / 2, H - 5)
+    check(not UIManager:isWidgetShown(dialog), "the menu stayed after a tap beside it")
+    check(UIManager:isWidgetShown(app().shell), "the app went away")
+end)
+
+-- «Сон» from the menu: the same way as the power key (UIManager:suspend), on the next tick.
+scenarios[#scenarios + 1] = {
+    name = "power_menu_sleep",
+    run = function(done)
+        local kindle = {
+            canSuspend = function()
+                return true
+            end,
+            isKindle = function()
+                return true
+            end,
+        }
+        local suspend, slept = UIManager.suspend, 0
+        UIManager.suspend = function()
+            slept = slept + 1
+        end
+        local dialog = settings_screen().actions.power(ctx(), kindle)
+        for _, row in ipairs(dialog.buttontable.buttons_layout) do
+            for _, b in ipairs(row) do
+                if b.text == "Сон" then
+                    b.callback()
+                end
+            end
+        end
+        after(
+            function()
+                return slept > 0
+            end,
+            5,
+            "«Сон» did not put the device to sleep",
+            function()
+                check(slept == 1, "slept " .. slept .. " times")
+                check(not UIManager:isWidgetShown(dialog), "the menu stayed after «Сон»")
+            end
+        )(function(ok, err)
+            UIManager.suspend = suspend
+            done(ok, err)
+        end)
+    end,
+}
+
 local function finish()
     local lines, all = {}, true
     for _, r in ipairs(results) do

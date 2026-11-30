@@ -2,8 +2,8 @@
 -- on the page, page-turn animation, the dark theme, how often the screen flashes) and «Сон»
 -- (the sleep screen, the cover's fit and cut, minutes before sleep); «Обновления» (automatic
 -- checks on or off, «Проверить сейчас»), «О программе». Rows that do not fit go on further
--- pages. The power button closes the app (in app mode KOReader's own menus are out of sight,
--- so this is the way out).
+-- pages. The power button asks what to do: leave the app, sleep, or turn the Kindle off
+-- (platform/power.lua; in app mode KOReader's own menus are out of sight, so this is the way).
 local ButtonDialog = require("ui/widget/buttondialog")
 local ConfirmBox = require("ui/widget/confirmbox")
 local Device = require("device")
@@ -38,6 +38,35 @@ end
 
 -- What a tap on a row does; the UI scenarios call these too.
 Settings.actions = {}
+
+-- The power button: its menu. device: KOReader's Device (a stand-in in the UI scenarios).
+function Settings.actions.power(ctx, device)
+    local Power = require("pereplet.platform.power")
+    return Power.show({
+        device = device or Device,
+        app_mode = require("pereplet.platform.appmode").enabled(),
+        on_exit = function()
+            ctx.shell:close_app()
+        end,
+        suspend = function()
+            UIManager:suspend()
+        end,
+        off = function()
+            local sleep = ctx.app.sleep
+            local ok, choice = pcall(function()
+                return sleep and sleep:current()
+            end)
+            Power.off({
+                screensaver = require("ui/screensaver"),
+                ui_manager = UIManager,
+                event = Event,
+                settings = G_reader_settings,
+                run = os.execute,
+                kindle_screen = ok and choice and choice.screen == "kindle" or false,
+            })
+        end,
+    })
+end
 
 -- Each service its own way in: Yandex by a QR code, LitRes by email and password.
 function Settings.actions.sign_in(ctx, id)
@@ -360,7 +389,7 @@ function Settings.build(ctx, width, height)
         name = "power",
         size = Base.px(36),
         callback = function()
-            ctx.shell:close_app()
+            Settings.actions.power(ctx)
         end,
     })
     local heading = Base.text("Настройки", 28, { bold = true, face = "tfont" })
