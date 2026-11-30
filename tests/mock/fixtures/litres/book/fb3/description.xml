@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<fb3-description xmlns="http://www.fictionbook.org/FictionBook3/description" id="00000000-0000-4000-8000-000000000001" version="1.0">
+  <title>
+    <main>Проверочная книга «Переплёта»</main>
+  </title>
+  <fb3-relations>
+    <subject link="author" id="00000000-0000-4000-8000-000000000002">
+      <title>
+        <main>Переплёт</main>
+      </title>
+      <first-name>Переплёт</first-name>
+      <last-name>Тест</last-name>
+    </subject>
+  </fb3-relations>
+  <lang>ru</lang>
+</fb3-description>
