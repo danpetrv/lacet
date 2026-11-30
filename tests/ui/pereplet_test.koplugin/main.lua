@@ -2193,7 +2193,9 @@ scenarios[#scenarios + 1] = {
             function()
                 app().shell:show("library")
                 check(
-                    shows("Войдите в Яндекс Книги или Литрес в Настройках"),
+                    shows(
+                        "Войдите в Яндекс Книги или Литрес в Настройках"
+                    ),
                     table.concat(texts(app().shell[1]), " | ")
                 )
             end

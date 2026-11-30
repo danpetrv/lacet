@@ -5,6 +5,8 @@ local InfoMessage = require("ui/widget/infomessage")
 local Notification = require("ui/widget/notification")
 local UIManager = require("ui/uimanager")
 
+local Access = require("pereplet.ui.kit.access")
+
 local Reading = {}
 
 local WHY = {
@@ -38,9 +40,17 @@ function Reading.open(app, book)
         Reading.opening = false
         UIManager:close(wait)
         if not file then
+            if err and err.kind == "denied" and book.access == "unavailable" then
+                return Reading.say(Access.why_not(book))
+            end
             return Reading.say(WHY[err and err.kind] or "Не удалось открыть книгу")
         end
         require("apps/reader/readerui"):showReader(file)
+        -- Out of the subscription, but here: it reads; once per opening, say where its place stays.
+        local note = Access.note(book)
+        if note then
+            Reading.say(note)
+        end
     end)
     return true
 end

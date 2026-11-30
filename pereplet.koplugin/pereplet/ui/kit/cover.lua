@@ -1,6 +1,6 @@
 -- A book's cover in a box of the given size: the picture once it is on the device, a framed
 -- stand-in with the title until then, and the service's letter («Я», «Л») in the bottom right
--- corner.
+-- corner. A book that cannot be had now (and is not here) is dimmed (ui/kit/access.lua).
 local Blitbuffer = require("ffi/blitbuffer")
 local CenterContainer = require("ui/widget/container/centercontainer")
 local FrameContainer = require("ui/widget/container/framecontainer")
@@ -10,6 +10,7 @@ local OverlapGroup = require("ui/widget/overlapgroup")
 local TextBoxWidget = require("ui/widget/textboxwidget")
 local Font = require("ui/font")
 
+local Access = require("pereplet.ui.kit.access")
 local Base = require("pereplet.ui.kit.base")
 
 local Cover = {}
@@ -54,8 +55,9 @@ function Cover.new(opts)
     local book, w, h, app = opts.book, opts.width, opts.height, opts.app
     local path = app.covers and app.covers:path(book)
     local picture
+    local dim = Access.dim(book, app)
     if path then
-        picture = ImageWidget:new({ file = path, width = w, height = h, file_do_cache = false })
+        picture = ImageWidget:new({ file = path, width = w, height = h, file_do_cache = false, dim = dim })
     else
         picture = stand_in(book, w, h)
     end
@@ -71,22 +73,9 @@ function Cover.new(opts)
     return group
 end
 
--- What a screen shows as the line under a book: «17% · Яндекс Книги».
+-- What a screen shows as the line under a book: «17% · Яндекс Книги», «17% · по подписке».
 function Cover.caption(book, app)
-    local parts = {}
-    if book.shelf_state == "finished" then
-        parts[#parts + 1] = "Прочитана"
-    elseif book.progress and book.progress.percent and book.progress.percent > 0 then
-        parts[#parts + 1] = book.progress.percent .. "%"
-    end
-    if book.downloaded or (app.books and app.books:whole(book.ref)) then
-        parts[#parts + 1] = "скачана"
-    end
-    local p = app.providers:get(book.provider)
-    if p then
-        parts[#parts + 1] = p.title
-    end
-    return table.concat(parts, " · ")
+    return Access.caption(book, app)
 end
 
 return Cover
