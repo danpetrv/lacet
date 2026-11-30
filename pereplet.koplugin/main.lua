@@ -26,6 +26,7 @@ local Jobs = require("pereplet.infra.jobs")
 local Http = require("pereplet.infra.http")
 local HttpKo = require("pereplet.infra.http_ko")
 local Launcher = require("pereplet.platform.launcher")
+local PlatformSleep = require("pereplet.platform.sleep")
 local NetworkMgr = require("ui/network/manager")
 local Notification = require("ui/widget/notification")
 local Updater = require("pereplet.platform.updater")
@@ -170,6 +171,39 @@ local function build()
     return app
 end
 
+-- The sleep screen of the app: only in app mode, in someone's own KOReader it is KOReader's.
+local function add_sleep(app)
+    local Device = require("device")
+    app.sleep = PlatformSleep.install({
+        app = app,
+        device = Device,
+        screensaver = require("ui/screensaver"),
+        ui_manager = UIManager,
+        settings = G_reader_settings,
+        fs = Fs.new(),
+        online = function()
+            return NetworkMgr:isConnected()
+        end,
+        -- On a Kindle the folder is seen over USB.
+        own_dir = Device:isKindle() and "/mnt/us/pereplet-screensaver"
+            or DataStorage:getDataDir() .. "/pereplet-screensaver",
+        log = function(...)
+            logger.warn("pereplet:", ...)
+        end,
+    })
+end
+
+-- The book a reading session is of: from the library (its cover URLs), else what the book
+-- itself knows.
+local function book_of(app, session)
+    for _, b in ipairs(app.library:books()) do
+        if b.ref == session.ref then
+            return b
+        end
+    end
+    return { ref = session.ref, provider = session.meta.provider, id = session.meta.id }
+end
+
 local Pereplet = WidgetContainer:extend({
     name = "pereplet",
     is_doc_only = false,
@@ -181,6 +215,9 @@ function Pereplet:init()
         app = build()
         App.set_instance(app)
         app:start()
+        if AppMode.enabled() then
+            add_sleep(app)
+        end
         local ext = os.getenv("PEREPLET_DIR")
         if AppMode.enabled() and ext then
             local log = function(msg)
@@ -214,6 +251,9 @@ function Pereplet:onReaderReady()
         app.reading_session:close()
     end
     app.reading_session = Session.attach(self.ui, app)
+    if app.sleep and app.reading_session then
+        app.sleep:book_opened(book_of(app, app.reading_session))
+    end
     if app.reading_view then
         app.reading_view:close()
         app.reading_view = nil
