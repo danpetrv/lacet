@@ -85,6 +85,9 @@ function Client:answer(res)
     local e = type(v) == "table" and type(v.error) == "table" and v.error or {}
     local typ = type(e.type) == "string" and e.type or nil
     local data = type(v) == "table" and type(v.payload) == "table" and v.payload.data or nil
+    if s == 204 then
+        return {}
+    end
     if s == 200 or s == 201 then
         if type(v) ~= "table" then
             return fail("server", "not JSON (HTTP " .. s .. ")", s)
@@ -284,6 +287,11 @@ end
 
 function Client:post(path, body)
     return self:send({ method = "POST", path = path, body = body or {} })
+end
+
+-- A PUT with no body (the wishlist's «Отложить»).
+function Client:put(path)
+    return self:send({ method = "PUT", path = path })
 end
 
 -- A book's file from the site, with the session as the SID cookie. A 403 there says nothing of

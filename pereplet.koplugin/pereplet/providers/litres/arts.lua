@@ -62,8 +62,9 @@ local function access(a, active)
     return "unavailable", active and "left_subscription" or "subscription_ended"
 end
 
--- opts: active (the user's subscription is on), shelf ("reading" | "finished" | nil: the list
--- it came in), cdn (where covers come from; LitRes's own by default).
+-- opts: active (the user's subscription is on), shelf ("reading" | "finished" | "want" | nil:
+-- the list it came in), cdn (where covers come from; LitRes's own by default), catalog (it was
+-- found, not listed: not in the library, and what is not to be had is "purchase_only").
 -- -> Book; nil for what is not a text book; nil, Err for what is not a book at all.
 function Arts.to_book(a, opts)
     opts = opts or {}
@@ -78,6 +79,9 @@ function Arts.to_book(a, opts)
     end
     local id = tostring(a.id)
     local how, reason = access(a, opts.active == true)
+    if opts.catalog and how == "unavailable" then
+        how, reason = "purchase_only", nil
+    end
     local extra = {
         release_file_id = a.release_file_id,
         owned = how == "owned" or nil,
@@ -105,7 +109,7 @@ function Arts.to_book(a, opts)
         shelf_state = shelf,
         progress = percent and { percent = percent } or nil,
         read_at = Arts.moscow(a.read_at),
-        in_library = true,
+        in_library = not opts.catalog,
         extra = extra,
     })
 end

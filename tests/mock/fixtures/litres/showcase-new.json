@@ -1,0 +1,120 @@
+{
+ "status": 200,
+ "error": null,
+ "payload": {
+  "data": [
+   {
+    "id": 9301,
+    "title": "Новинка один",
+    "art_type": 0,
+    "my_art_status": 0,
+    "release_file_id": 93011,
+    "cover_url": "/pub/c/cover/9301.jpg",
+    "is_available_with_subscription": true,
+    "is_available_with_litres_subscription": true,
+    "art_subscription_status_for_user": "active_subscription",
+    "is_liked": false,
+    "read_percent": 0,
+    "is_finished": false,
+    "persons": [
+     {
+      "id": 501,
+      "full_name": "Мария Садова",
+      "role": "author"
+     },
+     {
+      "id": 502,
+      "full_name": "Иван Переводов",
+      "role": "translator"
+     }
+    ],
+    "series": []
+   },
+   {
+    "id": 9302,
+    "title": "Новинка два",
+    "art_type": 0,
+    "my_art_status": 0,
+    "release_file_id": 93021,
+    "cover_url": "/pub/c/cover/9302.jpg",
+    "is_available_with_subscription": true,
+    "is_available_with_litres_subscription": true,
+    "art_subscription_status_for_user": "active_subscription",
+    "is_liked": false,
+    "read_percent": 0,
+    "is_finished": false,
+    "persons": [
+     {
+      "id": 501,
+      "full_name": "Мария Садова",
+      "role": "author"
+     },
+     {
+      "id": 502,
+      "full_name": "Иван Переводов",
+      "role": "translator"
+     }
+    ],
+    "series": []
+   },
+   {
+    "id": 9303,
+    "title": "Новинка PDF",
+    "art_type": 4,
+    "my_art_status": 0,
+    "release_file_id": 93031,
+    "cover_url": "/pub/c/cover/9303.jpg",
+    "is_available_with_subscription": true,
+    "is_available_with_litres_subscription": true,
+    "art_subscription_status_for_user": "active_subscription",
+    "is_liked": false,
+    "read_percent": 0,
+    "is_finished": false,
+    "persons": [
+     {
+      "id": 501,
+      "full_name": "Мария Садова",
+      "role": "author"
+     },
+     {
+      "id": 502,
+      "full_name": "Иван Переводов",
+      "role": "translator"
+     }
+    ],
+    "series": []
+   },
+   {
+    "id": 9304,
+    "title": "Новинка три",
+    "art_type": 0,
+    "my_art_status": 0,
+    "release_file_id": 93041,
+    "cover_url": "/pub/c/cover/9304.jpg",
+    "is_available_with_subscription": true,
+    "is_available_with_litres_subscription": true,
+    "art_subscription_status_for_user": "active_subscription",
+    "is_liked": false,
+    "read_percent": 0,
+    "is_finished": false,
+    "persons": [
+     {
+      "id": 501,
+      "full_name": "Мария Садова",
+      "role": "author"
+     },
+     {
+      "id": 502,
+      "full_name": "Иван Переводов",
+      "role": "translator"
+     }
+    ],
+    "series": []
+   }
+  ],
+  "pagination": {
+   "next_page": null,
+   "previous_page": null
+  }
+ }
+}

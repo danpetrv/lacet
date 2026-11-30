@@ -1,0 +1,14 @@
+{
+ "status": 200,
+ "error": null,
+ "payload": {
+  "data": [],
+  "extra": {
+   "counters": {},
+   "pagination": {
+    "next_offset": null
+   }
+  },
+  "facets": []
+ }
+}

@@ -95,6 +95,7 @@ local function make(opts)
         },
         [API .. "/users/me/arts?limit=50"] = { 200, fixtures.read("litres/arts.json") },
         [API .. "/users/me/arts/finished?limit=50"] = { 200, fixtures.read("litres/finished.json") },
+        [API .. "/wishlist/arts?limit=50"] = { 200, fixtures.read("litres/wishlist.json") },
         [API .. "/arts/9001"] = route({ id = 9001, art_type = 0, release_file_id = 90012, my_art_status = 0 }),
         [SITE .. "/download_book_subscr/9001/90011/book.fb3"] = { 200, "FB3-90011" },
         [SITE .. "/download_book_subscr/9001/90012/book.fb3"] = { 200, "FB3-90012" },
@@ -165,7 +166,7 @@ describe("LitRes provider", function()
             by_id[b.id] = b
         end
         -- no audio (9002), no PDF (9003); the bought one read now (9004) once, from «Читаю»
-        expect(ids):to_equal({ "9001", "9004", "9005", "9007", "9006" })
+        expect(ids):to_equal({ "9001", "9004", "9005", "9007", "9006", "9103" })
         expect(by_id["9004"].shelf_state):to_be("reading")
         expect(by_id["9004"].access):to_be("owned")
         expect(by_id["9005"].access):to_be("unavailable")
@@ -180,6 +181,31 @@ describe("LitRes provider", function()
             end
         end
         expect(me):to_be(1)
+    end)
+
+    it(
+        "test_deferred_list_in_library: the wishlist's text books are «хочу прочитать»",
+        function()
+            local p = make()
+            local by_id = {}
+            for _, b in ipairs(everything(p)) do
+                by_id[b.id] = b
+            end
+            expect(by_id["9103"].shelf_state):to_be("want")
+            expect(by_id["9103"].in_library):to_be(true)
+            expect(by_id["9001"].shelf_state):to_be("reading") -- read now: «Читаю» wins
+            expect(by_id["9202"]):to_be_nil() -- audio
+        end
+    )
+
+    it("the catalog: search kinds, a showcase, «Отложить»", function()
+        local p = make()
+        expect(p.capabilities.search_kinds):to_be(true)
+        expect(p.capabilities.showcase):to_be(true)
+        expect(p.capabilities.add_to_library):to_be(true)
+        for _, m in ipairs({ "showcase", "section", "author_books", "series_books", "take", "want" }) do
+            expect(type(p[m])):to_be("function")
+        end
     end)
 
     it("the subscription ended: every book not bought is not to be had", function()
@@ -345,6 +371,28 @@ describe("LitRes provider", function()
 
     it("test_no_purchase_requests", function()
         local p, http = make()
+        local Url = require("pereplet.core.url")
+        local q = Url.encode("сад")
+        http.routes[API .. "/search?q=" .. q .. "&types=text_book&limit=20&offset=0&only_litres_subscription_arts=true"] =
+            { 200, fixtures.read("litres/search-sub.json") }
+        http.routes[API .. "/search?q=" .. q .. "&types=text_book&limit=1&offset=0"] =
+            { 200, fixtures.read("litres/search-all.json") }
+        http.routes[API .. "/search?q=" .. q .. "&types=text_book&limit=20&offset=0"] =
+            { 200, fixtures.read("litres/search-all.json") }
+        http.routes[API .. "/arts/personal-recommendations?limit=20"] =
+            { 200, fixtures.read("litres/recommended.json") }
+        http.routes[API .. "/arts?o=new&only_litres_subscription_arts=true&limit=20"] =
+            { 200, fixtures.read("litres/showcase-new.json") }
+        http.routes[API .. "/arts?o=popular&only_litres_subscription_arts=true&limit=20"] =
+            { 200, fixtures.read("litres/showcase-popular.json") }
+        http.routes[API .. "/arts/9101"] = { 200, fixtures.read("litres/art-9101.json") }
+        http.routes["PUT " .. API .. "/wishlist/arts/9101"] = { 204, "" }
+        assert(p.search("сад"))
+        assert(p.search("сад", "purchase_only"))
+        assert(p.showcase())
+        assert(p.book("9101"))
+        assert(p.take("9101"))
+        assert(p.want("9101"))
         everything(p)
         assert(p.open("9001", { release_file_id = 90011 }).fetch())
         assert(p.pull_position("9001", {}))
@@ -352,11 +400,11 @@ describe("LitRes provider", function()
         for _, c in ipairs(http.calls) do
             expect(c.url:find("purchase", 1, true)):to_be_nil()
         end
-        -- and none in the code
-        for _, f in ipairs({ "init", "client", "arts" }) do
+        -- and none in the code ("purchase_only" is how a book is had, not a request)
+        for _, f in ipairs({ "init", "client", "arts", "catalog" }) do
             local src =
                 assert(io.open("pereplet.koplugin/pereplet/providers/litres/" .. f .. ".lua")):read("*a")
-            expect(src:find("purchase", 1, true)):to_be_nil()
+            expect(src:gsub("purchase_only", ""):find("purchase", 1, true)):to_be_nil()
         end
     end)
 end)

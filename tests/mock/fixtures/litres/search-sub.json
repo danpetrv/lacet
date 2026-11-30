@@ -1,0 +1,138 @@
+{
+ "status": 200,
+ "error": null,
+ "payload": {
+  "data": [
+   {
+    "type": "text_book",
+    "instance": {
+     "id": 9101,
+     "title": "Сад сквозь стекло",
+     "art_type": 0,
+     "my_art_status": 0,
+     "release_file_id": 91011,
+     "cover_url": "/pub/c/cover/9101.jpg",
+     "is_available_with_subscription": true,
+     "is_available_with_litres_subscription": true,
+     "art_subscription_status_for_user": "active_subscription",
+     "is_liked": false,
+     "read_percent": 0,
+     "is_finished": false,
+     "persons": [
+      {
+       "id": 501,
+       "full_name": "Мария Садова",
+       "role": "author"
+      },
+      {
+       "id": 502,
+       "full_name": "Иван Переводов",
+       "role": "translator"
+      }
+     ],
+     "series": []
+    }
+   },
+   {
+    "type": "text_book",
+    "instance": {
+     "id": 9102,
+     "title": "Сад в PDF",
+     "art_type": 4,
+     "my_art_status": 0,
+     "release_file_id": 91021,
+     "cover_url": "/pub/c/cover/9102.jpg",
+     "is_available_with_subscription": true,
+     "is_available_with_litres_subscription": true,
+     "art_subscription_status_for_user": "active_subscription",
+     "is_liked": false,
+     "read_percent": 0,
+     "is_finished": false,
+     "persons": [
+      {
+       "id": 501,
+       "full_name": "Мария Садова",
+       "role": "author"
+      },
+      {
+       "id": 502,
+       "full_name": "Иван Переводов",
+       "role": "translator"
+      }
+     ],
+     "series": []
+    }
+   },
+   {
+    "type": "text_book",
+    "instance": {
+     "id": 9103,
+     "title": "Садовник",
+     "art_type": 0,
+     "my_art_status": 0,
+     "release_file_id": 91031,
+     "cover_url": "/pub/c/cover/9103.jpg",
+     "is_available_with_subscription": true,
+     "is_available_with_litres_subscription": true,
+     "art_subscription_status_for_user": "active_subscription",
+     "is_liked": false,
+     "read_percent": 0,
+     "is_finished": false,
+     "persons": [
+      {
+       "id": 501,
+       "full_name": "Мария Садова",
+       "role": "author"
+      },
+      {
+       "id": 502,
+       "full_name": "Иван Переводов",
+       "role": "translator"
+      }
+     ],
+     "series": []
+    }
+   },
+   {
+    "type": "text_book",
+    "instance": {
+     "id": 9104,
+     "title": "Сад (аудио)",
+     "art_type": 1,
+     "my_art_status": 0,
+     "release_file_id": 91041,
+     "cover_url": "/pub/c/cover/9104.jpg",
+     "is_available_with_subscription": true,
+     "is_available_with_litres_subscription": true,
+     "art_subscription_status_for_user": "active_subscription",
+     "is_liked": false,
+     "read_percent": 0,
+     "is_finished": false,
+     "persons": [
+      {
+       "id": 501,
+       "full_name": "Мария Садова",
+       "role": "author"
+      },
+      {
+       "id": 502,
+       "full_name": "Иван Переводов",
+       "role": "translator"
+      }
+     ],
+     "series": []
+    }
+   }
+  ],
+  "extra": {
+   "counters": {
+    "all": 3,
+    "text_book": 3
+   },
+   "pagination": {
+    "next_offset": null
+   }
+  },
+  "facets": []
+ }
+}

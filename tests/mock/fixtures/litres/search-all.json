@@ -1,0 +1,138 @@
+{
+ "status": 200,
+ "error": null,
+ "payload": {
+  "data": [
+   {
+    "type": "text_book",
+    "instance": {
+     "id": 9101,
+     "title": "Сад сквозь стекло",
+     "art_type": 0,
+     "my_art_status": 0,
+     "release_file_id": 91011,
+     "cover_url": "/pub/c/cover/9101.jpg",
+     "is_available_with_subscription": true,
+     "is_available_with_litres_subscription": true,
+     "art_subscription_status_for_user": "active_subscription",
+     "is_liked": false,
+     "read_percent": 0,
+     "is_finished": false,
+     "persons": [
+      {
+       "id": 501,
+       "full_name": "Мария Садова",
+       "role": "author"
+      },
+      {
+       "id": 502,
+       "full_name": "Иван Переводов",
+       "role": "translator"
+      }
+     ],
+     "series": []
+    }
+   },
+   {
+    "type": "text_book",
+    "instance": {
+     "id": 9105,
+     "title": "Сад за деньгами",
+     "art_type": 0,
+     "my_art_status": 0,
+     "release_file_id": 91051,
+     "cover_url": "/pub/c/cover/9105.jpg",
+     "is_available_with_subscription": false,
+     "is_available_with_litres_subscription": false,
+     "art_subscription_status_for_user": "no_subscription",
+     "is_liked": false,
+     "read_percent": 0,
+     "is_finished": false,
+     "persons": [
+      {
+       "id": 501,
+       "full_name": "Мария Садова",
+       "role": "author"
+      },
+      {
+       "id": 502,
+       "full_name": "Иван Переводов",
+       "role": "translator"
+      }
+     ],
+     "series": []
+    }
+   },
+   {
+    "type": "text_book",
+    "instance": {
+     "id": 9106,
+     "title": "Сад камней Литреса",
+     "art_type": 0,
+     "my_art_status": 0,
+     "release_file_id": 91061,
+     "cover_url": "/pub/c/cover/9106.jpg",
+     "is_available_with_subscription": false,
+     "is_available_with_litres_subscription": false,
+     "art_subscription_status_for_user": "no_subscription",
+     "is_liked": false,
+     "read_percent": 0,
+     "is_finished": false,
+     "persons": [
+      {
+       "id": 501,
+       "full_name": "Мария Садова",
+       "role": "author"
+      },
+      {
+       "id": 502,
+       "full_name": "Иван Переводов",
+       "role": "translator"
+      }
+     ],
+     "series": []
+    }
+   },
+   {
+    "type": "text_book",
+    "instance": {
+     "id": 9004,
+     "title": "Купленная книга",
+     "art_type": 0,
+     "my_art_status": 1,
+     "release_file_id": 90041,
+     "cover_url": "/pub/c/cover/9004.jpg",
+     "is_available_with_subscription": false,
+     "is_available_with_litres_subscription": false,
+     "art_subscription_status_for_user": "no_subscription",
+     "is_liked": false,
+     "read_percent": 0,
+     "is_finished": false,
+     "persons": [
+      {
+       "id": 501,
+       "full_name": "Мария Садова",
+       "role": "author"
+      },
+      {
+       "id": 502,
+       "full_name": "Иван Переводов",
+       "role": "translator"
+      }
+     ],
+     "series": []
+    }
+   }
+  ],
+  "extra": {
+   "counters": {
+    "all": 7,
+    "text_book": 7
+   },
+   "pagination": {
+    "next_offset": null
+   }
+  },
+  "facets": []
+ }
+}

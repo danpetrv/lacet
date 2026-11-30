@@ -1,8 +1,9 @@
 -- «Литрес» behind the provider contract (core/provider.lua): sign-in by email and password, the
--- library (three lists), a book as one FB3 file, and the reading position as LitRes's FB3 path.
--- Search and the showcase come in a later step. Nothing here ever buys anything.
+-- library (four lists), a book as one FB3 file, the reading position as LitRes's FB3 path, and
+-- the catalog (providers/litres/catalog.lua). Nothing here ever buys anything.
 local Arts = require("pereplet.providers.litres.arts")
 local Err = require("pereplet.core.err")
+local LCatalog = require("pereplet.providers.litres.catalog")
 local Random = require("pereplet.infra.random")
 
 local Litres = {}
@@ -15,11 +16,8 @@ local LISTS = {
     { path = "users/me/arts/in-progress", shelf = "reading" },
     { path = "users/me/arts" },
     { path = "users/me/arts/finished", shelf = "finished" },
+    { path = "wishlist/arts", shelf = "want" }, -- «Отложено»
 }
-
-local function not_yet()
-    return nil, Err.new("invalid", "not yet")
-end
 
 -- unix time -> "2026-11-30T14:46:40+00:00"
 local function iso(t)
@@ -75,7 +73,7 @@ function Litres.new(deps)
         title = "Литрес",
         title_genitive = "Литреса",
         badge = "Л",
-        capabilities = {},
+        capabilities = { search_kinds = true, showcase = true, add_to_library = true },
     }
 
     function p.account()
@@ -127,8 +125,21 @@ function Litres.new(deps)
         return { items = items, next = after }
     end
 
-    p.book = not_yet
-    p.search = not_yet
+    local catalog = LCatalog.new({ client = client, cdn = deps.cdn })
+    for _, m in ipairs({
+        "search",
+        "showcase",
+        "section",
+        "author_books",
+        "series_books",
+        "book",
+        "take",
+        "want",
+    }) do
+        p[m] = function(...)
+            return catalog[m](catalog, ...)
+        end
+    end
 
     -- state: what the library knows of the book (its Book's extra: release_file_id, owned). A
     -- book it knows nothing of asks its card first.

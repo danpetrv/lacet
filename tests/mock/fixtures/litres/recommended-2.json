@@ -1,0 +1,39 @@
+{
+ "status": 200,
+ "error": null,
+ "payload": {
+  "data": [
+   {
+    "id": 9205,
+    "title": "Рекомендованная со второй страницы",
+    "art_type": 0,
+    "my_art_status": 0,
+    "release_file_id": 92051,
+    "cover_url": "/pub/c/cover/9205.jpg",
+    "is_available_with_subscription": true,
+    "is_available_with_litres_subscription": true,
+    "art_subscription_status_for_user": "active_subscription",
+    "is_liked": false,
+    "read_percent": 0,
+    "is_finished": false,
+    "persons": [
+     {
+      "id": 501,
+      "full_name": "Мария Садова",
+      "role": "author"
+     },
+     {
+      "id": 502,
+      "full_name": "Иван Переводов",
+      "role": "translator"
+     }
+    ],
+    "series": []
+   }
+  ],
+  "pagination": {
+   "next_page": null,
+   "previous_page": null
+  }
+ }
+}

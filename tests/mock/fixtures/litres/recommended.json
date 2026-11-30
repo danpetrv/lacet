@@ -1,0 +1,120 @@
+{
+ "status": 200,
+ "error": null,
+ "payload": {
+  "data": [
+   {
+    "id": 9201,
+    "title": "Рекомендованная первая",
+    "art_type": 0,
+    "my_art_status": 0,
+    "release_file_id": 92011,
+    "cover_url": "/pub/c/cover/9201.jpg",
+    "is_available_with_subscription": true,
+    "is_available_with_litres_subscription": true,
+    "art_subscription_status_for_user": "active_subscription",
+    "is_liked": false,
+    "read_percent": 0,
+    "is_finished": false,
+    "persons": [
+     {
+      "id": 501,
+      "full_name": "Мария Садова",
+      "role": "author"
+     },
+     {
+      "id": 502,
+      "full_name": "Иван Переводов",
+      "role": "translator"
+     }
+    ],
+    "series": []
+   },
+   {
+    "id": 9202,
+    "title": "Рекомендованная аудио",
+    "art_type": 1,
+    "my_art_status": 0,
+    "release_file_id": 92021,
+    "cover_url": "/pub/c/cover/9202.jpg",
+    "is_available_with_subscription": true,
+    "is_available_with_litres_subscription": true,
+    "art_subscription_status_for_user": "active_subscription",
+    "is_liked": false,
+    "read_percent": 0,
+    "is_finished": false,
+    "persons": [
+     {
+      "id": 501,
+      "full_name": "Мария Садова",
+      "role": "author"
+     },
+     {
+      "id": 502,
+      "full_name": "Иван Переводов",
+      "role": "translator"
+     }
+    ],
+    "series": []
+   },
+   {
+    "id": 9203,
+    "title": "Рекомендованная вне подписки",
+    "art_type": 0,
+    "my_art_status": 0,
+    "release_file_id": 92031,
+    "cover_url": "/pub/c/cover/9203.jpg",
+    "is_available_with_subscription": false,
+    "is_available_with_litres_subscription": false,
+    "art_subscription_status_for_user": "no_subscription",
+    "is_liked": false,
+    "read_percent": 0,
+    "is_finished": false,
+    "persons": [
+     {
+      "id": 501,
+      "full_name": "Мария Садова",
+      "role": "author"
+     },
+     {
+      "id": 502,
+      "full_name": "Иван Переводов",
+      "role": "translator"
+     }
+    ],
+    "series": []
+   },
+   {
+    "id": 9204,
+    "title": "Рекомендованная третья",
+    "art_type": 0,
+    "my_art_status": 0,
+    "release_file_id": 92041,
+    "cover_url": "/pub/c/cover/9204.jpg",
+    "is_available_with_subscription": true,
+    "is_available_with_litres_subscription": true,
+    "art_subscription_status_for_user": "active_subscription",
+    "is_liked": false,
+    "read_percent": 0,
+    "is_finished": false,
+    "persons": [
+     {
+      "id": 501,
+      "full_name": "Мария Садова",
+      "role": "author"
+     },
+     {
+      "id": 502,
+      "full_name": "Иван Переводов",
+      "role": "translator"
+     }
+    ],
+    "series": []
+   }
+  ],
+  "pagination": {
+   "next_page": "/api/arts/personal-recommendations?limit=20&offset=20",
+   "previous_page": null
+  }
+ }
+}
