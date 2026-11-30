@@ -4,22 +4,33 @@
 -- last agreed on (sent or accepted) nor one of those it sent since (an answer may be lost, and
 -- our own position coming back is no reason to ask). News far from where the reader is (more
 -- than a page, either way) is a question; a book with no place here yet just goes there.
--- Positions are compared by their start (core/epub/cfi.lua).
+-- Positions are compared by their start: an EPUB CFI (core/epub/cfi.lua) or a LitRes FB3 path
+-- (core/fb3/path.lua), which is a point already.
 local Cfi = require("pereplet.core.epub.cfi")
+local Fb3Path = require("pereplet.core.fb3.path")
 
 local Choice = {}
 
 local KEEP = 20
 
+local function start_of(s)
+    return Cfi.start(s) or (Fb3Path.parse(s) and s) or nil
+end
+
+local function same_place(a, b)
+    local x = start_of(a)
+    return x ~= nil and x == start_of(b)
+end
+
 function Choice.is_news(server_start, last_seen, sent)
-    if not Cfi.start(server_start) then
+    if not start_of(server_start) then
         return false
     end
-    if Cfi.same_place(server_start, last_seen) then
+    if same_place(server_start, last_seen) then
         return false
     end
     for _, s in ipairs(sent or {}) do
-        if Cfi.same_place(server_start, s) then
+        if same_place(server_start, s) then
             return false
         end
     end
@@ -29,7 +40,7 @@ end
 -- t: server_start, last_seen, sent (starts), has_local (the book has a place here),
 -- pages_apart (between the two). -> "go" (silently) | "ask" | "stay".
 function Choice.decide(t)
-    if not Cfi.start(t.server_start) then
+    if not start_of(t.server_start) then
         return "stay"
     end
     if not t.has_local then
@@ -45,8 +56,8 @@ function Choice.decide(t)
 end
 
 -- The starts sent from here, the latest last; a start sent again moves to the end.
-function Choice.remember_sent(sent, cfi)
-    local start = Cfi.start(cfi)
+function Choice.remember_sent(sent, point)
+    local start = start_of(point)
     local out = {}
     for _, s in ipairs(sent or {}) do
         if s ~= start then

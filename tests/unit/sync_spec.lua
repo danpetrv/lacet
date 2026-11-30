@@ -50,7 +50,7 @@ local function service()
         end
         p.pushes[#p.pushes + 1] = pos
         p.push_ctx = ctx
-        p.server = { start = pos.cfi.start, percent = pos.percent }
+        p.server = { start = pos.start, percent = pos.percent }
         if p.lose_answer then
             return nil, Err.new("network", "the answer was lost")
         end
@@ -85,6 +85,7 @@ local function make(p, root, clock, opts)
                     id = "book-01",
                     extra = { card = "card-01" },
                     shelf_state = p.finished and "finished" or "reading",
+                    access = p.access,
                 },
             }
         end,
@@ -108,7 +109,7 @@ local function make(p, root, clock, opts)
 end
 
 local function pos(start, percent)
-    return { cfi = { start = start, end_ = start }, percent = percent or 17 }
+    return { start = start, end_ = start, percent = percent or 17 }
 end
 
 describe("Sync", function()
@@ -122,7 +123,7 @@ describe("Sync", function()
         expect(#p.pushes):to_be(0)
         clock:advance(2)
         expect(#p.pushes):to_be(1)
-        expect(p.pushes[1].cfi.start):to_be(HERE)
+        expect(p.pushes[1].start):to_be(HERE)
         expect(p.pushes[1].percent):to_be(17)
         expect(p.pushes[1].session):to_be("session-1")
         expect(p.pushes[1].timespent_ms):to_be(20000)
@@ -131,6 +132,7 @@ describe("Sync", function()
             extra = { card = "card-01" },
             state = { document = "doc-01" },
             finished = false,
+            available = true,
         })
         expect(sync:pending(REF)):to_be_nil()
         expect(sync:state(REF).last_seen):to_be(HERE)
@@ -185,14 +187,14 @@ describe("Sync", function()
         sync:put(REF, pos(HERE, 23))
         clock:advance(61)
         expect(#p.pushes):to_be(0)
-        expect(sync:pending(REF).cfi.start):to_be(HERE)
+        expect(sync:pending(REF).start):to_be(HERE)
         -- KOReader starts again; the network is back
         p.offline = false
         local again, clock2, app2 = make(p, root)
         app2.events:emit("started")
         clock2:advance(1)
         expect(#p.pushes):to_be(1)
-        expect(p.pushes[1].cfi.start):to_be(HERE)
+        expect(p.pushes[1].start):to_be(HERE)
         expect(p.pushes[1].percent):to_be(23)
         expect(p.pushes[1].timespent_ms):to_be(30000)
         expect(again:pending(REF)):to_be_nil()
@@ -222,7 +224,7 @@ describe("Sync", function()
         clock:advance(1)
         -- the service took it, we never heard: the position waits to go again
         expect(p.server.start):to_be(HERE)
-        expect(sync:pending(REF).cfi.start):to_be(HERE)
+        expect(sync:pending(REF).start):to_be(HERE)
         -- what the service shows now is our own position: no question
         expect(sync:choice(REF, HERE, true, 30)):to_be("stay")
         -- and the next try is no conflict either
@@ -269,7 +271,7 @@ describe("Sync", function()
         sync:agree(REF, PHONE, "stay")
         clock:advance(1)
         expect(#p.pushes):to_be(1)
-        expect(p.pushes[1].cfi.start):to_be(NEXT)
+        expect(p.pushes[1].start):to_be(NEXT)
         -- the phone moves again, and this time the reader goes there
         p.server = { start = HERE, percent = 30 }
         sync:put(REF, pos(PHONE))
@@ -291,12 +293,12 @@ describe("Sync", function()
         sync:put(REF, pos(HERE, 30))
         sync:send(REF)
         clock:advance(1)
-        expect(sync:pending(REF).cfi.start):to_be(NEXT)
+        expect(sync:pending(REF).start):to_be(NEXT)
         p.push_position = real
         sync:send(REF)
         clock:advance(1)
         expect(#p.pushes):to_be(2)
-        expect(p.pushes[2].cfi.start):to_be(NEXT)
+        expect(p.pushes[2].start):to_be(NEXT)
         expect(sync:pending(REF)):to_be_nil()
     end)
 
@@ -314,7 +316,7 @@ describe("Sync", function()
         sync:send(REF)
         clock:advance(1)
         expect(#p.pushes):to_be(1)
-        expect(sync:pending(REF).cfi.start):to_be(NEXT)
+        expect(sync:pending(REF).start):to_be(NEXT)
     end)
 
     it("pull asks the service in a job", function()
@@ -328,6 +330,69 @@ describe("Sync", function()
         clock:advance(1)
         expect(got.start):to_be(PHONE)
         expect(p.ctx.extra.card):to_be("card-01")
+    end)
+
+    it("test_old_outbox_with_cfi_still_goes", function()
+        local p = service()
+        local root = tmp.dir()
+        local store = Store.new({ root = root, fs = tmp.fs(), json = Json.new(codec) })
+        -- written by v0.6: the point under `cfi`
+        store:write("outbox/index.json", { refs = { REF } })
+        store:write("outbox/yandex/book-01.json", {
+            ref = REF,
+            cfi = { start = HERE, end_ = NEXT },
+            percent = 17,
+            read_at = 5,
+            session = "s-old",
+            timespent_ms = 4000,
+            seq = 1,
+        })
+        local sync, clock = make(p, root)
+        expect(sync:pending(REF).start):to_be(HERE)
+        sync:send_all()
+        clock:advance(1)
+        expect(#p.pushes):to_be(1)
+        expect(p.pushes[1].start):to_be(HERE)
+        expect(p.pushes[1].end_):to_be(NEXT)
+        expect(sync:pending(REF)):to_be_nil()
+        expect(sync:state(REF).last_seen):to_be(HERE)
+    end)
+
+    it("test_unavailable_book_is_not_sent", function()
+        local p = service()
+        p.access = "unavailable"
+        p.server = { start = PHONE, percent = 60 }
+        local sync, clock = make(p)
+        sync:begin(REF)
+        sync:put(REF, pos(HERE))
+        clock:advance(61)
+        sync:send(REF)
+        local pulled = false
+        sync:pull(REF, function()
+            pulled = true
+        end)
+        clock:advance(1)
+        expect(p.pulls):to_be(0)
+        expect(#p.pushes):to_be(0)
+        expect(pulled):to_be(false)
+        expect(sync:pending(REF).start):to_be(HERE)
+        expect(sync:context(REF).available):to_be(false)
+    end)
+
+    it("test_available_again_sends", function()
+        local p = service()
+        p.access = "unavailable"
+        local sync, clock, app = make(p)
+        sync:begin(REF)
+        sync:put(REF, pos(HERE))
+        clock:advance(61)
+        expect(#p.pushes):to_be(0)
+        p.access = "subscription"
+        app.events:emit("library_changed")
+        clock:advance(1)
+        expect(#p.pushes):to_be(1)
+        expect(p.pushes[1].start):to_be(HERE)
+        expect(sync:context(REF).available):to_be(true)
     end)
 end)
 

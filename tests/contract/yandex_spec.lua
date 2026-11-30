@@ -178,7 +178,8 @@ describe("Yandex positions", function()
     local CTX = { extra = { card = "card-01" }, state = { document = "doc-01" } }
     local POS = {
         percent = 42.6,
-        cfi = { start = "/6/12!/2/4/2/34/1:7", end_ = "/6/12!/2/4/2/38/1:9" },
+        start = "/6/12!/2/4/2/34/1:7",
+        end_ = "/6/12!/2/4/2/38/1:9",
         read_at = 1764500000,
         session = "1f0c2a4e-1b2c-4d3e-8f40-5a6b7c8d9e0f",
         timespent_ms = 54000,

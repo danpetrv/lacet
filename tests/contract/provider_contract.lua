@@ -63,7 +63,8 @@ return function(make_provider, opts)
         local ctx = opts.ctx and opts.ctx(first) or { extra = first.extra }
         local position = {
             percent = 42,
-            cfi = { start = "/6/4!/2/4/2/1:0", end_ = "/6/4!/2/4/4/1:0" },
+            start = "/6/4!/2/4/2/1:0",
+            end_ = "/6/4!/2/4/4/1:0",
             read_at = 1764500000,
             session = "1f0c2a4e-1b2c-4d3e-8f40-5a6b7c8d9e0f",
             timespent_ms = 30000,

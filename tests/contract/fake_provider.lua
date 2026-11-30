@@ -55,7 +55,7 @@ function Fake.new(opts)
 
     function p.pull_position(book_id)
         local pos = positions[book_id]
-        return pos and { start = pos.cfi and pos.cfi.start, percent = pos.percent } or nil
+        return pos and { start = pos.start, percent = pos.percent } or nil
     end
 
     function p.push_position(book_id, position)

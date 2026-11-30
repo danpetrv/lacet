@@ -1933,7 +1933,7 @@ scenarios[#scenarios + 1] = {
         local want = here()
         later(4, function()
             local p = app().sync:pending(BOOK_REF)
-            check(p and p.cfi.start == want, "not in the outbox: " .. tostring(p and p.cfi.start))
+            check(p and p.start == want, "not in the outbox: " .. tostring(p and p.start))
         end)(function(ok, err)
             mock("POST", "/test/up")
             if not ok then
@@ -2139,7 +2139,7 @@ scenarios[#scenarios + 1] = {
             check(#positions().progress == before, "an unknown query was taken")
             check(#positions().puts == puts, "the card changed though the position did not go")
             local p = app().sync:pending(BOOK_REF)
-            check(p and p.cfi.start == want and not p.conflict, "not waiting in the outbox")
+            check(p and p.start == want and not p.conflict, "not waiting in the outbox")
         end)(function(ok, err)
             Graphql.PROGRESS_UPDATED = real
             if not ok then

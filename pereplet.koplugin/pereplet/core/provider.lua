@@ -17,11 +17,13 @@
 --     fetch(path) -> bytes | nil, Err }        -- path inside the EPUB
 -- state is the provider's own; the app keeps it with the book and passes it to open() again.
 -- Both functions do network work: call them inside a job.
---   pull_position(id, ctx)                -> { start (a CFI point | nil), percent, accessed_at } | nil, Err
+--   pull_position(id, ctx)                -> { start (a point | nil), percent, accessed_at } | nil, Err
 --   push_position(id, position, ctx)      -> true | nil, Err
---     position: { cfi = { start, end_ }, percent, read_at (unix), session, timespent_ms }
+--     position: { start, end_ (points), percent, read_at (unix), session, timespent_ms }
+--     A point is the service's form of a place: an EPUB CFI (Yandex), an FB3 path (LitRes).
 --     ctx, what the app knows of the book: { extra (the Book's), state (its BookSource's),
---     finished (it is on «Прочитано») }. Network work: inside a job.
+--     finished (it is on «Прочитано»), available }. Never called for a book that is not
+--     available. Network work: inside a job.
 --
 -- Failures are values (nil, Err), never exceptions.
 local Provider = {}

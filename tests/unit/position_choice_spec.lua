@@ -101,6 +101,22 @@ describe("Choice", function()
     end)
 end)
 
+describe("Choice with LitRes's points", function()
+    local AT, ELSEWHERE = "/1/5/3/82/1.55", "/1/6/6/115/3.381"
+
+    it("an FB3 path is a place like a CFI", function()
+        expect(Choice.is_news(AT, AT, {})):to_be(false)
+        expect(Choice.is_news(ELSEWHERE, AT, {})):to_be(true)
+        expect(Choice.is_news(ELSEWHERE, nil, { ELSEWHERE })):to_be(false)
+        expect(Choice.decide({ server_start = AT, has_local = false })):to_be("go")
+        expect(Choice.decide({ server_start = ELSEWHERE, last_seen = AT, has_local = true, pages_apart = 9 })):to_be(
+            "ask"
+        )
+        expect(Choice.remember_sent({}, AT)):to_equal({ AT })
+        expect(Choice.decide({ server_start = "rubbish", has_local = false })):to_be("stay")
+    end)
+end)
+
 describe("Position", function()
     it("keeps the place, the percent, the CFI and the time; the percent within 0..100", function()
         local p = Position.new({ xpointer = "/body/DocFragment[2]/body/p/text().3", percent = 140, at = 5 })

@@ -10,9 +10,14 @@
 --
 -- Files (under the app's store, one writer: this object on the UI loop):
 --   outbox/index.json                 { refs = {…} } with a position waiting
---   outbox/<provider>/<id>.json       { ref, cfi, percent, read_at, session, timespent_ms, seq, conflict }
+--   outbox/<provider>/<id>.json       { ref, start, end_, percent, read_at, session, timespent_ms, seq,
+--                                       conflict } (v0.6 wrote the points as cfi = { start, end_ })
 --   outbox/<provider>/<id>.state.json { last_seen = start, sent = { starts } }
 -- Events: position_sent(ref), position_conflict(ref).
+--
+-- A point is the service's own form of a place: an EPUB CFI for Yandex, an FB3 path for LitRes.
+-- A book the service no longer gives (access "unavailable") is not talked about at all: its
+-- position waits here until the book is back.
 local Book = require("pereplet.core.book")
 local Choice = require("pereplet.core.position_choice")
 local Random = require("pereplet.infra.random")
@@ -122,7 +127,11 @@ end
 
 -- The position waiting to go, or nil.
 function Sync:pending(ref)
-    return self:read(name(ref, ".json"))
+    local entry = self:read(name(ref, ".json"))
+    if entry and not entry.start and type(entry.cfi) == "table" then
+        entry.start, entry.end_, entry.cfi = entry.cfi.start, entry.cfi.end_, nil
+    end
+    return entry
 end
 
 -- What this device last agreed on with the service: { last_seen, sent }.
@@ -143,9 +152,9 @@ function Sync:begin(ref)
     return s.id
 end
 
--- position: { cfi = { start, end_ }, percent }. Written at once; sent a minute later.
+-- position: { start, end_, percent } (points). Written at once; sent a minute later.
 function Sync:put(ref, position)
-    if not (position and position.cfi and position.cfi.start) then
+    if not (position and position.start) then
         return
     end
     local now = self.app.clock:now()
@@ -162,7 +171,8 @@ function Sync:put(ref, position)
     local old = self:pending(ref) or {}
     local entry = {
         ref = ref,
-        cfi = { start = position.cfi.start, end_ = position.cfi.end_ or position.cfi.start },
+        start = position.start,
+        end_ = position.end_ or position.start,
         percent = position.percent,
         read_at = now,
         session = session.id,
@@ -183,7 +193,8 @@ function Sync:drop(ref)
     self:set_index(ref, false)
 end
 
--- What the app knows of the book, for the service: its Book's extra, its description's state.
+-- What the app knows of the book, for the service: its Book's extra, its description's state;
+-- available: false when the service no longer gives the book (then nothing goes either way).
 function Sync:context(ref)
     local book
     for _, b in ipairs(self.app.library and self.app.library:books() or {}) do
@@ -197,6 +208,7 @@ function Sync:context(ref)
         extra = book and book.extra,
         state = meta and meta.state,
         finished = book ~= nil and book.shelf_state == "finished",
+        available = not (book and book.access == "unavailable"),
     },
         book ~= nil
 end
@@ -230,16 +242,17 @@ function Sync:send(ref)
     local provider_id, id = Book.parse_ref(ref)
     local p = connected(self.app, provider_id)
     local ctx, known = self:context(ref)
-    if not p or not known then
+    if not p or not known or not ctx.available then
         return
     end
     local state = self:state(ref)
     -- Noted before the request: if the answer is lost, our own position coming back is no news.
-    state.sent = Choice.remember_sent(state.sent, entry.cfi.start)
+    state.sent = Choice.remember_sent(state.sent, entry.start)
     self:set_state(ref, state)
     self.sending[ref] = true
     local position = {
-        cfi = entry.cfi,
+        start = entry.start,
+        end_ = entry.end_,
         percent = entry.percent,
         read_at = entry.read_at,
         session = entry.session,
@@ -289,7 +302,7 @@ function Sync:sent(ref, entry, res)
         return
     end
     local state = self:state(ref)
-    state.last_seen = entry.cfi.start
+    state.last_seen = entry.start
     self:set_state(ref, state)
     if now and now.seq == entry.seq then
         self:drop(ref)
@@ -307,7 +320,7 @@ function Sync:pull(ref, cb)
     local provider_id, id = Book.parse_ref(ref)
     local p = connected(self.app, provider_id)
     local ctx, known = self:context(ref)
-    if not p or not known then
+    if not p or not known or not ctx.available then
         return
     end
     self.app.jobs:submit({

@@ -66,7 +66,10 @@ function SyncView:turned()
     local next_xp = page < pages and doc:getPageXPointer(page + 1) or nil
     local cfi = Positions.to_cfi(self.app.books, self.ref, doc:getXPointer(), next_xp)
     if cfi then
-        self.app.sync:put(self.ref, { cfi = cfi, percent = percent(self:ratio() * 100) })
+        self.app.sync:put(
+            self.ref,
+            { start = cfi.start, end_ = cfi.end_, percent = percent(self:ratio() * 100) }
+        )
     end
 end
 

@@ -46,19 +46,19 @@ function Positions:pull(_, ctx)
     }
 end
 
--- pos: cfi = { start, end_ } (points), percent, read_at, session, timespent_ms.
+-- pos: start, end_ (CFI points), percent, read_at, session, timespent_ms.
 function Positions:push(id, pos, ctx)
     local card = card_of(ctx)
     local document = ctx and type(ctx.state) == "table" and ctx.state.document
     if not card or type(document) ~= "string" then
         return nil, Err.new("invalid", "no library card or document")
     end
-    local start = type(pos.cfi) == "table" and Cfi.parse(pos.cfi.start)
+    local start = Cfi.parse(pos.start)
     if not start then
         return nil, Err.new("invalid", "no position")
     end
     local ok, err = self.client:graphql(Graphql.progress({
-        cfi = pos.cfi,
+        cfi = { start = pos.start, end_ = pos.end_ },
         document = document,
         book = id,
         read_at = pos.read_at or os.time(),
