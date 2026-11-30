@@ -41,6 +41,10 @@ local function with_lipc(self, fn)
 end
 
 function Radio:airplane()
+    -- KOReader flips the switch while it turns Wi-Fi off; it is flipped back after.
+    if self.wifi_going_off then
+        return false
+    end
     local v = with_lipc(self, function(h)
         return h:get_int_property(SERVICE, PROP)
     end)
@@ -50,12 +54,30 @@ function Radio:airplane()
     return v == 0
 end
 
-function Radio:set_airplane(on)
+local function switch(self, on)
     self.remembered = on and true or false
     with_lipc(self, function(h)
         h:set_int_property(SERVICE, PROP, on and 0 or 1)
         return true
     end)
+end
+
+-- With Wi-Fi on, KOReader turns it off first (so it knows the network is gone), then the radios
+-- go. done() after.
+function Radio:set_airplane(on, done)
+    if on and self.net:isWifiOn() then
+        self.net:toggleWifiOff(function()
+            switch(self, true)
+            if done then
+                done()
+            end
+        end, true)
+        return
+    end
+    switch(self, on)
+    if done then
+        done()
+    end
 end
 
 function Radio:wifi()
@@ -66,15 +88,17 @@ end
 function Radio:set_wifi(on, done)
     if on then
         if self:airplane() then
-            self:set_airplane(false)
+            switch(self, false)
         end
         self.net:toggleWifiOn(done, nil, true)
         return
     end
     local was_airplane = self:airplane()
+    self.wifi_going_off = not was_airplane
     self.net:toggleWifiOff(function()
+        self.wifi_going_off = false
         if not was_airplane then
-            self:set_airplane(false)
+            switch(self, false)
         end
         if done then
             done()

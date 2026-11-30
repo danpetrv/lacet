@@ -97,6 +97,47 @@ describe("Radio", function()
         expect(r:airplane()):to_be(true)
     end)
 
+    it(
+        "airplane mode with Wi-Fi on: KOReader turns Wi-Fi off first, so it knows, then the radios go",
+        function()
+            local l = lipc()
+            local n = net(l, true)
+            local r = Radio.new({ lipc = l, net = n })
+            local done = false
+            r:set_airplane(true, function()
+                done = true
+            end)
+            expect(n.calls[1]):to_equal({ "off", true })
+            expect(l.props["com.lab126.cmd wirelessEnable"]):to_be(0)
+            expect(r:airplane()):to_be(true)
+            expect(r:wifi()):to_be(false)
+            expect(done):to_be(true)
+            -- Wi-Fi already off: nothing for KOReader to do.
+            r:set_airplane(false)
+            n.calls = {}
+            r:set_airplane(true)
+            expect(#n.calls):to_be(0)
+            expect(r:airplane()):to_be(true)
+        end
+    )
+
+    it("while KOReader turns Wi-Fi off, airplane mode is not shown on", function()
+        local l = lipc()
+        local n = net(l, true)
+        local later
+        n.toggleWifiOff = function(self, cb)
+            self.on = false
+            l.props["com.lab126.cmd wirelessEnable"] = 0
+            later = cb
+        end
+        local r = Radio.new({ lipc = l, net = n })
+        r:set_wifi(false)
+        expect(r:airplane()):to_be(false)
+        later()
+        expect(r:airplane()):to_be(false)
+        expect(l.props["com.lab126.cmd wirelessEnable"]):to_be(1)
+    end)
+
     it("without lipc (not a Kindle) airplane mode is only remembered", function()
         local n = net(nil, true)
         local r = Radio.new({ lipc = false, net = n })
@@ -105,6 +146,8 @@ describe("Radio", function()
         expect(r:airplane()):to_be(true)
         expect(r:wifi()):to_be(false)
         r:set_airplane(false)
-        expect(r:wifi()):to_be(true)
+        expect(r:airplane()):to_be(false)
+        -- Wi-Fi was turned off by KOReader on the way: it stays off until it is turned on.
+        expect(r:wifi()):to_be(false)
     end)
 end)

@@ -149,15 +149,16 @@ function Shade:rebuild()
 end
 
 function Shade:tap(id)
+    local after = function()
+        if UIManager:isWidgetShown(self) then
+            self:rebuild()
+        end
+    end
     if id == "airplane" then
-        self.radio:set_airplane(not self.state.airplane)
+        self.radio:set_airplane(not self.state.airplane, after)
         self:rebuild()
     elseif id == "wifi" then
-        self.radio:set_wifi(not self.state.wifi, function()
-            if UIManager:isWidgetShown(self) then
-                self:rebuild()
-            end
-        end)
+        self.radio:set_wifi(not self.state.wifi, after)
         self:rebuild()
     elseif id == "dark" then
         -- As KOReader's own menu does it: whoever is under us inverts the screen.

@@ -1323,6 +1323,8 @@ quick("settings_sleep_rows", function()
                 settings_to("Обрезать", w),
                 "no «Обрезать» with «На весь экран»"
             )
+            -- On whatever page it lands, its section's heading is over it.
+            check(says(w, "СОН"), "«Обрезать» without «СОН» over it")
             shot("settings-sleep")
             choose(w, "Обрезать", "Только сверху")
             check(G_reader_settings:readSetting("pereplet_sleep_cover_crop") == "top", "crop")
@@ -1441,12 +1443,30 @@ quick("shade_dark_tile", function()
         shade:tap("dark")
         UIManager:forceRePaint()
         check(G_reader_settings:isTrue("night_mode") == night, "the dark theme did not come back")
-        -- Airplane mode (remembered here, there is no Kindle under us).
-        local was = shade.state.airplane
-        shade:tap("airplane")
-        check(shade.state.airplane == not was, "airplane tile")
-        shade:tap("airplane")
+        -- Airplane mode, over a network that is only pretended (the mock must stay reachable):
+        -- Wi-Fi goes off through KOReader first, then the tile is lit.
+        local net = { on = true, offs = 0 }
+        function net:isWifiOn()
+            return self.on
+        end
+        function net:toggleWifiOff(cb)
+            self.on, self.offs = false, self.offs + 1
+            cb()
+        end
+        local radio = shade.radio
+        shade.radio = require("pereplet.platform.radio").new({ lipc = false, net = net })
+        shade:rebuild()
+        local ok, err = pcall(function()
+            check(shade.state.wifi and not shade.state.airplane, "the tiles before")
+            shade:tap("airplane")
+            check(net.offs == 1, "Wi-Fi was not turned off through KOReader")
+            check(shade.state.airplane and not shade.state.wifi, "the tiles after")
+            shade:tap("airplane")
+            check(not shade.state.airplane, "airplane mode stayed")
+        end)
+        shade.radio = radio
         close_shades()
+        check(ok, tostring(err))
     end)
 end)
 
