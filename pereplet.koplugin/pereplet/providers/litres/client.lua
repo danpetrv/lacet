@@ -6,9 +6,10 @@
 -- saved email and password and a retry; if the password no longer works, the session is over:
 -- the password goes, a mark stays («Сессия истекла»). A wrong password is HTTP 401.
 --
--- Errors carry the HTTP status and LitRes's error type (err.status, err.type) and the answer's
--- data when there is some (err.data: a 409 on a position brings the service's one). Never the
--- password, never the session.
+-- Errors carry the HTTP status and LitRes's error type (err.status, err.type), the answer's
+-- data when there is some (err.data: a 409 on a position brings the service's one) and its
+-- error.detail (err.info; not in the error's text: it names the account). Never the password,
+-- never the session.
 local Err = require("pereplet.core.err")
 
 local Client = {}
@@ -50,9 +51,9 @@ local function strip(v, null)
     return v
 end
 
-local function fail(kind, detail, status, typ, data)
+local function fail(kind, detail, status, typ, data, info)
     local e = Err.new(kind, detail)
-    e.status, e.type, e.data = status, typ, data
+    e.status, e.type, e.data, e.info = status, typ, data, info
     return nil, e
 end
 
@@ -104,7 +105,7 @@ function Client:answer(res)
         return fail("rate_limit", detail, s, typ, data)
     end
     if s == 400 or s == 409 or s == 422 then
-        return fail("invalid", detail, s, typ, data)
+        return fail("invalid", detail, s, typ, data, type(e.detail) == "string" and e.detail or nil)
     end
     return fail("server", detail, s, typ, data)
 end
@@ -128,9 +129,9 @@ function Client:url(path)
     return self.base .. "/" .. path:gsub("^/", "")
 end
 
--- Sign in: the anonymous session from login-available, then the login itself. Writes
--- { sid, login, password } on success.
-function Client:login(email, password)
+-- Sign in: the anonymous session from login-available, then the login itself. -> sid | nil, Err.
+-- Writes nothing.
+function Client:session(email, password)
     local function post(path, body, sid)
         local encoded, err = self.json:encode(body)
         if not encoded then
@@ -170,6 +171,15 @@ function Client:login(email, password)
     if type(sid) ~= "string" or sid == "" then
         return fail("server", "login: no session", res.status)
     end
+    return sid
+end
+
+-- Sign in and keep { sid, login, password }.
+function Client:login(email, password)
+    local sid, err = self:session(email, password)
+    if not sid then
+        return nil, err
+    end
     local ok, werr = self.credentials:set(PROVIDER, { sid = sid, login = email, password = password })
     if ok == nil and werr then
         return nil, werr
@@ -192,14 +202,22 @@ function Client:relogin(used)
     if type(used.login) ~= "string" or type(used.password) ~= "string" then
         return self:expire(used)
     end
-    local ok, err = self:login(used.login, used.password)
-    if not ok then
+    local sid, err = self:session(used.login, used.password)
+    if not sid then
         if err.kind == "auth" then
             return self:expire(used)
         end
         return nil, err
     end
-    return self.credentials:get(PROVIDER)
+    -- A job runs in a copy of the app: the person may have signed out (or in anew) meanwhile.
+    -- Only the session this request started from is replaced.
+    local now = self.credentials:get(PROVIDER)
+    if not (now and now.sid == used.sid) then
+        return fail("auth", "signed out meanwhile")
+    end
+    local fresh = { sid = sid, login = used.login, password = used.password }
+    self.credentials:set(PROVIDER, fresh)
+    return fresh
 end
 
 local function signed_in(creds)

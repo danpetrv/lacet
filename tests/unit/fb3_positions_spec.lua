@@ -85,12 +85,35 @@ describe("FB3 positions", function()
             getPageXPointer = function(_, page)
                 return "page:" .. page
             end,
+            isXPointerInDocument = function()
+                return true
+            end,
         }
         local p = Positions.for_book(books(idx), "litres:9001")
         expect(p.there({ start = "/1/5/3/82/1.55", percent = 40 }, doc)):to_be(CH5 .. "p[79]/text().55")
         expect(p.there({ start = "/1/5/3/82/1.55", percent = 77.8 }, doc)):to_be("page:156")
         expect(p.there({ start = "/1/5/3/999/1.0", percent = 0 }, doc)):to_be("page:1")
         expect(p.there({ start = "/1/5/3/999/1.0" }, doc)):to_be_nil()
+    end)
+
+    it("a path the index has but crengine's document does not: the percent", function()
+        local doc = {
+            getPageCount = function()
+                return 200
+            end,
+            getPageFromXPointer = function()
+                return 80
+            end,
+            getPageXPointer = function(_, page)
+                return "page:" .. page
+            end,
+            isXPointerInDocument = function()
+                return false
+            end,
+        }
+        local p = Positions.for_book(books(index()), "litres:9001")
+        expect(p.there({ start = "/1/5/3/82/1.55", percent = 40 }, doc)):to_be("page:80")
+        expect(p.there({ start = "/1/5/3/82/1.55" }, doc)):to_be_nil()
     end)
 
     it("a book with no index yet gives no points", function()

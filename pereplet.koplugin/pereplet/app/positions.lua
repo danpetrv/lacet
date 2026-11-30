@@ -123,6 +123,10 @@ function Positions.for_book(books, ref)
                     local page = doc:getPageFromXPointer(xp)
                     return page and page / math.max(1, doc:getPageCount()) or nil
                 end)
+                if t and t.xp and not doc:isXPointerInDocument(t.xp) then
+                    -- The index has it, crengine's document does not: the percent, if any.
+                    t = type(server.percent) == "number" and { percent = server.percent } or nil
+                end
                 if not t then
                     return nil
                 end

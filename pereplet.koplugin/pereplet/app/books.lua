@@ -34,6 +34,9 @@ local FORMAT = 1
 local MAX_FAILURES = 5
 local FIRST_DOCS = 4
 local TIMEOUT = 120 -- seconds without news from a job
+-- A one-file book comes in one request that may take its five minutes on slow Kindle Wi-Fi
+-- (providers/litres/client.lua); the job says nothing meanwhile, so it gets those and a margin.
+local FILE_TIMEOUT = 330
 
 -- deps: app (providers, jobs, events, scheduler), dir, fs, json (core Json), unzip (path, name
 -- -> bytes | nil, Err: a file out of a ZIP; infra/archive by default).
@@ -520,7 +523,7 @@ function Books:open_file(book, cb)
     st.waiters = { cb }
     self.app.jobs:submit({
         name = "book.open." .. ref,
-        timeout = TIMEOUT,
+        timeout = FILE_TIMEOUT,
         fn = function()
             return self:fetch_file(book)
         end,

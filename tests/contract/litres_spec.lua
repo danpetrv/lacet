@@ -58,7 +58,12 @@ local function positions(http, server)
                 }
             end
             if body.xpointer == now.xpointer then
-                return { status = 400, body = '{"status":400,"error":{"type":"BadEndpointUsage"}}' }
+                return {
+                    status = 400,
+                    body = '{"status":400,"error":{"type":"BadEndpointUsage",'
+                        .. '"title":"Endpoint was used in the wrong way",'
+                        .. '"detail":"Auto bookmark for art 9001 for user 1 is doubled"}}',
+                }
             end
             server[id] = {
                 id = now.id or body.id,
@@ -260,6 +265,26 @@ describe("LitRes provider", function()
             true
         )
         expect(http.posted[3].version):to_be(5)
+    end)
+
+    it("another misuse of the endpoint is a failure, not «the same place»", function()
+        local p, http = make()
+        http.routes[API .. "/users/me/arts/9001/fb3/autobookmark"] = function(req)
+            if req.method == "GET" then
+                return ok({ id = "a", version = 3, xpointer = "/1/5/3/82/1.55" })
+            end
+            return {
+                status = 400,
+                body = '{"status":400,"error":{"type":"BadEndpointUsage","title":"Endpoint was used in the wrong way"}}',
+            }
+        end
+        local done, err = p.push_position(
+            "9001",
+            { start = "/1/6/1/1.0", percent = 5, read_at = 1796050000 },
+            {}
+        )
+        expect(done):to_be_nil()
+        expect(err.status):to_be(400)
     end)
 
     it("the same place again is no failure", function()

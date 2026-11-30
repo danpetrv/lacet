@@ -212,7 +212,11 @@ function Litres.new(deps)
         end
         if not done then
             -- The same place as the server's: nothing to change, nothing failed.
-            if err.status == 400 and err.type == "BadEndpointUsage" then
+            if
+                err.status == 400
+                and err.type == "BadEndpointUsage"
+                and (err.info or ""):find("doubled", 1, true)
+            then
                 return true
             end
             return nil, err

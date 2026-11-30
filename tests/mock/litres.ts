@@ -23,6 +23,7 @@
 //   GET  /litres/test/positions                      the positions POSTed by the app
 //   GET  /litres/test/requests                       what came in (method, path), for the driver
 //   POST /litres/test/down, /litres/test/up          every LitRes route answers 503 while down
+//   POST /litres/test/positions_off, …/positions_on  position writes answer 503 meanwhile
 //   POST /litres/test/reset                          everything as at the start
 // Nothing here sells: a path with "purchase" in it is a 500 and is noted in requests.
 
@@ -42,6 +43,7 @@ function fresh() {
     anon: 0,
     edition: 90011,
     down: false,
+    reject: false,
     positions: new Map<number, Record<string, any>>(),
     posted: [] as Record<string, any>[],
     requests: [] as { method: string; path: string }[],
@@ -199,6 +201,7 @@ async function fb3(fixtures: string, file: number): Promise<Uint8Array> {
 
 async function autobookmark(req: Request, id: number): Promise<Response> {
   const now = state.positions.get(id) ?? null;
+  if (req.method === "POST" && state.reject) return new Response("unavailable", { status: 503 });
   if (req.method === "GET") {
     if (!now) return fail(404, "NotFound");
     return ok(now);
@@ -218,7 +221,9 @@ async function autobookmark(req: Request, id: number): Promise<Response> {
   if (body.version !== version + 1) {
     return json({ error: { type: "AutoBookmarkConflictVersion" }, payload: { data: now } }, 409);
   }
-  if (now && now.xpointer === body.xpointer) return fail(400, "BadEndpointUsage");
+  if (now && now.xpointer === body.xpointer) {
+    return fail(400, "BadEndpointUsage", { detail: `Auto bookmark for art ${id} for user 1 is doubled` });
+  }
   const next = {
     id: now?.id ?? body.id,
     version: body.version,
@@ -265,6 +270,7 @@ export async function litres(req: Request, url: URL, path: string, fixtures: str
     else if (path === "/test/positions") return json(state.posted);
     else if (path === "/test/requests") return json(state.requests);
     else if (path === "/test/down" || path === "/test/up") state.down = path === "/test/down";
+    else if (path === "/test/positions_off" || path === "/test/positions_on") state.reject = path === "/test/positions_off";
     else return new Response("not found", { status: 404 });
     return json({ active: state.active, edition: state.edition });
   }

@@ -6,8 +6,9 @@
 -- position the agreed one. A book the service no longer gives is never asked about (app/sync).
 --
 -- A new edition of a one-file book (app/books: previous): the place here was in the old file.
--- The reader goes to its percent, the position waiting to go moves there too, and the service's
--- position is taken silently, as for a book new here.
+-- The reader goes to its percent. With a position of ours still waiting to go, it moves there too
+-- and the usual rules decide (the service's is asked about only if it is news); with none, the
+-- service's position is taken silently, as for a book new here.
 local ConfirmBox = require("ui/widget/confirmbox")
 local UIManager = require("ui/uimanager")
 
@@ -69,7 +70,7 @@ function SyncView:new_edition()
         end
         self:go(xp)
     end
-    self.has_local = false
+    self.has_local = entry ~= nil
     self.app.books:forget_previous(self.ref)
 end
 

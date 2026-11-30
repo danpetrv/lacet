@@ -246,4 +246,21 @@ describe("LitRes client", function()
         expect(err.kind):to_be("auth")
         expect(#http.calls):to_be(0)
     end)
+
+    it("signed out while signing in again: the password is not written back", function()
+        local client, _, credentials
+        local routes = login_routes("sid-2")
+        local available = routes["POST " .. API .. "/auth/login-available"]
+        routes["POST " .. API .. "/auth/login-available"] = function()
+            -- the person signs out while the job is on its way
+            credentials:clear("litres")
+            return { status = available[1], body = available[2], headers = available[3] }
+        end
+        routes[API .. "/users/me"] = { 403, SESSION_INVALID }
+        client, _, credentials = make(routes)
+        local payload, err = client:get("users/me")
+        expect(payload):to_be_nil()
+        expect(err.kind):to_be("auth")
+        expect(credentials:get("litres")):to_be_nil()
+    end)
 end)

@@ -584,4 +584,16 @@ describe("Books of one file", function()
         expect(fs:read(got.file)):to_be("FB3:90011")
         expect(books:meta("litres:9001").version):to_be(90011)
     end)
+
+    it("the download may take its full five minutes: the job is not cut off sooner", function()
+        local p = file_service()
+        local books, clock, app = make_file(p)
+        local submit, timeout = app.jobs.submit, nil
+        app.jobs.submit = function(jobs, spec)
+            timeout = spec.timeout
+            return submit(jobs, spec)
+        end
+        open(books, clock, file_book())
+        expect(timeout >= 330):to_be(true)
+    end)
 end)

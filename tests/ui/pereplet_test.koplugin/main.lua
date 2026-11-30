@@ -2822,6 +2822,61 @@ scenarios[#scenarios + 1] = {
     end,
 }
 
+-- The Kindle read on and its place has not gone yet when a new edition comes: that place moves to
+-- the new edition by its percent and goes; the service's older one does not win.
+scenarios[#scenarios + 1] = {
+    name = "litres_new_edition_keeps_waiting_place",
+    run = function(done)
+        local server = "/1/5/3/42/1.12"
+        local waiting
+        lmock("POST", "/test/positions_off")
+        reader().rolling:onGotoXPointer(xp_of("/1/5/3/90/1.0"))
+        steps({
+            later(4, function()
+                waiting = app().sync:pending(LITRES)
+                check(waiting and waiting.start ~= server, "nothing waiting to go")
+            end),
+            back_to_library(function(d)
+                lmock("POST", "/test/edition?file=90013")
+                app().library:refresh({ force = true })
+                after(
+                    function()
+                        local b = library_book("9001")
+                        return b and b.extra.release_file_id == 90013
+                    end,
+                    30,
+                    "the library did not learn of the edition",
+                    function()
+                        Reading.open(app(), library_book("9001"))
+                    end
+                )(d)
+            end),
+            after(function()
+                return reader() and app().reading_sync and app().books:meta(LITRES).version == 90013
+            end, 60, "the new edition did not open", function() end),
+            later(3, function()
+                local doc = reader().document
+                local want = math.max(1, math.floor(waiting.percent / 100 * doc:getPageCount() + 0.5))
+                check(not confirm_box(), "asked")
+                check(not on_page(xp_of(server)), "went to the service's older place")
+                check(math.abs(doc:getCurrentPage() - want) <= 1, "not at the waiting place's percent")
+                local now = app().sync:pending(LITRES)
+                check(now and now.percent == waiting.percent, "the waiting place was dropped")
+                lmock("POST", "/test/positions_on")
+                app():on_resume()
+            end),
+            after(function()
+                local posted = lmock_json("GET", "/test/positions")
+                local last = posted[#posted]
+                return last and last.percent == waiting.percent and app().sync:pending(LITRES) == nil
+            end, 30, "the waiting place did not go", function() end),
+        })(function(ok, err)
+            lmock("POST", "/test/positions_on")
+            done(ok, err)
+        end)
+    end,
+}
+
 -- The subscription ends: the book here reads on and LitRes hears nothing of it; the one not
 -- here is «Недоступно». It comes back: the place goes.
 scenarios[#scenarios + 1] = {
