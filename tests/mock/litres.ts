@@ -5,7 +5,13 @@
 //                                                    reader@example.com / secret-pass, else 401
 //   GET  /litres/api/users/me                        the subscription (is_active as the test sets it)
 //   GET  /litres/api/users/me/arts[/in-progress|/finished]?limit=  the lists, in pages (next_page)
-//   GET  /litres/api/arts/<id>                       a book's card
+//   GET  /litres/api/arts/<id>                       a book's card (art-<id>.json if there is one)
+//   GET  /litres/api/search?q=&types=text_book&limit=&offset=[&only_litres_subscription_arts=true]
+//                                                    finds only queries with «сад» in them: with the
+//                                                    filter search-sub.json, without search-all.json
+//   GET  /litres/api/arts/personal-recommendations, /arts?o=new|popular&…, /authors/501/arts,
+//        /series/701/arts                            the showcase and lists, from fixtures
+//   GET  /litres/api/wishlist/arts                   «Отложено»; PUT/DELETE /wishlist/arts/<id> change it
 //   GET/POST /litres/api/users/me/arts/<id>/fb3/autobookmark  as LitRes keeps positions: POST needs
 //                                                    id, version, created_at (422), version = ours+1
 //                                                    (409 + the server's), same place twice (400)
@@ -47,6 +53,7 @@ function fresh() {
     positions: new Map<number, Record<string, any>>(),
     posted: [] as Record<string, any>[],
     requests: [] as { method: string; path: string }[],
+    wished: null as Set<number> | null,
   };
 }
 let state = fresh();
@@ -65,9 +72,11 @@ function moscow(iso: string): string {
   return new Date(Date.parse(iso) + 3 * 3600 * 1000).toISOString().slice(0, 19);
 }
 
-// The lists' books with what has changed since: the subscription, the edition, positions.
+// The lists' books with what has changed since: the subscription, the edition, positions, the
+// wishlist.
 function live(a: Art): Art {
   const out = { ...a };
+  if (state.wished) out.is_liked = state.wished.has(a.id);
   if (!state.active && !OWNED.has(a.id)) {
     out.art_subscription_status_for_user = "no_subscription";
     out.is_available_with_subscription = false;
@@ -85,12 +94,36 @@ async function fixture(fixtures: string, name: string): Promise<any> {
   return Bun.file(`${fixtures}/litres/${name}`).json();
 }
 
+const LISTS = ["in-progress-1.json", "in-progress-2.json", "arts.json", "finished.json"];
+const CATALOG = [
+  "wishlist.json",
+  "recommended.json",
+  "recommended-2.json",
+  "showcase-new.json",
+  "showcase-popular.json",
+  "author-501.json",
+  "series-701.json",
+];
+
+// Every book the fixtures know: the lists' first, then the catalog's.
 async function allArts(fixtures: string): Promise<Map<number, Art>> {
   const all = new Map<number, Art>();
-  for (const f of ["in-progress-1.json", "in-progress-2.json", "arts.json", "finished.json"]) {
-    for (const a of (await fixture(fixtures, f)).payload.data as Art[]) all.set(a.id, a);
+  const add = (a: Art) => {
+    if (!all.has(a.id)) all.set(a.id, a);
+  };
+  for (const f of LISTS) for (const a of (await fixture(fixtures, f)).payload.data as Art[]) add(a);
+  for (const f of CATALOG) for (const a of (await fixture(fixtures, f)).payload.data as Art[]) add(a);
+  for (const f of ["search-sub.json", "search-all.json"]) {
+    for (const x of (await fixture(fixtures, f)).payload.data as { instance: Art }[]) add(x.instance);
   }
   return all;
+}
+
+async function wished(fixtures: string): Promise<Set<number>> {
+  if (!state.wished) {
+    state.wished = new Set(((await fixture(fixtures, "wishlist.json")).payload.data as Art[]).map((a) => a.id));
+  }
+  return state.wished;
 }
 
 async function list(fixtures: string, path: string, url: URL): Promise<Response> {
@@ -256,6 +289,22 @@ function phone(url: URL): Response {
   return ok(next);
 }
 
+// --- search ---
+
+async function search(fixtures: string, url: URL): Promise<Response> {
+  const q = url.searchParams;
+  if (q.get("types") !== "text_book") return fail(422, "ParamValidationError");
+  const filtered = q.get("only_litres_subscription_arts") === "true";
+  const name = !(q.get("q") ?? "").toLowerCase().includes("сад")
+    ? "search-empty.json"
+    : filtered
+      ? "search-sub.json"
+      : "search-all.json";
+  const page = await fixture(fixtures, name);
+  const data = (page.payload.data as { type: string; instance: Art }[]).map((x) => ({ ...x, instance: live(x.instance) }));
+  return json({ status: 200, error: null, payload: { ...page.payload, data } });
+}
+
 // --- the server ---
 
 export async function litres(req: Request, url: URL, path: string, fixtures: string, png: Png): Promise<Response> {
@@ -332,9 +381,39 @@ export async function litres(req: Request, url: URL, path: string, fixtures: str
   if (path === "/api/users/me/arts" || path === "/api/users/me/arts/in-progress" || path === "/api/users/me/arts/finished") {
     return list(fixtures, path, url);
   }
+  await wished(fixtures);
+  if (path === "/api/search") return search(fixtures, url);
+  const pages: Record<string, string> = {
+    "/api/arts/personal-recommendations": url.searchParams.get("offset") === "20" ? "recommended-2.json" : "recommended.json",
+    "/api/authors/501/arts": "author-501.json",
+    "/api/series/701/arts": "series-701.json",
+  };
+  if (path === "/api/arts" && url.searchParams.get("only_litres_subscription_arts") === "true") {
+    const o = url.searchParams.get("o");
+    if (o === "new" || o === "popular") pages["/api/arts"] = `showcase-${o}.json`;
+  }
+  if (pages[path]) {
+    const page = await fixture(fixtures, pages[path]!);
+    return ok((page.payload.data as Art[]).map(live), page.payload.pagination);
+  }
+  if (path === "/api/wishlist/arts" && req.method === "GET") {
+    const all = await allArts(fixtures);
+    const data = [...state.wished!].map((id) => all.get(id)).filter((a): a is Art => !!a);
+    return ok(data.map(live), { next_page: null, previous_page: null });
+  }
+  const wish = path.match(/^\/api\/wishlist\/arts\/(\d+)$/);
+  if (wish && (req.method === "PUT" || req.method === "DELETE")) {
+    const id = Number(wish[1]);
+    if (!(await allArts(fixtures)).has(id)) return fail(404, "NotFound");
+    if (req.method === "PUT") state.wished!.add(id);
+    else state.wished!.delete(id);
+    return new Response(null, { status: 204 });
+  }
   const one = path.match(/^\/api\/arts\/(\d+)$/);
   if (one) {
-    const a = (await allArts(fixtures)).get(Number(one[1]));
+    const id = Number(one[1]);
+    const card = Bun.file(`${fixtures}/litres/art-${id}.json`);
+    const a = (await card.exists()) ? ((await card.json()).payload.data as Art) : (await allArts(fixtures)).get(id);
     return a ? ok(live(a)) : fail(404, "NotFound");
   }
   const bm = path.match(/^\/api\/users\/me\/arts\/(\d+)\/fb3\/autobookmark$/);

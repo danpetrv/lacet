@@ -14,9 +14,16 @@
 //   GET  /yandex/api/v5/metadata_secret               the key, base64
 //   GET  /yandex/api/v5/profile/library_cards/<card>  one card; PUT changes its progress and state,
 //                                                    never its cfi (as at Yandex)
-//   POST /yandex/graphql                              ProgressUpdated only, its query text compared to
-//                                                    the byte with the shared fixture (else 200 + errors,
-//                                                    as Yandex's whitelist); moves the card's cfi
+//   POST /yandex/graphql                              ProgressUpdated, Search, RootShowcases, Showcase: the
+//                                                    query text compared to the byte with the shared
+//                                                    fixture (else 200 + errors, as Yandex's whitelist);
+//                                                    ProgressUpdated moves the card's cfi. Search finds
+//                                                    only queries with «сад» in them (else nothing)
+//   GET  /yandex/api/v5/books/<id>                    a book's card (fixtures books/<id>.json), with its
+//                                                    library card if there is one now
+//   POST /yandex/api/v5/profile/library_cards         book_uuid + lc[...]: a new card, in the library
+//   GET  /yandex/api/v5/authors/author-chekhov/books, /series/series-01/parts  page 1 from fixtures
+//   GET  /yandex/api/v5/books/book-2N/metadata/v4     a book found in the catalog: the test book's
 //   POST /yandex/test/phone?card=&cfi=&progress=&state=  "read on the phone": the card moves
 //                                                    (cfi= empty: the card has no position)
 //   GET  /yandex/test/positions                       what ProgressUpdated and the card PUTs brought
@@ -47,7 +54,10 @@ const CODE = "abc123";
 
 const SECRET = randomBytes(32);
 const BOOK = `${fixtures}/yandex/book-01`;
-const PROGRESS_UPDATED = await Bun.file(`${fixtures}/yandex/graphql/ProgressUpdated.graphql`).text();
+const QUERIES: Record<string, string> = {};
+for (const op of ["ProgressUpdated", "Search", "RootShowcases", "Showcase"]) {
+  QUERIES[op] = await Bun.file(`${fixtures}/yandex/graphql/${op}.graphql`).text();
+}
 const READ_AT = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.000\+00:00$/;
 const SESSION = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const CFI = /^\/6\/(\d+)!((?:\/\d+)+:\d+)$/;
@@ -58,7 +68,8 @@ const state = {
   challenge: null as string | null,
   down: false,
   slow: 0,
-  requests: [] as { method: string; path: string; token: string | null }[],
+  requests: [] as { method: string; path: string; token: string | null; op?: string }[],
+  added: [] as Card[],
   cards: null as Map<string, Card> | null,
   progress: [] as Record<string, unknown>[],
   puts: [] as Record<string, string>[],
@@ -89,9 +100,44 @@ function whitelist(): Response {
   return json({ errors: [{ message: "Whitelist: query not found" }], data: null });
 }
 
+// A fixture with its covers on this server.
+async function served(name: string): Promise<any> {
+  const text = await Bun.file(`${fixtures}/yandex/${name}`).text();
+  return JSON.parse(text.replaceAll("https://api.bookmate.ru/assets/", `${origin}/yandex/assets/`));
+}
+
+async function catalog(op: string, vars: Record<string, any>): Promise<Response> {
+  const bad = (why: string) => json({ errors: [{ message: `Bad variables: ${why}` }], data: null });
+  if (op === "Search") {
+    const q = vars?.query;
+    if (!q || typeof q.query !== "string" || q.noMisspell !== false) return bad("query");
+    if (JSON.stringify(q.types) !== JSON.stringify(["TEXTBOOK", "SERIAL", "SERIES", "AUTHOR"])) return bad("types");
+    if (!q.query.toLowerCase().includes("сад")) return json(await served("search-empty.json"));
+    if (q.cursor === "") return json(await served("search-1.json"));
+    if (q.cursor === "cursor-2") return json(await served("search-2.json"));
+    return bad("cursor");
+  }
+  if (op === "RootShowcases") {
+    if (!Array.isArray(vars?.rootShowcaseParamsInput?.notificationFilters)) return bad("notificationFilters");
+    return json(await served("showcase-root.json"));
+  }
+  const p = vars?.showcaseParamsInput;
+  if (!p || !Array.isArray(p.contentFilter) || !Array.isArray(p.notificationFilters) || p.isSearch !== false) {
+    return bad("showcaseParamsInput");
+  }
+  if (p.uuid !== "showcase-main") return bad("uuid");
+  if (vars.showcaseItemsCursor === "") return json(await served("showcase-1.json"));
+  if (vars.showcaseItemsCursor === "sc-2") return json(await served("showcase-2.json"));
+  return bad("showcaseItemsCursor");
+}
+
 async function graphql(req: Request): Promise<Response> {
   const body = (await req.json().catch(() => null)) as Record<string, any> | null;
-  if (!body || body.query !== PROGRESS_UPDATED || body.operationName !== "ProgressUpdated") return whitelist();
+  const op = body?.operationName;
+  if (!body || typeof op !== "string" || QUERIES[op] === undefined || body.query !== QUERIES[op]) return whitelist();
+  const last = state.requests[state.requests.length - 1];
+  if (last) last.op = op;
+  if (op !== "ProgressUpdated") return catalog(op, body.variables);
   const list = body.variables?.textbookProgresses;
   const p = Array.isArray(list) && list.length === 1 ? list[0] : null;
   const bad = (why: string) => json({ errors: [{ message: `Bad variables: ${why}` }], data: null });
@@ -189,9 +235,13 @@ async function metadata(): Promise<unknown> {
   };
 }
 
+// The fixtures' pages, then one more with the cards added here.
 async function cardsPage(page: number): Promise<unknown> {
   const file = Bun.file(`${fixtures}/yandex/library_cards-${page}.json`);
-  if (!(await file.exists())) return { library_cards: [] };
+  if (!(await file.exists())) {
+    const before = Bun.file(`${fixtures}/yandex/library_cards-${page - 1}.json`);
+    return { library_cards: (await before.exists()) ? state.added : [] };
+  }
   // The fixtures name the real cover host; here the covers come from this server.
   const text = (await file.text()).replaceAll("https://api.bookmate.ru/assets/", `${origin}/yandex/assets/`);
   const all = await cards();
@@ -277,9 +327,51 @@ async function yandex(req: Request, url: URL, path: string): Promise<Response> {
     if (path === "/api/v5/profile/library_cards" && req.method === "GET") {
       return json(await cardsPage(Number(url.searchParams.get("page") ?? 1)));
     }
+    if (path === "/api/v5/profile/library_cards" && req.method === "POST") {
+      const form = Object.fromEntries(new URLSearchParams(await req.text()));
+      const id = form.book_uuid ?? "";
+      const file = Bun.file(`${fixtures}/yandex/books/${id}.json`);
+      if (!(await file.exists())) return json({ error: "not found" }, 404);
+      const book = (await served(`books/${id}.json`)).book;
+      if (book.can_be_read === false) return json({ error: "no subscription" }, 403);
+      const all = await cards();
+      for (const c of all.values()) if (c.book.uuid === id) return json({ library_card: c });
+      const card: Card = {
+        uuid: `card-${id}`,
+        state: form["lc[state]"] ?? "pending",
+        progress: Number(form["lc[progress]"] ?? 0),
+        cfi: null,
+        public: form["lc[public]"] === "true",
+        is_in_child_library: false,
+        accessed_at: Math.floor(Date.now() / 1000),
+        book: { ...book, library_card_uuid: undefined, in_library: undefined },
+      };
+      all.set(card.uuid, card);
+      state.added.push(card);
+      return json({ library_card: card }, 201);
+    }
+    const info = path.match(/^\/api\/v5\/books\/([^/]+)$/);
+    if (info && req.method === "GET") {
+      const id = decodeURIComponent(info[1]!);
+      if (!(await Bun.file(`${fixtures}/yandex/books/${id}.json`).exists())) return json({ error: "not found" }, 404);
+      const b = await served(`books/${id}.json`);
+      for (const c of (await cards()).values()) {
+        if (c.book.uuid === id) {
+          b.book.library_card_uuid = c.uuid;
+          b.book.in_library = true;
+        }
+      }
+      return json(b);
+    }
+    if (path === "/api/v5/authors/author-chekhov/books" || path === "/api/v5/series/series-01/parts") {
+      if (url.searchParams.get("page") !== "1") return json({ books: [], parts: [] });
+      return json(await served(path.includes("authors") ? "authors-chekhov-books.json" : "series-01-parts.json"));
+    }
     if (path === "/api/v5/metadata_secret") return json({ secret: SECRET.toString("base64") });
     if (path === "/api/v5/books/book-05/metadata/v4") return json({ error: "no subscription" }, 403);
-    if (path === "/api/v5/books/book-01/metadata/v4") return json(await metadata());
+    if (path === "/api/v5/books/book-01/metadata/v4" || /^\/api\/v5\/books\/book-2\d\/metadata\/v4$/.test(path)) {
+      return json(await metadata());
+    }
     if (path === "/api/v5/documents/doc-01/content") {
       const file = url.searchParams.get("path") ?? "";
       if (!file || file.split("/").includes("..") || file.startsWith("/")) return new Response("bad path", { status: 400 });
