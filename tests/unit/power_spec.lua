@@ -82,7 +82,9 @@ describe("Power menu", function()
         deps, log = recorder()
         deps.kindle_screen = true
         Power.off(deps)
-        expect(log[1]):to_be("event:Close:keep")
-        expect(#log):to_be(5)
+        -- but the screen is drawn again: the closed menu must not stay on a Kindle that is off
+        expect(log[1]):to_be("repaint")
+        expect(log[2]):to_be("event:Close:keep")
+        expect(#log):to_be(6)
     end)
 end)

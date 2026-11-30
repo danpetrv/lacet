@@ -1,6 +1,7 @@
--- The power button in the settings: a menu, not an exit at once. Leave the app (in someone's
--- own KOReader, go back to it), put the device to sleep, or turn a Kindle off — KOReader cannot
--- do the last on a Kindle, and in app mode its own menus are out of sight.
+-- ⏻ in «Настройки» opens a choice instead of quitting straight away. In app mode the person sees
+-- none of KOReader's own menus, so these three are all they have: leave (back to KOReader when
+-- Pereplet is a plugin there), sleep now, or switch the Kindle off — KOReader v2026.07.1 has no
+-- switch-off of its own for a Kindle (canPowerOff is "no" there).
 local Power = {}
 
 -- t: app_mode, can_suspend, is_kindle. -> { { id, text }… }, in the menu's order.
@@ -56,21 +57,25 @@ function Power.show(opts)
     return dialog
 end
 
--- Turns a Kindle off with the sleep picture left on the screen (unless Kindle's own sleep screen
--- is chosen), the open book closed with its place kept and the settings on disk first.
+-- Switching a Kindle off. An e-ink screen keeps its last picture with the power gone, so what is
+-- drawn now is what the person finds on the device later: the app's sleep picture (unless the
+-- Kindle's own sleep screen is chosen — that one we cannot draw), and in any case not the menu
+-- that was just tapped. Then the open book closes the usual way (its place and notes saved), the
+-- settings reach the disk, and the system is told to halt.
 -- deps: screensaver, ui_manager, event (ui/event), settings, run (os.execute), kindle_screen.
 function Power.off(deps)
     local UIManager = deps.ui_manager
     if not deps.kindle_screen then
         deps.screensaver:setup("poweroff")
         deps.screensaver:show()
-        UIManager:forceRePaint()
     end
+    UIManager:forceRePaint()
     UIManager:broadcastEvent(deps.event:new("Close", { keep_screensaver = true }))
     deps.settings:flush()
     deps.run("sync; shutdown -P now || poweroff")
-    -- The system is going down. Ending now would bring the Kindle's own screens up meanwhile;
-    -- if it does not go down at all, this is the wait before they come back.
+    -- We stay in the call rather than quit: quitting hands the screen back to the Kindle's
+    -- launcher, which would draw over the picture while the halt is under way. Should the halt
+    -- not happen, the app leaves after half a minute.
     deps.run("sleep 30")
     UIManager:quit()
 end

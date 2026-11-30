@@ -123,8 +123,8 @@ A swipe down anywhere in the app pulls down the shade: airplane mode, Wi‑Fi, t
 «Синхр.» (the library and reading positions, now), «Все настройки», and the light with its warmth.
 
 The ⏻ button at the top of the settings asks what to do: «Выйти из приложения», «Сон» (sleep
-now, with the chosen sleep screen) or «Выключить устройство» (turn the Kindle off; the sleep
-picture stays on the screen).
+now, with the chosen sleep screen) or «Выключить устройство» (turn the Kindle off; with a cover or
+your own picture chosen for sleep, that picture stays on the screen of the switched-off Kindle).
 
 KOReader's own updates are off in the app: Pereplet updates itself together with the KOReader it
 was tried on.
