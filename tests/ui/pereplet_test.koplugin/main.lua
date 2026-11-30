@@ -188,6 +188,24 @@ local function settings_screen()
     return require("pereplet.ui.screens.settings")
 end
 
+-- The settings (in the app window, or in another one) turned to the page that has this text;
+-- false if no page has it.
+local function settings_to(text, window)
+    local shell = window or app().shell
+    for page = 1, 6 do
+        shell.settings_page = page
+        shell:refresh()
+        for _, t in ipairs(texts(shell[1])) do
+            if t == text then
+                return true
+            end
+        end
+    end
+    shell.settings_page = 1
+    shell:refresh()
+    return false
+end
+
 local function ctx()
     return { app = app(), shell = app().shell }
 end
@@ -732,10 +750,11 @@ quick("chrome_settings_window", function()
         window and window.name == "PerepletWindow",
         "no settings window: " .. tostring(window and window.name)
     )
-    check(
-        says(window, "Настройки") and says(window, "Проверить сейчас"),
-        table.concat(texts(window), " | ")
-    )
+    local ok = says(window, "Настройки") and settings_to("Проверить сейчас", window)
+    if not ok then
+        window:close()
+    end
+    check(ok, table.concat(texts(window), " | "))
     shot("reader-settings")
     window:close()
     check(topmost() ~= window, "the window stayed")
@@ -1668,7 +1687,7 @@ scenarios[#scenarios + 1] = {
         local answer
         local res, err = pcall(function()
             check(
-                shows("Проверить сейчас") and shows("Вкл"),
+                settings_to("Проверить сейчас") and shows("Вкл"),
                 table.concat(texts(app().shell[1]), " | ")
             )
             settings_screen().actions.toggle_updates(ctx())
@@ -1676,6 +1695,7 @@ scenarios[#scenarios + 1] = {
             settings_screen().actions.toggle_updates(ctx())
             check(app().updater:enabled(), "the switch did not turn back on")
             shot("settings")
+            app().shell.settings_page = 1
             settings_screen().actions.check_now(ctx(), function(text)
                 answer = text
             end)

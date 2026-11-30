@@ -251,11 +251,28 @@ function View:top_margin()
     return px(self.ui.document.configurable.t_page_margin or 15)
 end
 
+-- The clock on the page, unless it is turned off in the settings.
+local function clock_on()
+    return G_reader_settings:readSetting("pereplet_reading_clock") ~= false
+end
+
+-- The top margin drawn again (the clock was turned on or off).
+function View:repaint_margin()
+    UIManager:setDirty(
+        self.ui,
+        "ui",
+        Geom:new({ x = 0, y = 0, w = screen:getWidth(), h = self:top_margin() })
+    )
+end
+
 -- The time in the top margin (each minute) and the bookmark as a ribbon from the top edge.
 function View:mark_margins()
     local view = self
     self.ui.view:registerViewModule("pereplet_time", {
         paintTo = function(_, bb, x, y)
+            if not clock_on() then
+                return
+            end
             local w = TextWidget:new({ text = os.date("%H:%M"), face = Font:getFace("cfont", 12) })
             local size = w:getSize()
             local room = view:top_margin()
@@ -271,12 +288,8 @@ function View:mark_margins()
         if view.closed then
             return
         end
-        if UIManager:getTopmostVisibleWidget() == view.ui then
-            UIManager:setDirty(
-                view.ui,
-                "ui",
-                Geom:new({ x = 0, y = 0, w = screen:getWidth(), h = view:top_margin() })
-            )
+        if clock_on() and UIManager:getTopmostVisibleWidget() == view.ui then
+            view:repaint_margin()
         end
         UIManager:scheduleIn(60 - tonumber(os.date("%S")), view.minute)
     end
