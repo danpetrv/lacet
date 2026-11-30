@@ -10,7 +10,8 @@ The app's interface is in Russian.
 
 > **Work in progress.** The app installs, updates itself over the air, signs in to Yandex Books,
 > shows your library, opens Yandex books for reading and keeps the reading position in step with
-> the phone. The rest of the plan is below.
+> the phone; it has its own sleep screen, reading settings and a shade. The rest of the plan is
+> below.
 
 ## Signing in to Yandex Books
 
@@ -35,6 +36,25 @@ time opens where you left it on the phone. If you have read further (or back) on
 the Kindle asks when you open the book or wake it up: «Эту книгу читали на другом устройстве. Там
 42%, здесь 17%. Перейти туда?» — «Перейти» goes to that very letter, «Остаться» keeps your place
 here and sends it to the phone.
+
+## Sleep, reading settings, the shade
+
+Settings → «Сон» chooses what the Kindle shows while it sleeps: the cover of the last book opened
+(«На весь экран» fills the screen and cuts what is over — top and bottom, only the bottom or
+only the top; «Целиком» shows all of it; «Растянуть» stretches it to the screen), your own
+picture, the page you were on, or the Kindle's own sleep screen; and after how many minutes it
+goes to sleep. For your own picture, put a JPEG or PNG into the `pereplet-screensaver` folder in
+the root of the Kindle's drive: the newest one is shown, and with the folder empty the book's
+cover is. On a Kindle with ads the sleep screen is always the Kindle's own.
+
+Settings → «Чтение»: the clock on the page, page-turn animation, the dark theme and how often the
+screen flashes clean.
+
+A swipe down anywhere in the app pulls down the shade: airplane mode, Wi‑Fi, the dark theme,
+«Синхр.» (the library and reading positions, now), «Все настройки», and the light with its warmth.
+
+KOReader's own updates are off in the app: Pereplet updates itself together with the KOReader it
+was tried on.
 
 ## What it will do
 
