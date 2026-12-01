@@ -7,20 +7,37 @@ local Opf = {}
 
 local ENTITIES = { amp = "&", lt = "<", gt = ">", quot = '"', apos = "'" }
 
-local function decode(s)
+local function utf8(n)
+    if n < 0x80 then
+        return string.char(n)
+    elseif n < 0x800 then
+        return string.char(0xC0 + math.floor(n / 0x40), 0x80 + n % 0x40)
+    elseif n < 0x10000 then
+        return string.char(0xE0 + math.floor(n / 0x1000), 0x80 + math.floor(n / 0x40) % 0x40, 0x80 + n % 0x40)
+    elseif n < 0x110000 then
+        return string.char(
+            0xF0 + math.floor(n / 0x40000),
+            0x80 + math.floor(n / 0x1000) % 0x40,
+            0x80 + math.floor(n / 0x40) % 0x40,
+            0x80 + n % 0x40
+        )
+    end
+    return nil
+end
+
+-- XML's character references and the five named entities, in an attribute's value.
+function Opf.decode(s)
     return (
         s:gsub("&(#?[xX]?)(%w+);", function(kind, name)
             if kind == "" then
                 return ENTITIES[name]
             end
             local n = kind == "#" and tonumber(name) or tonumber(name, 16)
-            if n and n < 128 then
-                return string.char(n)
-            end
-            return nil
+            return n and n > 0 and utf8(n) or nil
         end)
     )
 end
+local decode = Opf.decode
 
 local function attrs(tag)
     local out = {}
@@ -64,12 +81,19 @@ function Opf.parse(xml, opf_path)
     if type(xml) ~= "string" or not xml:find("<[%w_]*:?manifest[%s>]") then
         return nil, Err.new("invalid", "not an OPF")
     end
+    xml = xml:gsub("<!%-%-.-%-%->", "")
     local items, order = {}, {}
     for _, a in ipairs(tags(xml, "item")) do
         local path = a.id and Paths.resolve(opf_path, a.href)
-        if path and not items[a.id] then
-            items[a.id] = { path = path, media_type = a["media-type"], properties = a.properties }
-            order[#order + 1] = a.id
+        if a.id and not items[a.id] then
+            if path then
+                items[a.id] = { path = path, media_type = a["media-type"], properties = a.properties }
+                order[#order + 1] = a.id
+            else
+                -- Out of the book (or no href): no file, but crengine still counts its itemref,
+                -- so it keeps its place in the spine under a name no file has.
+                items[a.id] = { path = "#" .. a.id, rejected = true }
+            end
         end
     end
     local spine = {}

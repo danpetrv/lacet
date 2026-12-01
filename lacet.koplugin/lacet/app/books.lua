@@ -310,7 +310,7 @@ local function needs(html, from, files)
         known[f] = true
     end
     local function add(href)
-        local path = Paths.resolve(from, href)
+        local path = href and Paths.resolve(from, Opf.decode(href))
         if path and known[path] then
             out[#out + 1] = path
         end
@@ -336,6 +336,8 @@ local function needs(html, from, files)
     end
     return out
 end
+
+Books.needs = needs -- for the tests
 
 -- Writes `name` (book.epub or book.epub.next) from the parts, its stubs into `state_name`.
 function Books:build(base, meta, name, state_name)
@@ -395,9 +397,10 @@ function Books:prepare(book, report)
         step()
     end
     if not meta.target then
-        local first
+        local first, seen = nil, 0
         for i, path in ipairs(meta.spine) do
             if meta.docs[path] then
+                seen = seen + 1
                 local ok, ferr = self:ensure(base, src, path, meta)
                 if not ok then
                     return nil, ferr
@@ -408,7 +411,7 @@ function Books:prepare(book, report)
                     meta.target = i
                     break
                 end
-                if i - first + 1 >= FIRST_DOCS then
+                if seen >= FIRST_DOCS then
                     break
                 end
             end
@@ -422,8 +425,14 @@ function Books:prepare(book, report)
     if not ok then
         return nil, err
     end
+    -- A picture (or stylesheet) the service has not got is not asked for again.
+    local missing = self:read_json(base .. "/missing.json") or {}
     for _, path in ipairs(needs(self.fs:read(part(base, target)), target, meta.files)) do
-        ok, err = self:ensure(base, src, path, meta)
+        if missing[path] then
+            ok = true
+        else
+            ok, err = self:ensure(base, src, path, meta)
+        end
         if not ok and err.kind == "auth" then
             return nil, err
         end

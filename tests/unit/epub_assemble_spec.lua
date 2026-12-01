@@ -83,17 +83,4 @@ describe("Assemble", function()
         expect(stub:find("Глава загружается…", 1, true) ~= nil):to_be(true)
         expect(stub:find("<?xml", 1, true)):to_be(1)
     end)
-
-    it("first_text: skips a page with only a picture", function()
-        local cover =
-            "<html><head><title>Обложка</title></head><body><div><img src='c.png'/></div></body></html>"
-        local spaces = "<html><body><p>&nbsp; &#160;</p></body></html>"
-        local text = "<html><body><h1>Глава</h1></body></html>"
-        expect(Assemble.first_text({ cover, spaces, text })):to_be(3)
-        expect(Assemble.first_text({ "<body>Chapter</body>" })):to_be(1)
-        expect(Assemble.first_text({ cover, cover })):to_be(1)
-        expect(Assemble.first_text({})):to_be(1)
-        local classy = "<html><body class='cover page'><img src='c.png'/></body></html>"
-        expect(Assemble.first_text({ classy, text })):to_be(2)
-    end)
 end)

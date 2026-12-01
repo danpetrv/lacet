@@ -56,15 +56,4 @@ function Assemble.has_text(html)
     return text:find("[%a\195-\212]") ~= nil
 end
 
--- Of the first spine documents (up to 4), the index of the first with any letter in its body:
--- a new book opens past its picture pages, as the Yandex app does.
-function Assemble.first_text(docs)
-    for i = 1, math.min(4, #docs) do
-        if Assemble.has_text(docs[i]) then
-            return i
-        end
-    end
-    return 1
-end
-
 return Assemble

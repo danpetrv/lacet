@@ -46,7 +46,7 @@ describe("Opf", function()
         expect(guessed.cover):to_be("i1")
     end)
 
-    it("items whose href leaves the book are dropped", function()
+    it("items whose href leaves the book are no files (their itemrefs keep their place)", function()
         local opf =
             assert(Opf.parse(
                 [[<package><manifest><item id="a" href="../../evil" media-type="text/css"/>
@@ -54,8 +54,9 @@ describe("Opf", function()
             <spine><itemref idref="a"/><itemref idref="b"/></spine></package>]],
                 "OEBPS/x.opf"
             ))
-        expect(opf.items.a):to_be_nil()
+        expect(opf.items.a.rejected):to_be(true)
         expect(opf.order):to_equal({ "b" })
+        expect(opf.spine):to_equal({ "a", "b" })
     end)
 
     it("test_opf_not_xml", function()
@@ -63,5 +64,32 @@ describe("Opf", function()
         expect(opf):to_be_nil()
         expect(err.kind):to_be("invalid")
         expect((Opf.parse(nil, "x.opf"))):to_be_nil()
+    end)
+
+    -- crengine numbers every itemref: one whose href is refused keeps its place in the spine.
+    local ODD = [[<package><manifest>
+<!-- <item id="ghost" href="ghost.xhtml" media-type="application/xhtml+xml"/> -->
+<item id="a" href="a.xhtml" media-type="application/xhtml+xml"/>
+<item id="bad" href="../../out.xhtml" media-type="application/xhtml+xml"/>
+<item id="b" href="&#1071;&#1082;.xhtml" media-type="application/xhtml+xml"/>
+</manifest><spine><itemref idref="a"/><itemref idref="bad"/><itemref idref="ghost"/><itemref idref="b"/></spine></package>]]
+
+    it("an itemref whose href is refused keeps its place, and is no file", function()
+        local opf = assert(Opf.parse(ODD, "OEBPS/content.opf"))
+        expect(opf.spine):to_equal({ "a", "bad", "b" })
+        expect(opf.items.bad.path):to_be("#bad")
+        expect(opf.items.bad.rejected):to_be(true)
+        expect(opf.order):to_equal({ "a", "b" })
+    end)
+
+    it("a commented-out item is no item", function()
+        local opf = assert(Opf.parse(ODD, "OEBPS/content.opf"))
+        expect(opf.items.ghost):to_be_nil()
+    end)
+
+    it("numeric entities above ASCII are decoded to UTF-8", function()
+        local opf = assert(Opf.parse(ODD, "OEBPS/content.opf"))
+        expect(opf.items.b.path):to_be("OEBPS/Як.xhtml")
+        expect(Opf.decode("a&amp;b&#x42F;")):to_be("a&bЯ")
     end)
 end)

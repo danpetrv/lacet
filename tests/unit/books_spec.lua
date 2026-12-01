@@ -932,3 +932,50 @@ describe("Books robustness", function()
         expect(books:whole(BOOK.ref)):to_be(true)
     end)
 end)
+
+describe("Books EPUB edges", function()
+    it("a chapter's hrefs are entity-decoded", function()
+        local html = '<link rel="stylesheet" href="../Styles/a&amp;b.css"/><img src="../Images/x&#38;y.png"/>'
+        local got =
+            Books.needs(html, "OEBPS/Text/ch.xhtml", { "OEBPS/Styles/a&b.css", "OEBPS/Images/x&y.png" })
+        expect(got):to_equal({ "OEBPS/Styles/a&b.css", "OEBPS/Images/x&y.png" })
+    end)
+
+    it("the first chapters counted are documents, not the pictures between them", function()
+        local function opf(x)
+            x = x:gsub(
+                "</manifest>",
+                '<item id="blank" href="Text/blank.xhtml" media-type="application/xhtml+xml"/></manifest>'
+            )
+            -- cover, three pictures, a page with no text, then chapter 1
+            return (
+                x:gsub(
+                    '<itemref idref="ch1"%s*/>',
+                    string.rep('<itemref idref="map"/>', 3)
+                        .. '<itemref idref="blank"/><itemref idref="ch1"/>',
+                    1
+                )
+            )
+        end
+        local p = service({
+            opf = opf,
+            extra = { ["OEBPS/Text/blank.xhtml"] = "<html><body><p> </p></body></html>" },
+        })
+        local books, clock = make(p)
+        open(books, clock)
+        local meta = books:meta(BOOK.ref)
+        expect(meta.spine[meta.target]):to_be("OEBPS/Text/ch 1.xhtml")
+    end)
+
+    it("a picture the service has not got is not asked for again on opening", function()
+        local p = service()
+        local books, clock = make(p)
+        local base = books:base(BOOK.ref)
+        os.execute("mkdir -p '" .. base .. "'")
+        tmp.write(base .. "/missing.json", '{"OEBPS/Styles/style.css": true}')
+        open(books, clock)
+        for _, c in ipairs(p.calls) do
+            expect(c ~= "OEBPS/Styles/style.css"):to_be(true)
+        end
+    end)
+end)

@@ -14,6 +14,12 @@ describe("Epub paths", function()
         expect(Paths.resolve("OEBPS/content.opf", "Text/%2e%2e/%2e%2e/%2e%2e/x")):to_be_nil()
     end)
 
+    it("control bytes in a path are refused", function()
+        expect(Paths.resolve("OEBPS/c.opf", "a%00.xhtml")):to_be_nil()
+        expect(Paths.resolve("OEBPS/c.opf", "a%0A.xhtml")):to_be_nil()
+        expect(Paths.resolve("OEBPS/c.opf", "a\1.xhtml")):to_be_nil()
+    end)
+
     it("relative from a file inside the book (a chapter's picture)", function()
         expect(Paths.resolve("OEBPS/Text/ch3.xhtml", "../Images/map.png")):to_be("OEBPS/Images/map.png")
     end)

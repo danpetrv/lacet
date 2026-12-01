@@ -18,7 +18,7 @@ function Paths.resolve(from, href)
         return nil
     end
     href = unescape(href)
-    if href:sub(1, 1) == "/" then
+    if href:sub(1, 1) == "/" or href:find("%c") then
         return nil
     end
     local parts = {}
