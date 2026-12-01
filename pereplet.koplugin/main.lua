@@ -29,6 +29,7 @@ local Jobs = require("pereplet.infra.jobs")
 local Http = require("pereplet.infra.http")
 local HttpKo = require("pereplet.infra.http_ko")
 local Launcher = require("pereplet.platform.launcher")
+local Shortcut = require("pereplet.platform.shortcut")
 local PlatformSleep = require("pereplet.platform.sleep")
 local NoOta = require("pereplet.platform.no_ota")
 local Radio = require("pereplet.platform.radio")
@@ -287,15 +288,16 @@ function Pereplet:init()
                 app.events,
                 { from = PLUGIN_DIR .. "/launcher", to = ext, fs = Fs.new(), log = log }
             )
-            -- The shortcut among the books (its cover too), if the user keeps one.
-            Launcher.attach(app.events, {
+            -- The shortcut among the books («Ляссе» or «Книги», its cover too), if the user
+            -- keeps one.
+            app.shortcut = Shortcut.new({
                 from = PLUGIN_DIR .. "/launcher",
-                to = ext .. "/../../documents",
-                files = { "pereplet.sh" },
-                only_existing = true,
+                documents = ext .. "/../../documents",
                 fs = Fs.new(),
+                settings = G_reader_settings,
                 log = log,
             })
+            app.shortcut:attach(app.events)
         end
     end
     self.app = app

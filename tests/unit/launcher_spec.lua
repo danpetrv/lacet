@@ -33,6 +33,21 @@ describe("Launcher.install", function()
         expect(files[#files]):to_be("run.sh")
     end)
 
+    it("a file can come from another one the plugin carries (the shortcut chosen)", function()
+        local from, to = setup()
+        tmp.write(from .. "/pereplet-books.sh", "books")
+        tmp.write(to .. "/pereplet.sh", "lacet")
+        local copied = assert(Launcher.install({
+            from = from,
+            to = to,
+            files = { "pereplet.sh" },
+            sources = { ["pereplet.sh"] = "pereplet-books.sh" },
+            fs = tmp.fs(),
+        }))
+        expect(copied):to_equal({ "pereplet.sh" })
+        expect(tmp.read(to .. "/pereplet.sh")):to_be("books")
+    end)
+
     it("does nothing when all is current", function()
         local from, to = setup()
         Launcher.install({ from = from, to = to, files = { "run.sh" }, fs = tmp.fs() })

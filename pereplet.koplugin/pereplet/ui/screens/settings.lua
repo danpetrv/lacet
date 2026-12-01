@@ -196,6 +196,15 @@ end
 
 -- KOReader's autosuspend plugin reads the timeout once: its timers are started again with the
 -- new one, as its own menu does.
+-- The shortcut among the books: «Ляссе» or «Книги», put in place at once.
+function Settings.actions.set_shortcut(ctx, key)
+    local ok, err = ctx.app.shortcut:set(key)
+    if not ok and err then
+        UIManager:show(Notification:new({ text = "Не удалось сменить ярлык" }))
+    end
+    ctx.shell:refresh()
+end
+
 function Settings.actions.set_sleep_minutes(ctx, minutes)
     local seconds = minutes * 60
     saved("auto_suspend_timeout_seconds", seconds)
@@ -443,6 +452,16 @@ function Settings.build(ctx, width, height)
         end))
     end
     add(section("О ПРОГРАММЕ"), true)
+    if app.shortcut then
+        local Shortcut = require("pereplet.platform.shortcut")
+        add(choose(ctx, width, {
+            label = "Обложка ярлыка",
+            note = "Ярлык приложения среди книг Kindle",
+            list = Shortcut.VARIANTS,
+            value = app.shortcut:variant(),
+            set = Settings.actions.set_shortcut,
+        }))
+    end
     add(row(width, "Версия", nil, tostring(app.version)))
 
     local heights = {}

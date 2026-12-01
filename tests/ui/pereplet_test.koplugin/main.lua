@@ -1264,6 +1264,54 @@ local function choose(window, row, value)
     check(topmost() == window, "the list stayed")
 end
 
+-- «Обложка ярлыка»: the shortcut among the books becomes «Книги» and back, at once; a removed
+-- shortcut is not made again.
+quick("settings_shortcut_cover", function()
+    keeping({ "pereplet_shortcut" }, function()
+        local Shortcut = require("pereplet.platform.shortcut")
+        local dir = os.tmpname()
+        os.remove(dir)
+        local from, documents = dir .. "/launcher", dir .. "/documents"
+        os.execute("mkdir -p '" .. from .. "' '" .. documents .. "'")
+        local function put(path, text)
+            local f = assert(io.open(path, "w"))
+            f:write(text)
+            f:close()
+        end
+        local function got(path)
+            local f = io.open(path)
+            if not f then
+                return nil
+            end
+            local text = f:read("*a")
+            f:close()
+            return text
+        end
+        put(from .. "/pereplet.sh", "# Name: Ляссе")
+        put(from .. "/pereplet-books.sh", "# Name: Книги")
+        put(documents .. "/pereplet.sh", "# Name: Ляссе")
+        local before = app().shortcut
+        app().shortcut = Shortcut.new({
+            from = from,
+            documents = documents,
+            fs = require("pereplet.infra.fs").new(),
+            settings = G_reader_settings,
+        })
+        local w = settings_window()
+        local ok, err = pcall(function()
+            choose(w, "Обложка ярлыка", "Книги")
+            check(got(documents .. "/pereplet.sh") == "# Name: Книги", "the shortcut did not change")
+            check(G_reader_settings:readSetting("pereplet_shortcut") == "books", "the choice is not kept")
+            choose(w, "Обложка ярлыка", "Ляссе")
+            check(got(documents .. "/pereplet.sh") == "# Name: Ляссе", "not back to «Ляссе»")
+        end)
+        UIManager:close(w)
+        app().shortcut = before
+        os.execute("rm -rf '" .. dir .. "'")
+        check(ok, err)
+    end)
+end)
+
 quick("settings_reading_rows", function()
     keeping({ "full_refresh_count", "night_full_refresh_count", "night_mode" }, function()
         local w, c = settings_window()
