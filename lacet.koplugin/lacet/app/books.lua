@@ -144,12 +144,11 @@ function Books:forget_previous(ref)
     end
 end
 
+-- Here whole: a book in parts once every file came (the `whole` mark), a one-file book once it
+-- is in (its tree, fb3index.json, goes in with it). No JSON read: covers ask on every paint.
 function Books:whole(ref)
-    local meta = self:meta(ref)
-    if meta and meta.format == "file" then
-        return true
-    end
-    return self.fs:exists(self:base(ref) .. "/whole")
+    local base = self:base(ref)
+    return self.fs:exists(base .. "/whole") == true or self.fs:exists(base .. "/fb3index.json") == true
 end
 
 -- The stubs of book.epub: { [spine_index] = path }.

@@ -583,6 +583,23 @@ describe("Books of one file", function()
         end)
     end
 
+    -- Covers ask whether a book is here whole on every paint, several times a cover.
+    it("whole() answers without reading book.json", function()
+        local p = file_service()
+        local books, clock, _, _, fs = make_file(p)
+        open(books, clock, file_book())
+        local read, reads = fs.read, 0
+        fs.read = function(self, path)
+            if path:match("/book%.json$") then
+                reads = reads + 1
+            end
+            return read(self, path)
+        end
+        expect(books:whole("litres:9001")):to_be(true)
+        expect(books:whole("litres:9002")):to_be(false)
+        expect(reads):to_be(0)
+    end)
+
     it("test_unavailable_not_downloaded_denied", function()
         local p = file_service()
         local books, clock = make_file(p)
