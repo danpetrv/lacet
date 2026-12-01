@@ -44,7 +44,7 @@ found=$(files | while read -r f; do
     fi
     text "$f" || continue
     case $f in *.md) md=1 ;; *) md=0 ;; esac
-    awk -v w="$w" -v md=$md -v f="$f" '
+    LC_ALL=C awk -v w="$w" -v md=$md -v f="$f" '
         md && /<!-- old-name -->/ { skip = 1; next }
         md && /<!-- \/old-name -->/ { skip = 0; next }
         !skip && index(tolower($0), w) { print f ":" NR ": " $0 }
