@@ -105,7 +105,7 @@ end
 
 merge(new, old, current)
 
-local out = { "-- KOReader settings; seeded by «Переплёт».\nreturn " }
+local out = { "-- KOReader settings; seeded by «Ляссе».\nreturn " }
 serialize(current, "", out)
 out[#out + 1] = "\n"
 local tmp = current_path .. ".new"

@@ -1,7 +1,7 @@
 #!/bin/sh
-# Builds the release files of «Переплёт».
+# Builds the release files of «Ляссе».
 # Usage: scripts/package.sh VERSION KOREADER_ZIP KOREADER_VERSION RELEASES_URL OUT_DIR
-#   OUT_DIR/pereplet-kindlehf.zip   full install: extensions/pereplet (with KOReader), documents/
+#   OUT_DIR/lacet-kindlehf.zip   full install: extensions/pereplet (with KOReader), documents/
 #   OUT_DIR/pereplet-update.tar     the plugin alone, for updates over the air
 #   OUT_DIR/manifest.json           { version, koreader, sha256, files } of the update archive
 # Environment: YANDEX_CLIENT_ID — the app's OAuth client at Yandex (a CI secret, not in git).
@@ -47,7 +47,7 @@ if [ -n "$CLIENT_ID" ]; then
 fi
 # The start-up files ride along with each update; the app puts changed ones in place.
 mkdir -p "$PLUGIN/launcher"
-for f in run.sh apply-update.sh seed.lua settings.seed.lua; do
+for f in run.sh apply-update.sh seed.lua settings.seed.lua config.xml menu.json; do
     cp "$REPO/kual/pereplet/$f" "$PLUGIN/launcher/"
 done
 cp "$REPO/scriptlet/pereplet.sh" "$PLUGIN/launcher/"
@@ -64,8 +64,8 @@ jq -n --arg v "$VERSION" --arg k "$KO_VERSION" --arg s "$DIGEST" --argjson f "$F
     '{version: $v, koreader: $k, sha256: $s, files: $f, archive: $a}' > "$OUT/manifest.json"
 
 if command -v zip > /dev/null; then
-    (cd "$PKG" && zip -qr "$OUT/pereplet-kindlehf.zip" extensions documents)
+    (cd "$PKG" && zip -qr "$OUT/lacet-kindlehf.zip" extensions documents)
 else
-    (cd "$PKG" && python3 -m zipfile -c "$OUT/pereplet-kindlehf.zip" extensions documents)
+    (cd "$PKG" && python3 -m zipfile -c "$OUT/lacet-kindlehf.zip" extensions documents)
 fi
 echo "packaged $VERSION into $OUT"

@@ -1,7 +1,7 @@
 {
   "items": [
     {
-      "name": "Переплёт",
+      "name": "Ляссе",
       "priority": 0,
       "action": "/bin/sh",
       "params": "/mnt/us/extensions/pereplet/run.sh",

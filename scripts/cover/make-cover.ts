@@ -1,4 +1,4 @@
-// Renders the cover of the «Переплёт» shortcut among the Kindle's books (a 500x750 PNG) and
+// Renders the cover of the «Ляссе» shortcut among the Kindle's books (a 500x750 PNG) and
 // puts it into scriptlet/pereplet.sh as "# Icon: data:image/png;base64,...".
 //   bun scripts/cover/make-cover.ts [variant] [--png out.png]
 // Variants live in scripts/cover/<variant>.svg; PT Serif (OFL) is in scripts/cover/fonts.

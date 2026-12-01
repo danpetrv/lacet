@@ -1,5 +1,5 @@
 #!/bin/sh
-# Starts «Переплёт»: KOReader with its own home directory and the app in charge of the screen.
+# Starts «Ляссе»: KOReader with its own home directory and the app in charge of the screen.
 # Run by KUAL (no arguments) and by the shortcut among the books (--asap).
 DIR=${PEREPLET_DIR:-/mnt/us/extensions/pereplet}
 export PEREPLET_DIR="$DIR"

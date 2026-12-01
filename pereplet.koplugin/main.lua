@@ -1,4 +1,4 @@
--- «Переплёт» for KOReader. This file only wires things together: it builds the App once
+-- «Ляссе» for KOReader. This file only wires things together: it builds the App once
 -- (the composition root) and passes KOReader's events to it.
 local DataStorage = require("datastorage")
 local UIManager = require("ui/uimanager")

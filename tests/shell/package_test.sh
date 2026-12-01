@@ -28,7 +28,7 @@ done
 [ "$(cat "$PL/pereplet/VERSION")" = 1.2.3 ] && pass "VERSION" || fail "VERSION"
 [ "$(cat "$PL/pereplet/KOREADER")" = v2026.07.1 ] && pass "KOREADER" || fail "KOREADER"
 [ "$(cat "$PL/pereplet/RELEASES")" = "https://github.com/me/pereplet/releases/latest/download" ] && pass "RELEASES" || fail "RELEASES"
-for f in run.sh apply-update.sh seed.lua settings.seed.lua; do
+for f in run.sh apply-update.sh seed.lua settings.seed.lua config.xml menu.json; do
     cmp -s "$PL/launcher/$f" "$REPO/kual/pereplet/$f" && pass "plugin carries launcher/$f" || fail "launcher/$f"
 done
 cmp -s "$PL/launcher/pereplet.sh" "$REPO/scriptlet/pereplet.sh" && pass "plugin carries the shortcut" || fail "launcher/pereplet.sh"
@@ -44,13 +44,13 @@ missing=0
 for f in $(jq -r '.files[]' "$M"); do [ -f "$d/unpacked/$f" ] || missing=$((missing + 1)); done
 [ $missing -eq 0 ] && [ "$(jq '.files | length' "$M")" -gt 10 ] && pass "every listed file is in the archive" || fail "$missing listed files missing"
 [ "$(cat "$d/unpacked/pereplet/VERSION")" = 1.2.3 ] && pass "update archive is the plugin itself" || fail "update archive layout"
-python3 -m zipfile -l "$d/out/pereplet-kindlehf.zip" | grep -q "extensions/pereplet/run.sh" && pass "install zip has the extension" || fail "install zip"
-python3 -m zipfile -l "$d/out/pereplet-kindlehf.zip" | grep -q "documents/pereplet.sh" && pass "install zip has the shortcut" || fail "install zip shortcut"
+python3 -m zipfile -l "$d/out/lacet-kindlehf.zip" | grep -q "extensions/pereplet/run.sh" && pass "install zip has the extension" || fail "install zip"
+python3 -m zipfile -l "$d/out/lacet-kindlehf.zip" | grep -q "documents/pereplet.sh" && pass "install zip has the shortcut" || fail "install zip shortcut"
 [ ! -e "$PL/.superpowers" ] && ! find "$PL" -name '*.tmp' | grep -q . && pass "no stray files" || fail "stray files"
 
 # CI passes a relative output directory.
 (cd "$d" && PEREPLET_ALLOW_NO_CLIENT_ID=1 sh "$REPO/scripts/package.sh" 1.2.3 koreader.zip v2026.07.1 "https://x.test/r" rel-out > "$d/log2" 2>&1)
-[ -f "$d/rel-out/pereplet-update.tar" ] && [ -f "$d/rel-out/pereplet-kindlehf.zip" ] && pass "a relative output directory works" || fail "relative output: $(tail -2 "$d/log2")"
+[ -f "$d/rel-out/pereplet-update.tar" ] && [ -f "$d/rel-out/lacet-kindlehf.zip" ] && pass "a relative output directory works" || fail "relative output: $(tail -2 "$d/log2")"
 
 # No client id: the build stops and says why, unless told a package without one is fine.
 (unset YANDEX_CLIENT_ID; sh "$REPO/scripts/package.sh" 1.2.3 "$d/koreader.zip" v2026.07.1 "https://x.test/r" "$d/no-id" > "$d/log3" 2>&1)

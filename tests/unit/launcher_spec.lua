@@ -23,6 +23,16 @@ describe("Launcher.install", function()
         expect(tmp.read(to .. "/apply-update.sh")):to_be("new apply-update.sh")
     end)
 
+    it("the KUAL menu (the app's name in it) goes with an update, run.sh last", function()
+        local files = Launcher.FILES
+        local at = {}
+        for i, f in ipairs(files) do
+            at[f] = i
+        end
+        expect(at["menu.json"] ~= nil and at["config.xml"] ~= nil):to_be(true)
+        expect(files[#files]):to_be("run.sh")
+    end)
+
     it("does nothing when all is current", function()
         local from, to = setup()
         Launcher.install({ from = from, to = to, files = { "run.sh" }, fs = tmp.fs() })

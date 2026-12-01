@@ -1,4 +1,4 @@
--- KOReader settings «Переплёт» starts with. On each start, keys changed here since the last
+-- KOReader settings «Ляссе» starts with. On each start, keys changed here since the last
 -- start are carried into the user's settings (see seed.lua); the rest stays as the user left it.
 return {
     ["language"] = "ru",

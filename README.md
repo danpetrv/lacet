@@ -1,16 +1,20 @@
-![pereplet](assets/banner.png)
+![Lacet](assets/banner.png)
 
-# Pereplet
+# Lacet
 
 **English** · [Русский](README.ru.md)
 
-**Pereplet** («Переплёт», "binding") is a reading app for jailbroken Kindles, built on
+**Lacet** («Ляссе») is a reading app for jailbroken Kindles, built on
 [KOReader](https://koreader.rocks). It brings books from Russian book services —
 Yandex Books (Яндекс Книги) and LitRes (Литрес) — into one library. You pick books where you
 are used to, in the service's phone app or on its website, or right on the Kindle, in the search
 and the showcases of both services, and read them on the Kindle. The
 reading position goes both ways, to the very letter: put the phone down, pick up the Kindle,
 and the page is where you stopped.
+
+A ляссе is the ribbon bookmark sewn into a book's spine (from French *lacet*, "lace, braid").
+Until December 2026 the app was called Pereplet («Переплёт»); inside, in its folders on the
+Kindle and in the code, that name (`pereplet`) stays.
 
 The app's interface is in Russian.
 
@@ -38,11 +42,11 @@ You need a jailbroken Kindle with hard-float firmware (5.16.3 or newer) and
 [KUAL](https://www.mobileread.com/forums/showthread.php?t=203326). Tested on a Kindle
 Paperwhite 12 and a Kindle Basic 2024.
 
-1. Download `pereplet-kindlehf.zip` from the [latest release](../../releases/latest).
+1. Download `lacet-kindlehf.zip` from the [latest release](../../releases/latest).
 2. Connect the Kindle to a computer and unpack the archive into the root of its drive: this
-   adds `extensions/pereplet` and `documents/pereplet.sh`.
-3. Eject the Kindle. Start the app from KUAL («Переплёт») or with the «Переплёт» shortcut among
-   your books.
+   adds `extensions/pereplet` and `documents/pereplet.sh` (the old inner name).
+3. Eject the Kindle. Start the app from KUAL («Ляссе») or with the «Ляссе» shortcut among your
+   books.
 
 It ships its own copy of KOReader, so it does not interfere with an installed KOReader or other
 KOReader-based apps. Only one of them can run at a time.
@@ -156,7 +160,7 @@ The ⏻ button at the top of the settings asks what to do: «Выйти из п�
 now, with the chosen sleep screen) or «Выключить устройство» (turn the Kindle off; with a cover or
 your own picture chosen for sleep, that picture stays on the screen of the switched-off Kindle).
 
-KOReader's own updates are off in the app: Pereplet updates itself together with the KOReader it
+KOReader's own updates are off in the app: Lacet updates itself together with the KOReader it
 was tried on.
 
 ## 🧭 Roadmap
@@ -183,7 +187,7 @@ GitHub, for updates.
 
 ## 📝 About LitRes
 
-LitRes has no public API for third-party readers with subscription books. Pereplet uses the
+LitRes has no public API for third-party readers with subscription books. Lacet uses the
 same endpoints as the LitRes website, on behalf of your account. This is unofficial: the
 service may change them or restrict the account. Use at your own risk.
 
@@ -218,7 +222,7 @@ Commit subjects follow `feat:` / `fix:` / `docs:` / `ci:` / `build:`. A release 
 git tag -a v0.7.0 -m v0.7.0 && git push origin v0.7.0
 ```
 
-CI runs the checks, builds `pereplet-kindlehf.zip`, the update archive and its manifest, and
+CI runs the checks, builds `lacet-kindlehf.zip`, the update archive and its manifest, and
 publishes a GitHub release with notes built from the commits.
 
 ## 📄 License

@@ -1,14 +1,15 @@
 <svg width="500" height="750" viewBox="0 0 500 750" xmlns="http://www.w3.org/2000/svg">
-  <!-- The cover of the «Переплёт» shortcut among the Kindle's books: bun scripts/cover/make-cover.ts -->
-  <!-- The mark: a stack of spines and a ribbon through them. -->
-  <rect width="500" height="750" fill="#fff"/>
-  <rect x="22" y="22" width="456" height="706" fill="none" stroke="#000" stroke-width="3"/>
-  <g transform="translate(100 110) scale(1.5)">
-  <rect x="28" y="52" width="130" height="28" rx="14" fill="#1a1a1a"/>
+  <!-- The cover of the «Ляссе» shortcut among the Kindle's books: bun scripts/cover/make-cover.ts -->
+  <!-- The mark: a stack of spines and a ribbon (ляссе) through them; the name's star has its
+       footnote at the bottom, as in a book. -->
+<rect width="500" height="750" fill="#fff"/>
+<rect x="22" y="22" width="456" height="706" fill="none" stroke="#000" stroke-width="3"/>
+<g transform="translate(100 110) scale(1.5)">  <rect x="28" y="52" width="130" height="28" rx="14" fill="#1a1a1a"/>
   <rect x="28" y="88" width="150" height="28" rx="14" fill="#555"/>
   <rect x="28" y="124" width="116" height="28" rx="14" fill="#999"/>
   <polygon points="96,26 122,26 122,176 109,162 96,176" fill="#000" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>
-  </g>
-  <text x="250" y="520" text-anchor="middle" font-family="PT Serif" font-weight="bold" font-size="74" fill="#000">Переплёт</text>
-  <text x="250" y="590" text-anchor="middle" font-family="PT Serif" font-size="34" fill="#333">Яндекс Книги · Литрес</text>
+</g>
+<text x="250" y="525" text-anchor="middle" font-family="PT Serif" font-weight="bold" font-size="96" fill="#000">Ляссе<tspan font-size="56" dy="-38">*</tspan></text>
+<text x="250" y="600" text-anchor="middle" font-family="PT Serif" font-size="34" fill="#333">Яндекс Книги · Литрес</text>
+<text x="250" y="690" text-anchor="middle" font-family="PT Serif" font-size="22" fill="#555">* Lacet — от фр. «шнурок, тесьма»</text>
 </svg>
