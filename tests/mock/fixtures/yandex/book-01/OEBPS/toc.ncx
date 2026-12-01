@@ -6,7 +6,7 @@
     <navPoint id="n1" playOrder="1"><navLabel><text>Глава первая. Берег</text></navLabel><content src="Text/ch%201.xhtml"/></navPoint>
     <navPoint id="n2" playOrder="2"><navLabel><text>Глава вторая. Смотритель</text></navLabel><content src="Text/ch2.xhtml"/></navPoint>
     <navPoint id="n3" playOrder="3"><navLabel><text>Глава третья. Огонь</text></navLabel><content src="Text/ch3.xhtml"/></navPoint>
-    <navPoint id="n4" playOrder="4"><navLabel><text>Глава четвёртая. Туман</text></navLabel><content src="Text/ch4.xhtml"/></navPoint>
+    <navPoint id="n4" playOrder="4"><navLabel><text>Глава четвёртая. Туман, в котором смотритель долго искал дорогу от маяка к берегу и обратно, к самому себе</text></navLabel><content src="Text/ch4.xhtml"/></navPoint>
     <navPoint id="n5" playOrder="5"><navLabel><text>Глава пятая. Утро</text></navLabel><content src="Text/ch5.xhtml"/></navPoint>
   </navMap>
 </ncx>

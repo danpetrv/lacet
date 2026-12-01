@@ -1,5 +1,6 @@
 -- «Оглавление», as in the old app: rows with the page at the right, the chapter being read in
--- bold, opened at the list page that holds it. A tap goes there.
+-- bold, a long title in two lines, opened at the list page that holds it. A tap goes there.
+local Font = require("ui/font")
 local Geom = require("ui/geometry")
 local FrameContainer = require("ui/widget/container/framecontainer")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
@@ -7,6 +8,7 @@ local HorizontalSpan = require("ui/widget/horizontalspan")
 local LeftContainer = require("ui/widget/container/leftcontainer")
 local OverlapGroup = require("ui/widget/overlapgroup")
 local RightContainer = require("ui/widget/container/rightcontainer")
+local TextBoxWidget = require("ui/widget/textboxwidget")
 
 local Base = require("lacet.ui.kit.base")
 local FullscreenList = require("lacet.ui.kit.fullscreen_list")
@@ -15,6 +17,7 @@ local TocRows = require("lacet.core.toc_rows")
 local Toc = FullscreenList:extend({
     name = "LacetToc",
     title = "Оглавление",
+    row_h = 84, -- a long title takes two lines
     view = nil,
 })
 
@@ -43,7 +46,15 @@ function Toc:row(i, W, h)
             dimen = Geom:new({ w = inner, h = h }),
             HorizontalGroup:new({
                 HorizontalSpan:new({ width = indent }),
-                Base.text(row.title, 18, { bold = row.current, max_width = title_w }),
+                TextBoxWidget:new({
+                    text = row.title,
+                    face = Font:getFace("cfont", 18),
+                    bold = row.current,
+                    width = title_w,
+                    height = math.floor(h * 0.85),
+                    height_adjust = true,
+                    height_overflow_show_ellipsis = true,
+                }),
             }),
         }),
         RightContainer:new({ dimen = Geom:new({ w = inner, h = h }), num }),
