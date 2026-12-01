@@ -35,10 +35,16 @@ text() {
     esac
 }
 
+# Nothing to look at proves nothing: an empty tree, or git that cannot list a repository.
+list=$(files) || list=""
+if [ -z "$list" ]; then
+    echo "no files to check" >&2
+    exit 2
+fi
 texts=""
 [ $mode = repo ] && texts=$(git grep -I -il -e "$w")
 
-found=$(files | while read -r f; do
+found=$(printf '%s\n' "$list" | while read -r f; do
     case $f in tests/legacy/*) continue ;; esac
     if printf '%s\n' "$f" | grep -qi -- "$w"; then
         echo "$f: name in the path"
@@ -50,7 +56,7 @@ found=$(files | while read -r f; do
         md && /^[ \t]*<!-- \/old-name -->[ \t]*$/ { skip = 0; next }
         !skip && index(tolower($0), w) { print f ":" NR ": " $0 }
         END { if (skip) print f ": <!-- old-name --> never closed" }
-    ' "$f"
+    ' "$f" 2> /dev/null || echo "$f: cannot read"
 done)
 
 if [ -n "$found" ]; then

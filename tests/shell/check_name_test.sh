@@ -83,5 +83,31 @@ printf '\211PNG\r\n\032\n\000%s\000' "$w" > "$d/i.png"
 check "binary files are not read" 0 "name ok"
 rm -rf "$d"
 
+# Nothing checked is no proof: an empty tree, a repository git cannot list, an unreadable file.
+d=$(mktemp -d)
+check "an empty tree is a failure, not a pass" 2 "no files to check"
+rm -rf "$d"
+
+d=$(mktemp -d)
+mkdir "$d/scripts"
+cp "$CHECK" "$d/scripts/"
+out=$(cd / && sh "$d/scripts/check-name.sh" 2>&1)
+st=$?
+if [ $st -ne 0 ] && printf '%s\n' "$out" | grep -qF "no files to check"; then
+    pass "outside a git repository: a failure"
+else
+    fail "outside a git repository: status $st, output: $out"
+fi
+rm -rf "$d"
+
+if [ "$(id -u)" -ne 0 ]; then
+    d=$(mktemp -d)
+    echo 'return {}' > "$d/locked.lua"
+    chmod 000 "$d/locked.lua"
+    check "an unreadable file is a finding" 1 "locked.lua: cannot read"
+    chmod 600 "$d/locked.lua"
+    rm -rf "$d"
+fi
+
 [ $fails -eq 0 ] && echo "check_name_test: all passed" || echo "check_name_test: $fails failed"
 exit $fails
