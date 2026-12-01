@@ -3282,6 +3282,39 @@ scenarios[#scenarios + 1] = {
     end,
 }
 
+local Base = require("pereplet.ui.kit.base")
+
+-- On the Kindle the line was asked for before the screen was painted, and opened at the top
+-- left corner (device photo, 0.8.1): it must open where the line is drawn, whatever comes first.
+scenarios[#scenarios + 1] = {
+    name = "search_line_opens_in_place_before_paint",
+    run = function(done)
+        Search.on_leave()
+        app().shell:show("library")
+        UIManager:forceRePaint()
+        app().shell:show("search") -- built, not painted yet
+        Search.actions.ask(ctx())
+        after(
+            function()
+                return Search.box and not Search.box.closed
+            end,
+            10,
+            "the line never opened",
+            function()
+                UIManager:forceRePaint()
+                local box = Search.box
+                local pad = Base.px(24)
+                check(box.x == pad, "the line opened at x " .. box.x .. ", not " .. pad)
+                check(box.y > Base.px(40), "the line opened at y " .. box.y .. ", over the heading")
+                check(
+                    box.y == Search.line.dimen.y,
+                    "the line opened at " .. box.y .. ", it is drawn at " .. Search.line.dimen.y
+                )
+            end
+        )(done)
+    end,
+}
+
 scenarios[#scenarios + 1] = {
     name = "search_typed_and_found",
     run = function(done)
@@ -3801,7 +3834,6 @@ end)
 -- screen's density, so a size taken from pixels must not be scaled again (device photo, 0.8.0).
 quick("cover_badge_letter_is_small", function()
     local Cover = require("pereplet.ui.kit.cover")
-    local Base = require("pereplet.ui.kit.base")
     local book = library_book("book-02")
     for _, w in ipairs({ Base.px(60), Base.px(120), Base.px(240) }) do
         local cover = Cover.new({ book = book, width = w, height = math.floor(w * 1.5), app = app() })
@@ -3822,9 +3854,16 @@ quick("cover_badge_letter_is_small", function()
         check(mark, "no letter in the badge")
         local px = mark.face.size
         local inner = side - 2 * Base.px(1) -- its frame
-        check(inner <= math.max(w / 7, Base.px(9)), "the box is " .. inner .. " px on a " .. w .. " px cover")
-        check(px <= side * 0.6, "the letter is " .. px .. " px in a " .. side .. " px box")
-        check(px <= math.max(w * 0.08, Base.px(6)), "the letter is " .. px .. " px on a " .. w .. " px cover")
+        -- a seventh of the cover, a little more than 0.8.1's eighth (the author: «чутка больше»)
+        local want = math.max(math.floor(w / 7), Base.px(10))
+        check(
+            math.abs(inner - want) <= 1,
+            "the box is " .. inner .. " px on a " .. w .. " px cover, not " .. want
+        )
+        check(
+            px >= side * 0.5 and px <= side * 0.6,
+            "the letter is " .. px .. " px in a " .. side .. " px box"
+        )
     end
 end)
 

@@ -45,10 +45,12 @@ function Search.actions.ask(ctx)
         return Search.box
     end
     local line = Search.line
-    local dimen = line and line.dimen
-    if not dimen or not dimen.x then
-        return nil -- not on the screen yet
+    if not line or not line.painted then
+        -- Not on the screen yet (a Tap's place is 0, 0 until it is painted): open once it is.
+        Search.open_after_paint = ctx
+        return nil
     end
+    local dimen = line.dimen
     Search.box = SearchBox:new({
         text = ctx.app.catalog:query() or "",
         hint = HINT,
@@ -78,6 +80,7 @@ end
 
 -- Another tab or screen: the line and its keyboard go.
 function Search.on_leave()
+    Search.open_after_paint = nil
     if Search.box then
         Search.box:dismiss()
     end
@@ -209,6 +212,21 @@ function Search.build(ctx, width, height)
     Search.line = Base.tap(HorizontalGroup:new({ align = "center", box, find_box }), function()
         Search.actions.ask(ctx)
     end)
+    -- Where the line is is known once it is painted; a line asked for before that opens then.
+    local paint = Search.line.paintTo
+    Search.line.paintTo = function(self, bb, x, y)
+        paint(self, bb, x, y)
+        self.painted = true
+        local waiting = Search.open_after_paint
+        if waiting then
+            Search.open_after_paint = nil
+            UIManager:nextTick(function()
+                if waiting.shell.current == "search" and Search.line == self then
+                    Search.actions.ask(waiting)
+                end
+            end)
+        end
+    end
     body[#body + 1] = FrameContainer:new({ bordersize = 0, padding = 0, padding_left = pad, Search.line })
     body[#body + 1] = Base.gap(Base.px(12))
     if not query then

@@ -45,7 +45,7 @@ local function badge(letter, side)
         background = Blitbuffer.COLOR_WHITE,
         CenterContainer:new({
             dimen = Geom:new({ w = side, h = side }),
-            Base.text(letter, Base.font_size(side * 0.5), { bold = true }),
+            Base.text(letter, Base.font_size(side * 0.55), { bold = true }),
         }),
     })
 end
@@ -64,7 +64,7 @@ function Cover.new(opts)
     local group = OverlapGroup:new({ dimen = Geom:new({ w = w, h = h }), picture })
     local p = app.providers:get(book.provider)
     if p and p.badge then
-        local b = badge(p.badge, math.max(Base.px(9), math.floor(w / 8)))
+        local b = badge(p.badge, math.max(Base.px(10), math.floor(w / 7)))
         local bsize = b:getSize()
         b.overlap_offset = { w - bsize.w, h - bsize.h } -- bottom right corner
         group[#group + 1] = b
