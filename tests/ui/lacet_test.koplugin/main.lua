@@ -481,6 +481,22 @@ scenarios[#scenarios + 1] = {
                 function()
                     UIManager:forceRePaint()
                     shot("waiting")
+                    -- Parts come every moment: the line redraws at most once a second, its box only.
+                    local w, dirty = Reading.waiting, {}
+                    local set_dirty = UIManager.setDirty
+                    UIManager.setDirty = function(self, widget, mode, region)
+                        if widget == w then
+                            dirty[#dirty + 1] = region or false
+                        end
+                        return set_dirty(self, widget, mode, region)
+                    end
+                    for i = 1, 10 do
+                        w:set_progress(i, 30)
+                    end
+                    UIManager.setDirty = set_dirty
+                    check(#dirty <= 1, "the waiting screen redrew " .. #dirty .. " times in a row")
+                    check(dirty[1] ~= false, "the whole screen refreshed for one line")
+                    check(w.line == "Скачиваю книгу… 10 из 30", w.line)
                     Reading.read_now()
                 end
             ),
@@ -2839,6 +2855,12 @@ scenarios[#scenarios + 1] = {
         steps({
             step(function()
                 check(Reading.waiting ~= nil, "no waiting screen")
+                -- The shade comes over the waiting screen (Wi-Fi is there), and goes again.
+                swipe_down()
+                local top = UIManager._window_stack[#UIManager._window_stack].widget
+                check(top.name == "LacetShade", "the shade is not on top: " .. tostring(top.name))
+                close_shades()
+                check(shades() == 0, "the shade stayed")
                 Reading.cancel()
                 check(Reading.waiting == nil, "the waiting screen stayed")
             end),

@@ -1,7 +1,9 @@
 -- The wait while a book downloads before it opens (a first opening; app/books.lua open_whole):
 -- its cover and title, «Скачиваю книгу… 12 из 30», and what can be done meanwhile: «Читать
 -- сейчас» once its first chapters are here (the book with stubs, as it opened before), «Отмена».
--- After a failure: why, «Повторить», «Отмена». A box in the middle of the screen, over the app.
+-- After a failure: why, «Повторить», «Отмена». A box in the middle of the screen, over the app;
+-- not modal, so the shade (a swipe down: Wi-Fi is there) comes over it. Parts come every moment:
+-- the line is redrawn at most once a second, the box only.
 local Blitbuffer = require("ffi/blitbuffer")
 local Button = require("ui/widget/button")
 local CenterContainer = require("ui/widget/container/centercontainer")
@@ -14,6 +16,7 @@ local HorizontalSpan = require("ui/widget/horizontalspan")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local TextBoxWidget = require("ui/widget/textboxwidget")
 local UIManager = require("ui/uimanager")
+local time = require("ui/time")
 local VerticalGroup = require("ui/widget/verticalgroup")
 
 local Base = require("lacet.ui.kit.base")
@@ -21,7 +24,6 @@ local Cover = require("lacet.ui.kit.cover")
 
 local Waiting = InputContainer:extend({
     name = "LacetWaiting",
-    modal = true,
     book = nil,
     app = nil,
     on_read_now = nil,
@@ -112,14 +114,37 @@ function Waiting:build()
     self[1] = CenterContainer:new({ dimen = self.dimen, self.box })
 end
 
-function Waiting:refresh()
+-- line_only: just the line changed (the box keeps its size): only the box is redrawn. Otherwise
+-- (buttons come or go, the box may grow) the whole widget.
+function Waiting:refresh(line_only)
+    if self.closed then
+        return
+    end
+    local region = line_only and self.box and self.box.dimen and self.box.dimen:copy() or nil
     self:build()
-    UIManager:setDirty(self, "ui")
+    self.drawn_at = time.now()
+    UIManager:setDirty(self, "ui", region)
+end
+
+function Waiting:onCloseWidget()
+    self.closed = true
 end
 
 function Waiting:set_progress(done, total)
     self.line = LOADING .. " " .. done .. " из " .. total
-    self:refresh()
+    if self.later then
+        return
+    end
+    local since = self.drawn_at and time.now() - self.drawn_at
+    if since and since < time.s(1) then
+        self.later = true
+        UIManager:scheduleIn(time.to_s(time.s(1) - since), function()
+            self.later = false
+            self:refresh(true)
+        end)
+        return
+    end
+    self:refresh(true)
 end
 
 -- The first chapters are here: «Читать сейчас».
