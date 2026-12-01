@@ -13,8 +13,9 @@ reading position goes both ways, to the very letter: put the phone down, pick up
 and the page is where you stopped.
 
 A ляссе is the ribbon bookmark sewn into a book's spine (from French *lacet*, "lace, braid").
-Until December 2026 the app was called Pereplet («Переплёт»); inside, in its folders on the
-Kindle and in the code, that name (`pereplet`) stays.
+<!-- old-name -->
+Until version 0.9.0 (December 2026) the app was called Pereplet («Переплёт»).
+<!-- /old-name -->
 
 The app's interface is in Russian.
 
@@ -23,7 +24,7 @@ The app's interface is in Russian.
 > their books and keeps the reading position in step with the phone. Notes and shelves come next:
 > see the [roadmap](#-roadmap).
 
-- [📦 Install](#-install)
+- [📦 Install](#-install), [upgrading from 0.8.x or earlier](#upgrading-from-08x-or-earlier)
 - [📚 Yandex Books](#-yandex-books)
 - [📗 LitRes](#-litres)
 - [🔎 Search and showcases](#-search-and-showcases)
@@ -44,7 +45,7 @@ Paperwhite 12 and a Kindle Basic 2024.
 
 1. Download `lacet-kindlehf.zip` from the [latest release](../../releases/latest).
 2. Connect the Kindle to a computer and unpack the archive into the root of its drive: this
-   adds `extensions/pereplet` and `documents/pereplet.sh` (the old inner name).
+   adds `extensions/lacet` and `documents/lacet.sh`.
 3. Eject the Kindle. Start the app from KUAL («Ляссе») or with the «Ляссе» shortcut among your
    books.
 
@@ -56,6 +57,24 @@ downloads it and installs it on the next start. If a new version fails to start,
 after that brings the previous one back.
 
 Each service is optional: connect one, the other or both in Settings → «Аккаунт».
+
+### Upgrading from 0.8.x or earlier
+
+<!-- old-name -->
+Version 0.9.0 lives in new folders, so an older copy does not update to it over the air: it
+says «Вышла версия …: установите её вручную». Install it anew:
+
+1. Start the old version once more with Wi-Fi on, so the last reading positions reach the
+   services. The place in a LitRes book outside your subscription is kept only on the Kindle
+   and does not move over.
+2. Connect the Kindle to a computer and delete `extensions/pereplet` and
+   `documents/pereplet.sh`. Keep your own sleep picture from the `pereplet-screensaver` folder:
+   put it into `lacet-screensaver`, then delete the old folder.
+   If you used the app as a plugin of your own KOReader, delete `plugins/pereplet.koplugin`
+   and the `pereplet` folder in KOReader's folder.
+3. Install as above, then sign in to Yandex Books and LitRes again. The library and the
+   reading positions come back from the services; books download again when opened.
+<!-- /old-name -->
 
 ## 📚 Yandex Books
 
@@ -146,7 +165,7 @@ Settings → «Сон» chooses what the Kindle shows while it sleeps: the cover
 («На весь экран» fills the screen and cuts what is over — top and bottom, only the bottom or
 only the top; «Целиком» shows all of it; «Растянуть» stretches it to the screen), your own
 picture, the page you were on, or the Kindle's own sleep screen; and after how many minutes it
-goes to sleep. For your own picture, put a JPEG or PNG into the `pereplet-screensaver` folder in
+goes to sleep. For your own picture, put a JPEG or PNG into the `lacet-screensaver` folder in
 the root of the Kindle's drive: the newest one is shown, and with the folder empty the book's
 cover is. On a Kindle with ads the sleep screen is always the Kindle's own.
 
@@ -176,8 +195,8 @@ was tried on.
 
 ## 🔒 Privacy
 
-Everything stays on the Kindle, in `extensions/pereplet/home`: settings, downloaded books and
-the sign-in data of the services (`pereplet/accounts.json`): the Yandex tokens, and for LitRes
+Everything stays on the Kindle, in `extensions/lacet/home`: settings, downloaded books and
+the sign-in data of the services (`lacet/accounts.json`): the Yandex tokens, and for LitRes
 the session and the password, so that the app can sign in again by itself. The Kindle's drive
 is FAT32 and has no file permissions: anyone who connects the Kindle to a computer can read
 these files. Signing out of a service removes its sign-in data.
@@ -193,17 +212,18 @@ service may change them or restrict the account. Use at your own risk.
 
 ## 🔨 Development
 
-The plugin is `pereplet.koplugin` (Lua 5.1 / LuaJIT), in layers: `core` (pure logic), `app`,
+The plugin is `lacet.koplugin` (Lua 5.1 / LuaJIT), in layers: `core` (pure logic), `app`,
 `infra` (network, storage, background jobs), `providers` (one per service), `reader`, `ui`,
 `platform` (app mode, start-up, updates). Modules are always namespaced:
-`require("pereplet.<layer>.<name>")`.
+`require("lacet.<layer>.<name>")`.
 
 ```sh
 sh scripts/bootstrap-luajit.sh                     # LuaJIT into .tools/
 .tools/luajit/bin/luajit tests/run.lua             # unit and contract tests
 for t in tests/shell/*_test.sh; do sh "$t"; done   # start-up, updates, packaging
+sh scripts/check-namespace.sh && sh scripts/check-name.sh   # module names; the old name is gone
 bun test tests/release                             # release notes script
-bun scripts/cover/make-cover.ts                    # shortcut cover (scripts/cover/cover.svg) into scriptlet/pereplet.sh
+bun scripts/cover/make-cover.ts                    # shortcut cover (scripts/cover/cover.svg) into scriptlet/lacet.sh
 sh tests/ui/run.sh <koreader-linux>/lib/koreader /tmp/ui   # real KOReader under xvfb (needs bun)
 ```
 
@@ -214,7 +234,7 @@ own as fixtures.
 
 The package needs the Yandex OAuth client id: CI takes it from the `YANDEX_CLIENT_ID` secret
 (register your own app at oauth.yandex.ru for a fork). Without it `scripts/package.sh` stops,
-unless `PEREPLET_ALLOW_NO_CLIENT_ID=1` (a package that cannot sign in to Yandex).
+unless `LACET_ALLOW_NO_CLIENT_ID=1` (a package that cannot sign in to Yandex).
 
 Commit subjects follow `feat:` / `fix:` / `docs:` / `ci:` / `build:`. A release is a tag:
 
@@ -228,5 +248,5 @@ publishes a GitHub release with notes built from the commits.
 ## 📄 License
 
 [MIT](LICENSE). Icons from [Lucide](https://lucide.dev) (ISC, see
-`pereplet.koplugin/pereplet/icons/LICENSE.lucide`); the cover uses PT Serif (SIL OFL, see
+`lacet.koplugin/lacet/icons/LICENSE.lucide`); the cover uses PT Serif (SIL OFL, see
 `scripts/cover/fonts/OFL.txt`).
