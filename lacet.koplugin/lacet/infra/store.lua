@@ -27,6 +27,10 @@ function Store:path(rel)
     return self.root .. "/" .. rel
 end
 
+function Store:exists(rel)
+    return safe(rel) and self.fs:exists(self:path(rel)) == true
+end
+
 function Store:read(rel)
     if not safe(rel) then
         return nil, Err.new("invalid", "path " .. tostring(rel))

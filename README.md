@@ -197,11 +197,11 @@ was tried on.
 
 ## 🔒 Privacy
 
-Everything stays on the Kindle, in `extensions/lacet/home`: settings, downloaded books and
-the sign-in data of the services (`lacet/accounts.json`): the Yandex tokens, and for LitRes
-the session and the password, so that the app can sign in again by itself. The Kindle's drive
-is FAT32 and has no file permissions: anyone who connects the Kindle to a computer can read
-these files. Signing out of a service removes its sign-in data.
+Everything stays on the Kindle, in `extensions/lacet/home`: settings, downloaded books and the
+sign-in data of the services (a file each, `lacet/accounts/yandex.json` and `litres.json`): the
+Yandex tokens, and for LitRes the session and the password, so that the app can sign in again by
+itself. The Kindle's drive is FAT32 and has no file permissions: anyone who connects the Kindle
+to a computer can read these files. Signing out of a service removes its sign-in data.
 
 The app talks only to the book services you sign in to (and the servers of their covers) and to
 GitHub, for updates.

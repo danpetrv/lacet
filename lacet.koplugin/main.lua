@@ -151,6 +151,13 @@ local function build()
         version = version,
     })
     app.credentials = Credentials.new({ store = store })
+    -- Sign-ins from before 0.10.0 move to a file per service once this version works.
+    app.events:on("healthy", function()
+        local ok, err = app.credentials:finish_migration()
+        if not ok then
+            logger.warn("lacet: accounts not moved yet:", tostring(err))
+        end
+    end)
     local cache = Store.new({ root = root .. "/cache", fs = fs, json = json })
     local mock = add_yandex(app, app.credentials, json, version, cache)
     mock = add_litres(app, app.credentials, json, version) or mock

@@ -2742,6 +2742,22 @@ scenarios[#scenarios + 1] = {
     end,
 }
 
+-- Sign-ins live in a file per service (two jobs writing at once lose nothing), none in the
+-- accounts.json of versions before 0.10.0.
+quick("accounts_one_file_per_service", function()
+    local root = OUT .. "/home/lacet/"
+    local function there(rel)
+        local f = io.open(root .. rel, "r")
+        if f then
+            f:close()
+        end
+        return f ~= nil
+    end
+    check(there("accounts/yandex.json"), "no accounts/yandex.json")
+    check(there("accounts/litres.json"), "no accounts/litres.json")
+    check(not there("accounts.json"), "accounts.json is there")
+end)
+
 -- Both services in one «Читаю», by when each book was read last.
 scenarios[#scenarios + 1] = {
     name = "litres_library_mixed",
