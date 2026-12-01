@@ -20,6 +20,8 @@ jobs:
         run: sh scripts/bootstrap-luajit.sh
       - name: Namespace
         run: sh scripts/check-namespace.sh
+      - name: The old name is gone
+        run: sh scripts/check-name.sh
       - name: Unit and contract tests
         run: .tools/luajit/bin/luajit tests/run.lua
       - name: Shell tests

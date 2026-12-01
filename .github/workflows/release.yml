@@ -44,6 +44,8 @@ jobs:
         run: |
           sh scripts/package.sh "${{ steps.version.outputs.version }}" koreader.zip "$KO_VERSION" \
             "https://github.com/$GITHUB_REPOSITORY/releases/latest/download" out
+      - name: The package is free of the old name
+        run: sh scripts/check-name.sh out/package
       - uses: actions/upload-artifact@v4
         with:
           name: release
