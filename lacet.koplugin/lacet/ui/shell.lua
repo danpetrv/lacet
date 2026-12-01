@@ -1,4 +1,5 @@
--- The app window: the current screen above the bottom tabs, over the whole screen.
+-- The app window: the status strip (the time, Wi-Fi, the battery: as over a book, and as in the
+-- old app), the current screen, the bottom tabs; over the whole screen.
 local Blitbuffer = require("ffi/blitbuffer")
 local Device = require("device")
 local FrameContainer = require("ui/widget/container/framecontainer")
@@ -10,6 +11,7 @@ local VerticalGroup = require("ui/widget/verticalgroup")
 
 local TopContainer = require("ui/widget/container/topcontainer")
 
+local Status = require("lacet.ui.kit.status")
 local TabBar = require("lacet.ui.kit.tabbar")
 
 local TABS = {
@@ -131,7 +133,9 @@ function Shell:build()
         end,
     })
     local tabs_h = self.tabbar:getSize().h
-    local body = self:top().build({ app = self.app, shell = self }, w, h - tabs_h)
+    local status = Status:new({ width = w, owner = self })
+    local body_h = h - tabs_h - Status.height()
+    local body = self:top().build({ app = self.app, shell = self }, w, body_h)
     -- The screen's area has a fixed size: a short screen must not pull the tabs up and leave
     -- what was painted before showing under it.
     self[1] = FrameContainer:new({
@@ -142,7 +146,8 @@ function Shell:build()
         padding = 0,
         VerticalGroup:new({
             align = "left",
-            TopContainer:new({ dimen = Geom:new({ w = w, h = h - tabs_h }), body }),
+            status,
+            TopContainer:new({ dimen = Geom:new({ w = w, h = body_h }), body }),
             self.tabbar,
         }),
     })

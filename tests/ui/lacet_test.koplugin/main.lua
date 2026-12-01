@@ -455,6 +455,43 @@ end
 
 local Reading = require("lacet.ui.screens.reading")
 
+-- The app's own screens have the status strip at the top, as the reading panels do: the time,
+-- Wi-Fi, the battery (as in the old app).
+scenarios[#scenarios + 1] = {
+    name = "status_strip_on_app_screens",
+    run = function(done)
+        done(pcall(function()
+            local Status = require("lacet.ui.kit.status")
+            local shell = app().shell
+            local function strip(w)
+                if type(w) ~= "table" then
+                    return nil
+                end
+                if w.owner == shell and w.paintTo == Status.paintTo then
+                    return w
+                end
+                for _, c in ipairs(w) do
+                    local found = strip(c)
+                    if found then
+                        return found
+                    end
+                end
+                return nil
+            end
+            for _, id in ipairs({ "library", "showcase", "search", "settings" }) do
+                shell:show(id)
+                UIManager:forceRePaint()
+                local s = strip(shell)
+                check(s, "no status strip on " .. id)
+                check(s.dimen.y == 0, id .. ": the strip is not at the top: y " .. tostring(s.dimen.y))
+            end
+            shell:show("library")
+            UIManager:forceRePaint()
+            shot("library-status")
+        end))
+    end,
+}
+
 scenarios[#scenarios + 1] = {
     name = "open_book",
     run = function(done)
