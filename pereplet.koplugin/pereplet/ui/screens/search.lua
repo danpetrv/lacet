@@ -1,12 +1,11 @@
 -- «Поиск»: one line (KOReader's keyboard) and «Найти»; what is found comes in blocks, one per
 -- signed-in service: «Яндекс Книги ›» (with the number when the service tells it), its best
 -- three, and for LitRes «Ещё N — только покупка ›». «›» opens the service's whole list.
-local Button = require("ui/widget/button")
+local Blitbuffer = require("ffi/blitbuffer")
+local CenterContainer = require("ui/widget/container/centercontainer")
 local FrameContainer = require("ui/widget/container/framecontainer")
 local Geom = require("ui/geometry")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
-local HorizontalSpan = require("ui/widget/horizontalspan")
-local InputDialog = require("ui/widget/inputdialog")
 local LeftContainer = require("ui/widget/container/leftcontainer")
 local LineWidget = require("ui/widget/linewidget")
 local Size = require("ui/size")
@@ -15,12 +14,13 @@ local VerticalGroup = require("ui/widget/verticalgroup")
 
 local Base = require("pereplet.ui.kit.base")
 local Catalog = require("pereplet.core.catalog")
+local SearchBox = require("pereplet.ui.kit.searchbox")
 local CatalogList = require("pereplet.ui.screens.list")
 
 local PAD = 24
 local BEST = 3 -- the best of a service shown in its block: three, or two if three do not fit
 local HEAD_H, MORE_H = 56, 52
-local HINT = "Название или автор"
+local HINT = "Поиск по всем книгам"
 
 local Search = {
     title = "Поиск",
@@ -39,35 +39,48 @@ function Search.actions.find(ctx, query)
     ctx.shell:refresh()
 end
 
+-- The line opens for typing, with the keyboard, right where the screen draws it.
 function Search.actions.ask(ctx)
-    local dialog
-    dialog = InputDialog:new({
-        title = "Поиск",
-        input = ctx.app.catalog:query() or "",
-        input_hint = HINT,
-        buttons = {
-            {
-                {
-                    text = "Отмена",
-                    id = "close",
-                    callback = function()
-                        UIManager:close(dialog)
-                    end,
-                },
-                {
-                    text = "Найти",
-                    is_enter_default = true,
-                    callback = function()
-                        local text = dialog:getInputText()
-                        UIManager:close(dialog)
-                        Search.actions.find(ctx, text)
-                    end,
-                },
-            },
-        },
+    if Search.box and not Search.box.closed then
+        return Search.box
+    end
+    local line = Search.line
+    local dimen = line and line.dimen
+    if not dimen or not dimen.x then
+        return nil -- not on the screen yet
+    end
+    Search.box = SearchBox:new({
+        text = ctx.app.catalog:query() or "",
+        hint = HINT,
+        x = dimen.x,
+        y = dimen.y,
+        width = dimen.w,
+        height = dimen.h,
+        on_find = function(text)
+            Search.actions.find(ctx, text)
+        end,
+        on_close = function()
+            Search.box = nil
+        end,
     })
-    UIManager:show(dialog)
-    dialog:onShowKeyboard()
+    Search.box:open()
+    return Search.box
+end
+
+-- The «Поиск» tab chosen: the line is open at once (after the screen is painted).
+function Search.on_select(ctx)
+    UIManager:nextTick(function()
+        if ctx.shell.current == "search" and #ctx.app.providers:connected() > 0 then
+            Search.actions.ask(ctx)
+        end
+    end)
+end
+
+-- Another tab or screen: the line and its keyboard go.
+function Search.on_leave()
+    if Search.box then
+        Search.box:dismiss()
+    end
 end
 
 -- «Ещё 4 — только покупка ›», or without the number when the service does not tell it.
@@ -186,48 +199,28 @@ function Search.build(ctx, width, height)
         return body
     end
 
-    -- The line: what was asked last (or the hint), and «Найти».
+    -- The line: what was asked last (or the hint), and «Найти»; a tap opens it for typing.
     local inner = width - 2 * pad
-    local find = Button:new({
-        text = "Найти",
-        text_font_size = 18,
-        radius = Base.px(8),
-        callback = function()
-            Search.actions.ask(ctx)
-        end,
-    })
-    local field_w = inner - find:getSize().w - Base.px(16)
     local query = app.catalog:query()
-    local field = Base.tap(
-        FrameContainer:new({
-            bordersize = Base.px(2),
-            radius = Base.px(8),
-            padding = Base.px(10),
-            width = field_w,
-            LeftContainer:new({
-                dimen = Geom:new({ w = field_w - 2 * Base.px(12), h = Base.px(30) }),
-                Base.text(query or HINT, 18, {
-                    color = not query and Base.GREY or nil,
-                    max_width = field_w - 2 * Base.px(12),
-                }),
-            }),
-        }),
-        function()
-            Search.actions.ask(ctx)
-        end
-    )
-    body[#body + 1] = FrameContainer:new({
-        bordersize = 0,
-        padding = 0,
-        padding_left = pad,
-        HorizontalGroup:new({ align = "center", field, HorizontalSpan:new({ width = Base.px(16) }), find }),
-    })
+    local line_h = Base.px(SearchBox.LINE_H)
+    local box, find_box = SearchBox.row(function(w)
+        return Base.text(query or HINT, 18, { color = not query and Base.GREY or nil, max_width = w })
+    end, inner, line_h, Base.px(1), Blitbuffer.COLOR_DARK_GRAY)
+    Search.line = Base.tap(HorizontalGroup:new({ align = "center", box, find_box }), function()
+        Search.actions.ask(ctx)
+    end)
+    body[#body + 1] = FrameContainer:new({ bordersize = 0, padding = 0, padding_left = pad, Search.line })
     body[#body + 1] = Base.gap(Base.px(12))
     if not query then
+        local used = body:getSize().h
+        body:resetLayout()
+        body[#body + 1] = CenterContainer:new({
+            dimen = Geom:new({ w = width, h = math.max(0, height - used) }),
+            Base.text("Введите название или автора", 18, { color = Base.GREY }),
+        })
         return body
     end
 
-    app.catalog:catch_up() -- a service signed in since the search
     local results = app.catalog:results()
     local want = {}
     local row_h = Base.px(90)

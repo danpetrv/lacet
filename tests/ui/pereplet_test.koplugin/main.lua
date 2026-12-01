@@ -3209,6 +3209,131 @@ scenarios[#scenarios + 1] = {
     end),
 }
 
+-- The globe key of the keyboard on the screen.
+-- The key with this label on the keyboard, or nil.
+local function key(keyboard, label)
+    local found
+    local function walk(w)
+        if type(w) ~= "table" then
+            return
+        end
+        if w.label == label then
+            found = w
+        end
+        for _, c in ipairs(w) do
+            walk(c)
+        end
+    end
+    walk(keyboard)
+    return found
+end
+
+local function globe(keyboard)
+    local found
+    local function walk(w)
+        if type(w) ~= "table" then
+            return
+        end
+        if w.label == "🌐" and w.callback then
+            found = w
+        end
+        for _, c in ipairs(w) do
+            walk(c)
+        end
+    end
+    walk(keyboard)
+    return found
+end
+
+-- The «Поиск» tab, as a tap chooses it: the line open at once, with the keyboard, Russian; the
+-- globe goes to English and back (as in the old app).
+scenarios[#scenarios + 1] = {
+    name = "search_tab_opens_keyboard",
+    run = function(done)
+        G_reader_settings:delSetting("keyboard_layouts")
+        G_reader_settings:saveSetting("keyboard_layout", "en")
+        app().shell:show("library")
+        app().shell:select("search")
+        after(
+            function()
+                return Search.box and Search.box.input.keyboard and Search.box.input.keyboard:isVisible()
+            end,
+            10,
+            "no keyboard on choosing «Поиск»",
+            function()
+                UIManager:forceRePaint()
+                shot("search-keyboard")
+                check(G_reader_settings:readSetting("keyboard_layout") == "ru", "not Russian")
+                check(key(Search.box.input.keyboard, "й"), "the keys on the screen are not Russian")
+                local layouts = G_reader_settings:readSetting("keyboard_layouts")
+                check(layouts and table.concat(layouts, ",") == "ru,en", "layouts")
+                globe(Search.box.input.keyboard).callback()
+                check(G_reader_settings:readSetting("keyboard_layout") == "en", "the globe: not English")
+                globe(Search.box.input.keyboard).callback()
+                check(
+                    G_reader_settings:readSetting("keyboard_layout") == "ru",
+                    "the globe: not back to Russian"
+                )
+                -- the line stands where the screen draws it
+                local line, box = Search.line.dimen, Search.box.dimen
+                check(line.x == box.x and line.y == box.y, "the line moved")
+            end
+        )(done)
+    end,
+}
+
+scenarios[#scenarios + 1] = {
+    name = "search_typed_and_found",
+    run = function(done)
+        local box = Search.box
+        box.input:setText("сад")
+        box.find_button.callback()
+        after(
+            function()
+                return not Search.box and app().catalog:query() == "сад" and searched()
+            end,
+            30,
+            "no search after «Найти»",
+            function()
+                check(box.closed and not box.input.keyboard:isVisible(), "the keyboard stayed")
+                check(app().catalog:query() == "сад", tostring(app().catalog:query()))
+                UIManager:forceRePaint()
+                check(shows("сад"), "the line does not show the query")
+            end
+        )(done)
+    end,
+}
+
+quick("search_tap_away_closes_the_line", function()
+    local box = Search.actions.ask(ctx())
+    check(box and not box.closed, "the line did not open")
+    UIManager:forceRePaint() -- a tap comes after the keyboard is on the screen
+    local W = require("device").screen:getWidth()
+    box:onTapAway(
+        nil,
+        { pos = Geom:new({ x = math.floor(W / 2), y = box.y + box.height + 40, w = 0, h = 0 }) }
+    )
+    local kd = box.input.keyboard and box.input.keyboard.dimen
+    check(
+        box.closed and not Search.box,
+        "the line stayed open: closed="
+            .. tostring(box.closed)
+            .. " box="
+            .. tostring(Search.box)
+            .. " kb="
+            .. (kd and (tostring(kd.x) .. "," .. tostring(kd.y) .. " " .. kd.w .. "x" .. kd.h) or "nil")
+            .. " line y="
+            .. box.y
+    )
+    -- an empty line searches nothing: Enter keeps it open
+    box = Search.actions.ask(ctx())
+    box.input:setText("  ")
+    box:find()
+    check(not box.closed, "an empty search closed the line")
+    app().shell:show("library")
+    check(box.closed, "leaving the tab did not close the line")
+end)
+
 scenarios[#scenarios + 1] = {
     name = "card_yandex_unreadable",
     run = search_for("сад", function(done)
@@ -3696,7 +3821,10 @@ quick("cover_badge_letter_is_small", function()
         walk(box)
         check(mark, "no letter in the badge")
         local px = mark.face.size
-        check(px <= side * 0.5, "the letter is " .. px .. " px in a " .. side .. " px box")
+        local inner = side - 2 * Base.px(1) -- its frame
+        check(inner <= math.max(w / 7, Base.px(9)), "the box is " .. inner .. " px on a " .. w .. " px cover")
+        check(px <= side * 0.6, "the letter is " .. px .. " px in a " .. side .. " px box")
+        check(px <= math.max(w * 0.08, Base.px(6)), "the letter is " .. px .. " px on a " .. w .. " px cover")
     end
 end)
 

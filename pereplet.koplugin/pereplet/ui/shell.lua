@@ -93,8 +93,17 @@ function Shell:refresh()
     end
 end
 
+-- The screen on top is about to give way (a search line open over it closes).
+function Shell:leave()
+    local top = self:top()
+    if top and top.on_leave then
+        top.on_leave()
+    end
+end
+
 -- Opens a screen over the current one, on this tab.
 function Shell:push(screen)
+    self:leave()
     local stack = self.stacks[self.current] or {}
     stack[#stack + 1] = screen
     self.stacks[self.current] = stack
@@ -104,6 +113,7 @@ end
 function Shell:pop()
     local stack = self.stacks[self.current]
     if stack and #stack > 0 then
+        self:leave()
         table.remove(stack)
         self:refresh()
     end
@@ -117,7 +127,7 @@ function Shell:build()
         width = w,
         show_parent = self,
         on_select = function(id)
-            self:show(id)
+            self:select(id)
         end,
     })
     local tabs_h = self.tabbar:getSize().h
@@ -149,9 +159,20 @@ function Shell:show(id)
     if not self.screens[id] then
         return
     end
+    self:leave()
     self.current = id
     self.stacks[id] = nil
     self:refresh()
+end
+
+-- A tap on a tab: show it, and let its screen do what it does when chosen (the search line opens
+-- with the keyboard).
+function Shell:select(id)
+    self:show(id)
+    local top = self.screens[id]
+    if self.current == id and top and top.on_select then
+        top.on_select({ app = self.app, shell = self })
+    end
 end
 
 function Shell:title()

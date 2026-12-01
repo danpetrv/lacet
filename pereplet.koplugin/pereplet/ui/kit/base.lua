@@ -36,6 +36,19 @@ function Base.text(s, size, opts)
     })
 end
 
+local ICONS = (debug.getinfo(1, "S").source:match("^@(.*)/ui/kit/[^/]*$") or ".") .. "/icons"
+
+-- An icon of the app's own set (pereplet/icons/<name>.svg), side px, black on white.
+function Base.icon(name, side)
+    return require("ui/widget/imagewidget"):new({
+        file = ICONS .. "/" .. name .. ".svg",
+        width = side,
+        height = side,
+        alpha = true,
+        is_icon = true,
+    })
+end
+
 function Base.gap(h)
     return VerticalSpan:new({ width = h })
 end
