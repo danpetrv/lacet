@@ -11,18 +11,21 @@
 -- child with that tag, written only when there are several; "text()[k]" the k-th text node it
 -- keeps. It renames <note> to <a>, moves <notes> into a second <body>, and keeps
 -- whitespace-only text the way it does in XHTML (core/epub/locate.lua): not at the start of a
--- paragraph, not between blocks. Offsets are characters in both: LitRes books have no runs of
--- whitespace inside text.
+-- paragraph, not between blocks. Offsets are characters in both; LitRes counts them as written,
+-- crengine with each whitespace run made one space (core/epub/locate.lua's collapse/expand).
 --
--- The index: { t = tag, k = { children } } for an element, { n = characters } for text,
--- { w = 1 } for whitespace-only text crengine keeps (LitRes does not count it). Plain tables, so
--- it goes to JSON as it is.
+-- The index: { t = tag, k = { children } } for an element, { n = characters, r = raw } for text
+-- (r only when the text has a whitespace run, to count crengine's offsets over), { w = 1 } for
+-- whitespace-only text crengine keeps (LitRes does not count it). Plain tables, so it goes to
+-- JSON as it is. v: the version of this shape; an older index is built again.
 local Err = require("lacet.core.err")
+local Locate = require("lacet.core.epub.locate")
 local Xml = require("lacet.core.epub.xml")
 
 local Path = {}
 
-local VERSION = 1
+local VERSION = 2
+Path.VERSION = VERSION
 
 -- What crengine calls a tag, when not by its FB3 name.
 local CRE = { note = "a" }
@@ -75,7 +78,7 @@ local function build(el)
         if c.tag then
             k[#k + 1] = build(c)
         elseif not blank(c.text) then
-            k[#k + 1] = { n = c.chars }
+            k[#k + 1] = { n = c.chars, r = c.text:find("[ \t\n\r\f][ \t\n\r\f]") and c.text or nil }
         elseif kept(el, i, name) then
             k[#k + 1] = { w = 1 }
         end
@@ -183,7 +186,8 @@ function Path.to_xpointer(index, path)
         return nil
     end
     out[#out + 1] = cre_step(el, leaf)
-    return table.concat(out, "/") .. "." .. p.offset
+    local offset = leaf.r and Locate.collapse(leaf.r, p.offset) or p.offset
+    return table.concat(out, "/") .. "." .. offset
 end
 
 -- The first text LitRes counts inside `el`, as child numbers below it, or nil.
@@ -320,12 +324,13 @@ function Path.from_xpointer(index, xp)
                 return t and render(t, 0) or nil
             end
             offset = offset or 0
-            if offset > child.n then
+            local length = child.r and Locate.collapse(child.r, child.n) or child.n
+            if offset > length then
                 return nil
             end
             local t = { unpack(trail) }
             t[#t + 1] = link.counted_before(found)
-            return render(t, offset)
+            return render(t, child.r and Locate.expand(child.r, offset) or offset)
         end
         if child.t == "notes" then
             return nil

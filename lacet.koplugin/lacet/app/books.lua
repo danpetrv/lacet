@@ -123,10 +123,27 @@ function Books:meta(ref)
     return type(meta) == "table" and (meta.format == FORMAT or meta.format == "file") and meta or nil
 end
 
--- The tree of a one-file book's text (core/fb3/path.lua), or nil.
+-- The tree of a one-file book's text (core/fb3/path.lua), or nil. One made by an older version
+-- of the app is built again from the book, once.
 function Books:index(ref)
-    local index = self:read_json(self:base(ref) .. "/fb3index.json")
-    return type(index) == "table" and index or nil
+    local base = self:base(ref)
+    local index = self:read_json(base .. "/fb3index.json")
+    if type(index) ~= "table" then
+        return nil
+    end
+    if index.v ~= Fb3Path.VERSION then
+        local file = self:file(ref)
+        local types = self.unzip(file, "[Content_Types].xml")
+        local rels = self.unzip(file, "fb3/_rels/description.xml.rels")
+        local body = self.unzip(file, Package.body_path(types, rels))
+        local fresh = body and Fb3Path.index(body)
+        if not fresh then
+            return index
+        end
+        self:write_json(base .. "/fb3index.json", fresh)
+        index = fresh
+    end
+    return index
 end
 
 -- The file a new edition replaced, when the last opening brought one; else nil.

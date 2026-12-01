@@ -1002,3 +1002,19 @@ describe("Books real paths", function()
         expect(books:ref_of("/somewhere/else/book.epub")):to_be_nil()
     end)
 end)
+
+describe("Books FB3 index", function()
+    it("an index of an older version is built again from the book", function()
+        local Path = require("lacet.core.fb3.path")
+        local books, clock = make_file(file_service())
+        open(books, clock, file_book())
+        local path = books:base("litres:9001") .. "/fb3index.json"
+        tmp.write(path, '{"v":1,"t":"fb3-body","k":[]}')
+        local index = assert(books:index("litres:9001"))
+        expect(index.v):to_be(Path.VERSION)
+        expect(Path.to_xpointer(index, "/1/5/3/41/1.0")):to_be(
+            "/FictionBook/body[1]/section[4]/section[2]/p[38]/text().0"
+        )
+        expect(codec.decode(tmp.read(path)).v):to_be(Path.VERSION)
+    end)
+end)

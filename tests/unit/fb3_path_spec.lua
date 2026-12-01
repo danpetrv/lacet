@@ -137,3 +137,29 @@ describe("Fb3 path", function()
         expect(err.kind):to_be("invalid")
     end)
 end)
+
+-- LitRes counts every character as written; crengine makes each whitespace run one space.
+describe("Fb3 path over whitespace runs", function()
+    local BODY_WS = '<fb3-body xmlns="http://www.fictionbook.org/FictionBook3/body">'
+        .. "<section><p>\n  Текст  с  пробелами</p></section></fb3-body>"
+
+    it("an offset after a run is crengine's collapsed one, and back", function()
+        local ix = assert(Path.index(BODY_WS))
+        expect(ix.v):to_be(Path.VERSION)
+        expect(Path.to_xpointer(ix, "/1/1/1/1.6")):to_be("/FictionBook/body/section/p/text().4")
+        expect(Path.from_xpointer(ix, "/FictionBook/body/section/p/text().4")):to_be("/1/1/1/1.6")
+        -- the end of the text: raw 22 characters, 18 for crengine
+        expect(Path.to_xpointer(ix, "/1/1/1/1.22")):to_be("/FictionBook/body/section/p/text().18")
+    end)
+
+    it("text without runs keeps no raw copy", function()
+        local ix = assert(Path.index(fixtures.read("litres/book/fb3/body.xml")))
+        local function walk(el)
+            for _, c in ipairs(el.k or {}) do
+                expect(c.r):to_be_nil()
+                walk(c)
+            end
+        end
+        walk(ix)
+    end)
+end)
