@@ -57,6 +57,17 @@ check "a line after the marked block is checked" 1 "README.md:6:"
 rm -rf "$d"
 
 d=$(mktemp -d)
+printf 'a <!-- old-name -->%s<!-- /old-name -->\nInstall into extensions/%s\n' "$w" "$w" > "$d/README.md"
+check "markers inside a line exempt nothing" 1 "README.md:1:"
+check "markers inside a line do not exempt the lines after" 1 "README.md:2:"
+rm -rf "$d"
+
+d=$(mktemp -d)
+printf '<!-- old-name -->\nOnce %s.\nInstall into extensions/%s\n' "$w" "$w" > "$d/README.md"
+check "an unclosed marker is a finding" 1 "README.md: <!-- old-name --> never closed"
+rm -rf "$d"
+
+d=$(mktemp -d)
 printf -- '-- <!-- old-name -->\nlocal a = "%s"\n-- <!-- /old-name -->\n' "$w" > "$d/c.lua"
 check "markers count only in Markdown" 1 "c.lua:2:"
 rm -rf "$d"
