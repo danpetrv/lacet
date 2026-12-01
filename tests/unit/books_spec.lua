@@ -42,7 +42,9 @@ local function service(opts)
             end
             return {
                 container = fixtures.read("yandex/book-01/META-INF/container.xml"),
-                opf = fixtures.read("yandex/book-01/OEBPS/content.opf"),
+                opf = (opts.opf or function(x)
+                    return x
+                end)(fixtures.read("yandex/book-01/OEBPS/content.opf")),
                 ncx = fixtures.read("yandex/book-01/OEBPS/toc.ncx"),
                 state = { document = "doc-" .. id },
             }
@@ -52,6 +54,9 @@ local function service(opts)
             local fail = opts.all or (opts.fail or {})[path]
             if fail then
                 return nil, fail
+            end
+            if (opts.extra or {})[path] then
+                return opts.extra[path]
             end
             return fixtures.read("yandex/book-01/" .. path)
         end
@@ -812,5 +817,118 @@ describe("Books builds", function()
         expect(z["OEBPS/Text/ch5.xhtml"]:find("Последняя строка книги", 1, true) ~= nil):to_be(
             true
         )
+    end)
+end)
+
+-- Two chapters more after ch5: one with a name FAT32 refuses, one that differs from ch5 in case only.
+local function odd_opf(opf)
+    opf = opf:gsub(
+        "</manifest>",
+        '<item id="odd1" href="Text/a%%3Ab.xhtml" media-type="application/xhtml+xml"/>'
+            .. '<item id="odd2" href="Text/CH5.xhtml" media-type="application/xhtml+xml"/></manifest>'
+    )
+    return (opf:gsub("</spine>", '<itemref idref="odd1"/><itemref idref="odd2"/></spine>'))
+end
+
+local ODD = "<html><body><p>Странное имя</p></body></html>"
+
+describe("Books robustness", function()
+    it("a part with a name FAT32 refuses is kept under an escaped name", function()
+        local p = service({
+            opf = odd_opf,
+            extra = { ["OEBPS/Text/a:b.xhtml"] = ODD, ["OEBPS/Text/CH5.xhtml"] = ODD },
+        })
+        local books, clock = make(p)
+        local got = whole(books, clock)
+        expect(got.seq[#got.seq]):to_be("done")
+        expect(books:read_part(BOOK.ref, "OEBPS/Text/a:b.xhtml")):to_be(ODD)
+        expect(tmp.read(books:base(BOOK.ref) .. "/parts/OEBPS/Text/a%3Ab.xhtml")):to_be(ODD)
+    end)
+
+    it("a part whose name differs from another in case only is not fetched, and not waited for", function()
+        local p = service({
+            opf = odd_opf,
+            extra = { ["OEBPS/Text/a:b.xhtml"] = ODD, ["OEBPS/Text/CH5.xhtml"] = ODD },
+        })
+        local books, clock = make(p)
+        local got = whole(books, clock)
+        expect(got.seq[#got.seq]):to_be("done")
+        for _, c in ipairs(p.calls) do
+            expect(c ~= "OEBPS/Text/CH5.xhtml"):to_be(true)
+        end
+        expect(
+            books
+                :read_part(BOOK.ref, "OEBPS/Text/ch5.xhtml")
+                :find("Последняя строка книги", 1, true) ~= nil
+        ):to_be(true)
+    end)
+
+    it("a part that cannot be saved does not stop the rest", function()
+        local p = service()
+        local books, clock = make(p)
+        local write = books.fs.write
+        books.fs.write = function(self, path, data)
+            if path:find("ch3.xhtml.tmp", 1, true) then
+                return nil, "disk full"
+            end
+            return write(self, path, data)
+        end
+        local got = whole(books, clock)
+        expect(got.seq[#got.seq]):to_be("failed")
+        expect(books:has(books:base(BOOK.ref), "OEBPS/Text/ch5.xhtml")):to_be(true)
+    end)
+
+    it("a build whose file does not close is a failure; the old book stays", function()
+        local books, clock = make(service())
+        whole(books, clock)
+        local base, meta = books:base(BOOK.ref), books:meta(BOOK.ref)
+        local before = tmp.read(base .. "/book.epub")
+        local open_ = books.fs.open
+        books.fs.open = function(self, path, mode)
+            local f = open_(self, path, mode)
+            return setmetatable({}, {
+                __index = function(_, k)
+                    if k == "close" then
+                        return function()
+                            f:close()
+                            return nil, "I/O error"
+                        end
+                    end
+                    return function(_, ...)
+                        return f[k](f, ...)
+                    end
+                end,
+            })
+        end
+        expect(pcall(books.build, books, base, meta, "book.epub", "epub.json")):to_be(false)
+        books.fs.open = open_
+        expect(tmp.read(base .. "/book.epub")):to_be(before)
+    end)
+
+    it("a whole book whose file is broken is built again on opening", function()
+        local books, clock = make(service())
+        whole(books, clock)
+        local file = books:file(BOOK.ref)
+        tmp.write(file, "not a zip at all")
+        expect(books:ready(BOOK)):to_be(true)
+        local got = whole(books, clock)
+        expect(got.seq[#got.seq]):to_be("done")
+        local z = unzip(got.file)
+        expect(z["OEBPS/Text/ch5.xhtml"] ~= nil):to_be(true)
+    end)
+
+    it("the service asks to wait (429): the rest stops, and goes on a minute later", function()
+        local opts = { fail = { ["OEBPS/Text/ch3.xhtml"] = Err.new("rate_limit", "HTTP 429") } }
+        local p = service(opts)
+        local books, clock = make(p)
+        local got = whole(books, clock)
+        expect(got.seq[#got.seq]):to_be("failed")
+        local asked = #p.calls
+        expect(p.calls[asked]):to_be("OEBPS/Text/ch3.xhtml") -- nothing after it this run
+        opts.fail = nil
+        clock:advance(30)
+        expect(#p.calls):to_be(asked)
+        clock:advance(31)
+        expect(books:whole(BOOK.ref)):to_be(true)
     end)
 end)

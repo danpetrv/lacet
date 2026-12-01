@@ -111,17 +111,20 @@ function Session:refresh(path)
         if self.closed then
             return true
         end
-        local stubs, changed = self.app.books:swap(self.ref)
-        self.stubs = stubs
+        local stubs, ready = self.app.books:next_stubs(self.ref)
         local still = false
         for _, p in pairs(stubs) do
             still = still or p == path
         end
-        if changed and not still then
+        if ready and not still then
             self:close()
+            local books, ref = self.app.books, self.ref
             -- On the next tick: whatever asked (a page turn, the slider) ends with its document.
+            -- The file is swapped once the reader has closed it, before it opens it again.
             self.app.scheduler:next_tick(function()
-                self.ui:reloadDocument()
+                self.ui:reloadDocument(function()
+                    books:swap(ref)
+                end)
             end)
             return true
         end

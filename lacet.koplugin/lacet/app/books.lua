@@ -42,6 +42,8 @@ local TIMEOUT = 120 -- seconds without news from a job
 -- A one-file book comes in one request that may take its five minutes on slow Kindle Wi-Fi
 -- (providers/litres/client.lua); the job says nothing meanwhile, so it gets those and a margin.
 local FILE_TIMEOUT = 330
+-- Seconds before the rest goes on after the service asked to wait (HTTP 429).
+local RETRY_AFTER = 60
 
 -- deps: app (providers, jobs, events, scheduler), dir, fs, json (core Json), unzip (path, name
 -- -> bytes | nil, Err: a file out of a ZIP; infra/archive by default).
@@ -158,6 +160,26 @@ function Books:stubs(ref)
     return stubs_of(self:read_json(self:base(ref) .. "/epub.json"))
 end
 
+-- The stubs book.epub.next would bring, and whether there is one; nothing is moved.
+function Books:next_stubs(ref)
+    local base = self:base(ref)
+    if not self.fs:exists(base .. "/book.epub.next") or not self.fs:exists(base .. "/next.json") then
+        return self:stubs(ref), false
+    end
+    return stubs_of(self:read_json(base .. "/next.json")), true
+end
+
+-- The file ends as our ZIPs end (the end of central directory, no comment): written whole.
+function Books:valid_epub(file)
+    local f = self.fs:open(file, "rb")
+    if not f then
+        return false
+    end
+    local ok = f:seek("end", -22) ~= nil and f:read(4) == "PK\5\6"
+    f:close()
+    return ok
+end
+
 -- Puts book.epub.next in place (the reader reloads after this). Returns the stubs now, and
 -- whether anything changed.
 function Books:swap(ref)
@@ -175,18 +197,40 @@ end
 -- Below: work done inside jobs. -------------------------------------------------------------
 
 local function part(base, path)
-    return base .. "/parts/" .. path
+    return base .. "/parts/" .. Paths.storage(path)
+end
+
+-- Parts whose names differ from an earlier one in case only: FAT32 would keep one file for both.
+-- They are not fetched, and the book is whole without them.
+local function clashes(files)
+    local seen, out = {}, {}
+    for _, path in ipairs(files) do
+        local key = path:lower()
+        if seen[key] then
+            out[path] = true
+        end
+        seen[key] = true
+    end
+    return out
 end
 
 function Books:has(base, path)
     return self.fs:exists(part(base, path))
 end
 
+-- true, or nil, Err("io") (a full disk, say): the caller goes on without the part.
 function Books:save(base, path, data)
     local full = part(base, path)
     self.fs:mkdir_p(full:match("^(.*)/"))
-    assert(self.fs:write(full .. ".tmp", data))
-    assert(self.fs:rename(full .. ".tmp", full))
+    local ok, err = self.fs:write(full .. ".tmp", data)
+    if ok then
+        ok, err = self.fs:rename(full .. ".tmp", full)
+    end
+    if not ok then
+        self.fs:remove(full .. ".tmp")
+        return nil, Err.new("io", path .. ": " .. tostring(err))
+    end
+    return true
 end
 
 local function container_for(opf)
@@ -234,6 +278,7 @@ function Books:describe(base, p, book)
     for _, id in ipairs(opf.spine) do
         meta.spine[#meta.spine + 1] = opf.items[id].path
     end
+    meta.clash = clashes(meta.files)
     self:save(base, "META-INF/container.xml", d.container or container_for(opf_path))
     self:save(base, opf_path, d.opf)
     if opf.ncx then
@@ -246,17 +291,16 @@ function Books:describe(base, p, book)
     return meta, src
 end
 
--- Fetches a part unless it is here. Returns true, or nil, Err.
-function Books:ensure(base, src, path)
-    if self:has(base, path) then
+-- Fetches a part unless it is here (or clashes in case with another). Returns true, or nil, Err.
+function Books:ensure(base, src, path, meta)
+    if self:has(base, path) or (meta and meta.clash and meta.clash[path]) then
         return true
     end
     local data, err = src.fetch(path)
     if not data then
         return nil, err
     end
-    self:save(base, path, data)
-    return true
+    return self:save(base, path, data)
 end
 
 -- The stylesheets and the first pictures a chapter names, as paths inside the book.
@@ -319,7 +363,8 @@ function Books:build(base, meta, name, state_name)
         end
     end
     zip:close()
-    f:close()
+    -- A file the disk did not take whole is not put in place.
+    assert(f:close())
     assert(self.fs:rename(tmp, base .. "/" .. name))
     if counted then
         self:write_json(base .. "/crc.json", crcs)
@@ -353,7 +398,7 @@ function Books:prepare(book, report)
         local first
         for i, path in ipairs(meta.spine) do
             if meta.docs[path] then
-                local ok, ferr = self:ensure(base, src, path)
+                local ok, ferr = self:ensure(base, src, path, meta)
                 if not ok then
                     return nil, ferr
                 end
@@ -373,12 +418,12 @@ function Books:prepare(book, report)
     end
     local target = meta.spine[meta.target]
     local ok
-    ok, err = self:ensure(base, src, target)
+    ok, err = self:ensure(base, src, target, meta)
     if not ok then
         return nil, err
     end
     for _, path in ipairs(needs(self.fs:read(part(base, target)), target, meta.files)) do
-        ok, err = self:ensure(base, src, path)
+        ok, err = self:ensure(base, src, path, meta)
         if not ok and err.kind == "auth" then
             return nil, err
         end
@@ -430,14 +475,21 @@ function Books:fetch_rest(ref, report)
     for _, path in ipairs(meta.files) do
         want(path)
     end
-    local fetched, failures = 0, 0
+    local clash = meta.clash or {}
+    local fetched, failures, retry_after = 0, 0, nil
     for _, path in ipairs(order) do
-        if not missing[path] and not self:has(base, path) then
+        if not missing[path] and not clash[path] and not self:has(base, path) then
             local data, err = src.fetch(path)
             if data then
-                self:save(base, path, data)
+                data, err = self:save(base, path, data)
+            end
+            if data then
                 fetched, failures = fetched + 1, 0
                 report(fetched)
+            elseif err.kind == "rate_limit" then
+                -- The service asks to wait: no more this run; the rest goes on later.
+                retry_after = RETRY_AFTER
+                break
             elseif err.kind == "not_found" then
                 missing[path] = true
                 self:write_json(base .. "/missing.json", missing)
@@ -453,14 +505,14 @@ function Books:fetch_rest(ref, report)
     end
     local complete = true
     for _, path in ipairs(meta.files) do
-        if not self:has(base, path) and (meta.docs[path] or not missing[path]) then
+        if not self:has(base, path) and not clash[path] and (meta.docs[path] or not missing[path]) then
             complete = false
         end
     end
     if complete then
         self.fs:write(base .. "/whole", "1\n")
     end
-    return { complete = complete, fetched = fetched }
+    return { complete = complete, fetched = fetched, retry_after = retry_after }
 end
 
 -- The file job: the book's file, its tree, then put in place. A failure leaves what was here.
@@ -603,7 +655,8 @@ function Books:open(book, cb)
     local file = self:file(ref)
     if self:whole(ref) then
         self:swap(ref)
-        if next(self:stubs(ref)) == nil and self.fs:exists(file) then
+        -- A broken book.epub (a power cut, a bad card) is built again from the parts below.
+        if next(self:stubs(ref)) == nil and self:valid_epub(file) then
             return self:later(function()
                 cb(file)
             end)
@@ -656,6 +709,11 @@ function Books:rest(ref)
         end,
         on_done = function(res, err)
             st.rest = false
+            if res and res.retry_after then
+                self.app.scheduler:schedule_in(res.retry_after, function()
+                    self:rest(ref)
+                end)
+            end
             local function ended()
                 self.app.events:emit("book_rest_ended", ref, res ~= nil and res.complete == true, err)
             end
@@ -699,7 +757,7 @@ function Books:progress(ref)
     local missing = self:read_json(base .. "/missing.json") or {}
     local done = 0
     for _, path in ipairs(meta.files) do
-        if self:has(base, path) or (missing[path] and not meta.docs[path]) then
+        if self:has(base, path) or (meta.clash or {})[path] or (missing[path] and not meta.docs[path]) then
             done = done + 1
         end
     end

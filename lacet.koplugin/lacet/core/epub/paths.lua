@@ -39,4 +39,14 @@ function Paths.resolve(from, href)
     return table.concat(parts, "/")
 end
 
+-- The name a part is stored under on the device: what FAT32 refuses in a file name (and "%"
+-- itself, to keep it one to one) as %XX.
+function Paths.storage(path)
+    return (
+        path:gsub('[%%:%?%*"<>|\\]', function(c)
+            return string.format("%%%02X", c:byte())
+        end)
+    )
+end
+
 return Paths

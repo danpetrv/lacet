@@ -7,7 +7,14 @@ Assemble.STUB = '<?xml version="1.0" encoding="utf-8"?>\n'
     .. '<html xmlns="http://www.w3.org/1999/xhtml"><head><title></title></head>'
     .. '<body class="lacet-stub"><p>Глава загружается…</p></body></html>\n'
 
--- book: book.json (opf, ncx, spine, docs, files); has(path) -> whether the part is on the device.
+-- A chapter the device cannot keep (its name differs from another's in case only: one file on
+-- FAT32): a page that says so, never fetched, not a stub.
+Assemble.UNAVAILABLE = '<?xml version="1.0" encoding="utf-8"?>\n'
+    .. '<html xmlns="http://www.w3.org/1999/xhtml"><head><title></title></head>'
+    .. '<body class="lacet-stub"><p>Эта глава недоступна на Kindle.</p></body></html>\n'
+
+-- book: book.json (opf, ncx, spine, docs, files, clash); has(path) -> whether the part is on the
+-- device.
 -- Returns { entries = { {name, data | from | stub} ... }, stubs = { [spine_index] = path } }.
 function Assemble.plan(book, has)
     local entries, added = {}, {}
@@ -27,7 +34,11 @@ function Assemble.plan(book, has)
     end
     for _, path in ipairs(book.files or {}) do
         if not added[path] then
-            if has(path) then
+            if (book.clash or {})[path] then
+                if book.docs[path] then
+                    add({ name = path, data = Assemble.UNAVAILABLE })
+                end
+            elseif has(path) then
                 add({ name = path, from = path })
             elseif book.docs[path] and spine_index[path] then
                 add({ name = path, stub = Assemble.STUB })

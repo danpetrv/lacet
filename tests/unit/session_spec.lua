@@ -42,8 +42,12 @@ local function fake_ui(xp, saved, exists)
             ui.xp = x
         end,
     }
-    function ui:reloadDocument()
+    function ui:reloadDocument(after_close)
         self.reloads = self.reloads + 1
+        self.closed_first = true
+        if after_close then
+            after_close(self.document.file)
+        end
     end
     return ui
 end
@@ -83,8 +87,16 @@ local function fake_app(opts)
             app.rebuilt = app.rebuilt + 1
             cb({})
         end,
+        -- What the newer build would bring, without putting it in.
+        next_stubs = function()
+            if app.rebuilt == 0 and not opts.whole then
+                return opts.stubs or {}, false
+            end
+            return {}, true
+        end,
         -- A newer build is there once one was made (or the book is whole: the rest made one).
         swap = function()
+            app.swapped_while_open = app.swapped_while_open or (app.ui_ref and not app.ui_ref.closed_first)
             if app.rebuilt == 0 and not opts.whole then
                 return opts.stubs or {}, false
             end
@@ -138,6 +150,17 @@ describe("Reader session", function()
         expect(ui.reloads):to_be(1)
     end)
 
+    it("the newer build goes in only once the reader has closed the document", function()
+        local stubs = { [3] = "OEBPS/Text/ch2.xhtml" }
+        local app = fake_app({ stubs = stubs, arrived = { ["OEBPS/Text/ch2.xhtml"] = true } })
+        local ui = fake_ui("/body/DocFragment[2]/body/p[1]", "/body/DocFragment[2]")
+        app.ui_ref = ui
+        Session.attach(ui, app):check()
+        expect(ui.reloads):to_be(1)
+        expect(app.swapped):to_be(1)
+        expect(app.swapped_while_open):to_be(false)
+    end)
+
     it("a stub whose chapter has not come: nothing happens yet; it comes: reload", function()
         local arrived = {}
         local app = fake_app({ stubs = { [5] = "OEBPS/Text/ch3.xhtml" }, arrived = arrived })
@@ -189,9 +212,9 @@ describe("Reader session", function()
             whole = true,
             arrived = { ["OEBPS/Text/ch3.xhtml"] = true },
         })
-        app.books.swap = function()
-            app.swapped = app.swapped + 1
-            return { [5] = "OEBPS/Text/ch3.xhtml" }, false
+        -- The newer build has the chapter still a stub.
+        app.books.next_stubs = function()
+            return { [5] = "OEBPS/Text/ch3.xhtml" }, true
         end
         local ui = fake_ui("/body/DocFragment[5]", "/body/DocFragment[5]")
         local s = Session.attach(ui, app)
