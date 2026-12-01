@@ -13,6 +13,9 @@
 --                service's id of the file, previous the one it replaced (a new edition)
 --   book.fb3     what the reader opens, whole: it opens without network
 --   fb3index.json  the tree of its text (core/fb3/path.lua), for positions
+--   install.json   while an edition goes in: the book.json it ends with. Written once the new
+--                  file (book.fb3.tmp) and tree (fb3index.next) are complete; from then on the
+--                  edition is put in place even if the power goes meanwhile (finish_install).
 -- A new edition is fetched on opening, with network; the old file stays until the new one is in.
 --
 -- Each file has one writer, so the app and its jobs never write the same file at once.
@@ -446,6 +449,7 @@ end
 
 -- The file job: the book's file, its tree, then put in place. A failure leaves what was here.
 function Books:fetch_file(book)
+    self:finish_install(book.ref)
     local base = self:base(book.ref)
     local p = self.app.providers:get(book.provider)
     local src = p.open(book.id, book.extra)
@@ -476,9 +480,9 @@ function Books:fetch_file(book)
     local old = self:meta(book.ref)
     local before = old and old.format == "file" and old.version or nil
     self:write_json(base .. "/fb3index.next", index)
-    assert(self.fs:rename(tmp, base .. "/book." .. ext))
-    assert(self.fs:rename(base .. "/fb3index.next", base .. "/fb3index.json"))
-    self:write_json(base .. "/book.json", {
+    -- From here the new edition goes in whatever happens: a file, its tree and its version
+    -- are never paired with another edition's.
+    self:write_json(base .. "/install.json", {
         format = "file",
         provider = book.provider,
         id = book.id,
@@ -486,7 +490,27 @@ function Books:fetch_file(book)
         ext = ext,
         previous = (before ~= nil and before ~= src.version) and before or nil,
     })
+    self:finish_install(book.ref)
     return { file = base .. "/book." .. ext }
+end
+
+-- Puts in place an edition whose install.json is written: each step is a rename, safe to do
+-- again, and book.json goes last. Nothing to do without install.json.
+function Books:finish_install(ref)
+    local base = self:base(ref)
+    local meta = self:read_json(base .. "/install.json")
+    if type(meta) ~= "table" then
+        return
+    end
+    local file = base .. "/book." .. (meta.ext or "fb3")
+    if self.fs:exists(file .. ".tmp") then
+        assert(self.fs:rename(file .. ".tmp", file))
+    end
+    if self.fs:exists(base .. "/fb3index.next") then
+        assert(self.fs:rename(base .. "/fb3index.next", base .. "/fb3index.json"))
+    end
+    self:write_json(base .. "/book.json", meta)
+    self.fs:remove(base .. "/install.json")
 end
 
 -- On the UI loop. ---------------------------------------------------------------------------
@@ -507,6 +531,7 @@ end
 function Books:open_file(book, cb)
     local ref = book.ref
     local st = self.state[ref]
+    self:finish_install(ref)
     local meta = self:meta(ref)
     local file = self:file(ref)
     local have = meta ~= nil and meta.format == "file" and self.fs:exists(file)

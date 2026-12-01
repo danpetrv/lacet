@@ -537,6 +537,52 @@ describe("Books of one file", function()
         expect(books:previous("litres:9001")):to_be_nil()
     end)
 
+    -- A power cut at any rename of a new edition's install: the next start (offline) opens a
+    -- file whose index and version are its own, the old edition's or the new one's.
+    for _, cut in ipairs({ "/install.json", "/book.fb3", "/fb3index.json", "/book.json" }) do
+        it("a power cut at " .. cut .. " leaves a file, its index and its version together", function()
+            local p = file_service()
+            local books, clock = make_file(p)
+            open(books, clock, file_book())
+            local fs = tmp.fs()
+            local rename = fs.rename
+            fs.rename = function(self, from, to)
+                if to:sub(-#cut) == cut then
+                    error("power cut")
+                end
+                return rename(self, from, to)
+            end
+            local cutting = Books.new({
+                app = books.app,
+                dir = books.dir,
+                fs = fs,
+                json = Json.new(codec),
+                unzip = fake_unzip(fs),
+            })
+            open(cutting, clock, file_book({ extra = { release_file_id = 90012 } }))
+
+            local offline = file_service({ fail = { [90012] = Err.new("network", "offline") } })
+            local again, clock2, _, _, fs2 = make_file(offline, books.dir)
+            local got = open(again, clock2, file_book({ extra = { release_file_id = 90012 } }))
+            expect(got.err):to_be_nil()
+            local ref = "litres:9001"
+            local content = fs2:read(got.file)
+            local index = again:index(ref)
+            if content == "FB3:90012" then
+                expect(again:meta(ref).version):to_be(90012)
+                expect(Path.to_xpointer(index, "/1/5/3/42/1.0")):to_be(
+                    "/FictionBook/body[1]/section[4]/section[2]/p[39]/text().0"
+                )
+            else
+                expect(content):to_be("FB3:90011")
+                expect(again:meta(ref).version):to_be(90011)
+                expect(Path.to_xpointer(index, "/1/5/3/41/1.0")):to_be(
+                    "/FictionBook/body[1]/section[4]/section[2]/p[38]/text().0"
+                )
+            end
+        end)
+    end
+
     it("test_unavailable_not_downloaded_denied", function()
         local p = file_service()
         local books, clock = make_file(p)
