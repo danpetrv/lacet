@@ -6,6 +6,8 @@
 
 export type Commit = { subject: string; body: string };
 
+// A breaking commit ("feat!:", or "BREAKING CHANGE:" in its body) goes here, first, whatever its type.
+const BREAKING = "Before you update";
 const SECTIONS: [title: string, types: string[]][] = [
   ["Features", ["feat"]],
   ["Fixes", ["fix"]],
@@ -22,16 +24,17 @@ export function renderNotes(commits: Commit[], prevTag: string | null, tag: stri
   const groups = new Map<string, string[]>();
   for (const { subject, body } of commits) {
     if (/^Merge /.test(subject)) continue;
-    const m = subject.match(/^(\w+)(?:\([^)]*\))?!?:\s*(.+)$/);
+    const m = subject.match(/^(\w+)(?:\([^)]*\))?(!?):\s*(.+)$/);
     const type = m?.[1]?.toLowerCase() ?? "";
     if (SKIP.has(type)) continue;
-    const text = m ? m[2]! : subject;
+    const text = m ? m[3]! : subject;
     const issues = [...body.matchAll(/\b(?:fixes|closes|resolves)\s+#(\d+)/gi)].map((x) => `#${x[1]}`);
     const line = `- ${text[0]!.toUpperCase()}${text.slice(1)}${issues.length ? ` (${issues.join(", ")})` : ""}`;
-    const section = SECTIONS.find(([, types]) => types.includes(type))?.[0] ?? "Other";
+    const breaking = m?.[2] === "!" || /^BREAKING[ -]CHANGE:/m.test(body);
+    const section = breaking ? BREAKING : (SECTIONS.find(([, types]) => types.includes(type))?.[0] ?? "Other");
     groups.set(section, [...(groups.get(section) ?? []), line]);
   }
-  const order = [...SECTIONS.map(([t]) => t), "Other"];
+  const order = [BREAKING, ...SECTIONS.map(([t]) => t), "Other"];
   const parts = order.filter((t) => groups.has(t)).map((t) => `## ${t}\n\n${groups.get(t)!.join("\n")}\n\n`);
   return parts.join("") + footer;
 }

@@ -32,3 +32,17 @@ test("empty sections are omitted; nothing but build commits still gives the chan
     "**Full Changelog**: https://github.com/owner/repo/compare/v1...v2\n",
   );
 });
+
+test("breaking commits come first, under Before you update", () => {
+  const notes = renderNotes([
+    { subject: "feat: a", body: "" },
+    { subject: "feat!: everything inside is called lacet", body: "" },
+    { subject: "fix(x)!: y", body: "Fixes #4" },
+    { subject: "feat: z", body: "More.\n\nBREAKING CHANGE: w" },
+  ], "v1", "v2", REPO);
+  expect(notes).toBe(
+    "## Before you update\n\n- Everything inside is called lacet\n- Y (#4)\n- Z\n\n" +
+    "## Features\n\n- A\n\n" +
+    "**Full Changelog**: https://github.com/owner/repo/compare/v1...v2\n",
+  );
+});
