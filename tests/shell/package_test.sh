@@ -50,8 +50,12 @@ missing=0
 for f in $(jq -r '.files[]' "$M"); do [ -f "$d/unpacked/$f" ] || missing=$((missing + 1)); done
 [ $missing -eq 0 ] && [ "$(jq '.files | length' "$M")" -gt 10 ] && pass "every listed file is in the archive" || fail "$missing listed files missing"
 [ "$(cat "$d/unpacked/lacet/VERSION")" = 1.2.3 ] && pass "update archive is the plugin itself" || fail "update archive layout"
-python3 -m zipfile -l "$d/out/lacet-kindlehf.zip" | grep -q "extensions/lacet/run.sh" && pass "install zip has the extension" || fail "install zip"
-python3 -m zipfile -l "$d/out/lacet-kindlehf.zip" | grep -q "documents/lacet.sh" && pass "install zip has the shortcut" || fail "install zip shortcut"
+# The zip's listing, once: a listing that failed must not read as one without the old name.
+Z="$d/zip-list"
+if python3 -m zipfile -l "$d/out/lacet-kindlehf.zip" > "$Z" && [ -s "$Z" ]; then pass "install zip lists"; else fail "install zip does not list"; : > "$Z"; fi
+for f in extensions/lacet/run.sh extensions/lacet/koreader/plugins/lacet.koplugin/main.lua documents/lacet.sh; do
+    grep -q "$f" "$Z" && pass "install zip has $f" || fail "install zip lacks $f"
+done
 [ ! -e "$PL/.superpowers" ] && ! find "$PL" -name '*.tmp' | grep -q . && pass "no stray files" || fail "stray files"
 
 # Every way in leads to the new folder.
@@ -64,7 +68,7 @@ done
 sh "$REPO/scripts/check-name.sh" "$P" > "$d/name" 2>&1 && pass "the package is free of the old name" || fail "old name in the package: $(head -5 "$d/name")"
 old=pere
 old=${old}plet
-python3 -m zipfile -l "$d/out/lacet-kindlehf.zip" | grep -qi "$old" && fail "old name in the zip's paths" || pass "zip paths free of the old name"
+[ -s "$Z" ] && ! grep -qi "$old" "$Z" && pass "zip paths free of the old name" || fail "old name in the zip's paths (or no listing)"
 
 # CI passes a relative output directory.
 (cd "$d" && LACET_ALLOW_NO_CLIENT_ID=1 sh "$REPO/scripts/package.sh" 1.2.3 koreader.zip v2026.07.1 "https://x.test/r" rel-out > "$d/log2" 2>&1)
