@@ -799,6 +799,17 @@ quick("chrome_settings_window", function()
     check(topmost() ~= window, "the window stayed")
 end)
 
+-- The clock in the status strip goes on while a panel stays open.
+quick("status_clock_ticks", function()
+    local Status = require("lacet.ui.kit.status")
+    local chrome = open_chrome()
+    UIManager:forceRePaint()
+    check(Status.tick_now() >= 1, "the open panel's clock is not repainted")
+    chrome:close()
+    UIManager:forceRePaint()
+    check(Status.tick_now() == 0, "a closed panel's clock is still repainted")
+end)
+
 quick("toc_opens_and_jumps", function()
     app().reading_view:show_toc()
     UIManager:forceRePaint()
@@ -812,6 +823,28 @@ quick("toc_opens_and_jumps", function()
         check(says(toc, t), "no «" .. t .. "» in " .. table.concat(texts(toc), " | "))
     end
     shot("reader-toc")
+    -- A long title takes two lines, and what does not fit ends with «…».
+    local long
+    local function find(w)
+        if type(w) ~= "table" then
+            return
+        end
+        if
+            w.text
+            and type(w.text) == "string"
+            and w.text:find("^Глава четвёртая")
+            and w.getSize
+        then
+            long = w
+        end
+        for _, c in ipairs(w) do
+            find(c)
+        end
+    end
+    find(toc)
+    check(long, "no row of chapter 4")
+    check(long:getSize().h >= 2 * require("lacet.ui.kit.base").px(18), "chapter 4 is on one line")
+    check(long.height_overflow_show_ellipsis == true, "no ellipsis for a title that does not fit")
     local ch3
     for i, row in ipairs(toc.rows) do
         if row.title == "Глава третья. Огонь" then
@@ -849,6 +882,52 @@ quick("notes_list_and_delete", function()
     check(#annotations == 1, "after the delete: " .. #annotations)
     notes:close()
     ui.bookmark:removeItemByIndex(1)
+end)
+
+-- A highlight shows the highlighted text, its note (if any) under it: as in the old app.
+quick("notes_show_text_and_note", function()
+    local ui = reader()
+    local annotations = ui.annotation.annotations
+    while #annotations > 0 do
+        ui.bookmark:removeItemByIndex(1)
+    end
+    local xp = "/body/DocFragment[2]/body/p[1]/text().0"
+    annotations[1] = {
+        drawer = "lighten",
+        text = "Ветер пах солью",
+        note = "Моя заметка",
+        chapter = "Глава первая",
+        pageno = 3,
+        page = xp,
+        pos0 = xp,
+        pos1 = xp,
+    }
+    annotations[2] = {
+        drawer = "lighten",
+        text = "Без заметки",
+        chapter = "Глава первая",
+        pageno = 4,
+        page = xp,
+        pos0 = xp,
+        pos1 = xp,
+    }
+    app().reading_view:show_notes()
+    UIManager:forceRePaint()
+    local notes = topmost()
+    local all = texts(notes)
+    local seen = {}
+    for _, t in ipairs(all) do
+        seen[t] = true
+    end
+    check(seen["Ветер пах солью"], "no highlighted text: " .. table.concat(all, " | "))
+    check(seen["Моя заметка"], "no note under it: " .. table.concat(all, " | "))
+    check(
+        seen["Без заметки"],
+        "no text of the highlight without a note: " .. table.concat(all, " | ")
+    )
+    shot("reader-notes-text")
+    notes:close()
+    annotations[2], annotations[1] = nil, nil
 end)
 
 local function open_text_panel()

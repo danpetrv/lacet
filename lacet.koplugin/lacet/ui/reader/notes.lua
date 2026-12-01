@@ -1,5 +1,6 @@
--- «Заметки», as in the old app: the book's highlights and bookmarks (KOReader keeps them), the
--- text in two lines, the chapter and the page under it, «×» to delete. A tap goes there.
+-- «Заметки», as in the old app: the book's highlights and bookmarks (KOReader keeps them): the
+-- highlighted text in two lines, the note under it (if any), the chapter and the page under
+-- that, «×» to delete. A tap goes there.
 -- The lock (private on Yandex) comes with syncing the notes, in a later step.
 local ConfirmBox = require("ui/widget/confirmbox")
 local FrameContainer = require("ui/widget/container/framecontainer")
@@ -20,7 +21,7 @@ local Notes = FullscreenList:extend({
     name = "LacetNotes",
     title = "Заметки",
     empty_text = "Здесь будут ваши заметки и закладки",
-    row_h = 118,
+    row_h = 140,
     view = nil,
 })
 
@@ -31,7 +32,7 @@ end
 
 local function words(item)
     if item.drawer then
-        return item.note and item.note ~= "" and item.note or item.text or ""
+        return item.text or ""
     end
     return "Закладка"
 end
@@ -63,11 +64,15 @@ function Notes:row(i, W, h)
             face = Font:getFace("cfont", 17),
             width = text_w,
             height = Base.px(48),
+            height_adjust = true,
             height_overflow_show_ellipsis = true,
         }),
-        Base.gap(Base.px(4)),
-        Base.text(table.concat(where, " · "), 14, { color = Base.GREY, max_width = text_w }),
     })
+    if item.drawer and item.note and item.note ~= "" then
+        lines[#lines + 1] = Base.text(item.note, 15, { max_width = text_w })
+    end
+    lines[#lines + 1] = Base.gap(Base.px(4))
+    lines[#lines + 1] = Base.text(table.concat(where, " · "), 14, { color = Base.GREY, max_width = text_w })
     local content = OverlapGroup:new({
         dimen = Geom:new({ w = inner, h = h }),
         LeftContainer:new({
