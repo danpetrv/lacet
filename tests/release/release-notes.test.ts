@@ -46,3 +46,15 @@ test("breaking commits come first, under Before you update", () => {
     "**Full Changelog**: https://github.com/owner/repo/compare/v1...v2\n",
   );
 });
+
+test("a breaking commit is shown even when its type is skipped", () => {
+  const notes = renderNotes([
+    { subject: "build!: the bundle needs bun 2", body: "" },
+    { subject: "build: rebuild bundle", body: "BREAKING CHANGE: old bundles stop working" },
+    { subject: "build: rebuild bundle again", body: "" },
+  ], "v1", "v2", REPO);
+  expect(notes).toBe(
+    "## Before you update\n\n- The bundle needs bun 2\n- Rebuild bundle\n\n" +
+    "**Full Changelog**: https://github.com/owner/repo/compare/v1...v2\n",
+  );
+});

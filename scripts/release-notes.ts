@@ -26,11 +26,11 @@ export function renderNotes(commits: Commit[], prevTag: string | null, tag: stri
     if (/^Merge /.test(subject)) continue;
     const m = subject.match(/^(\w+)(?:\([^)]*\))?(!?):\s*(.+)$/);
     const type = m?.[1]?.toLowerCase() ?? "";
-    if (SKIP.has(type)) continue;
+    const breaking = m?.[2] === "!" || /^BREAKING[ -]CHANGE:/m.test(body);
+    if (SKIP.has(type) && !breaking) continue;
     const text = m ? m[3]! : subject;
     const issues = [...body.matchAll(/\b(?:fixes|closes|resolves)\s+#(\d+)/gi)].map((x) => `#${x[1]}`);
     const line = `- ${text[0]!.toUpperCase()}${text.slice(1)}${issues.length ? ` (${issues.join(", ")})` : ""}`;
-    const breaking = m?.[2] === "!" || /^BREAKING[ -]CHANGE:/m.test(body);
     const section = breaking ? BREAKING : (SECTIONS.find(([, types]) => types.includes(type))?.[0] ?? "Other");
     groups.set(section, [...(groups.get(section) ?? []), line]);
   }
