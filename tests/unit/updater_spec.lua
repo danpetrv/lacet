@@ -1,20 +1,20 @@
-local Updater = require("pereplet.platform.updater")
-local Jobs = require("pereplet.infra.jobs")
-local JobsSync = require("pereplet.infra.jobs_sync")
-local Http = require("pereplet.infra.http")
+local Updater = require("lacet.platform.updater")
+local Jobs = require("lacet.infra.jobs")
+local JobsSync = require("lacet.infra.jobs_sync")
+local Http = require("lacet.infra.http")
 local Clock = require("support.clock")
 local tmp = require("support.tmp")
 local json = require("support.json")
 
 local DIGEST = string.rep("ab", 32)
-local URL = "https://github.com/me/pereplet/releases/latest/download"
+local URL = "https://github.com/me/lacet/releases/latest/download"
 
 local function manifest(over)
     local m = {
         version = "0.2.0",
         koreader = "v2026.07.1",
         sha256 = DIGEST,
-        files = { "main.lua", "_meta.lua", "pereplet/VERSION" },
+        files = { "main.lua", "_meta.lua", "lacet/VERSION" },
     }
     for k, v in pairs(over or {}) do
         m[k] = v
@@ -27,7 +27,7 @@ local function plugin_files(version, missing)
     local files = {
         ["main.lua"] = "return {}",
         ["_meta.lua"] = "return {}",
-        ["pereplet/VERSION"] = version .. "\n",
+        ["lacet/VERSION"] = version .. "\n",
     }
     if missing then
         files[missing] = nil
@@ -45,8 +45,8 @@ local function setup(opts)
             {},
             type(opts.manifest) == "string" and opts.manifest or json.encode(opts.manifest or manifest()),
         },
-        [URL .. "/pereplet-update.tar"] = { 200, {}, opts.archive or "ARCHIVE" },
-        ["https://github.com/me/pereplet/releases/download/v0.2.0/pereplet-update.tar"] = {
+        [URL .. "/lacet-update.tar"] = { 200, {}, opts.archive or "ARCHIVE" },
+        ["https://github.com/me/lacet/releases/download/v0.2.0/lacet-update.tar"] = {
             200,
             {},
             opts.archive or "ARCHIVE",
@@ -75,7 +75,7 @@ local function setup(opts)
             return data == (opts.archive or "ARCHIVE") and DIGEST or string.rep("00", 32)
         end,
         list = function()
-            local names = { "./", "./pereplet/" }
+            local names = { "./", "./lacet/" }
             for path in pairs(opts.files or plugin_files("0.2.0")) do
                 names[#names + 1] = "./" .. path
             end
@@ -230,7 +230,7 @@ describe("Updater archive of the release", function()
         local got
         u:download(
             manifest({
-                archive = "https://github.com/me/pereplet/releases/download/v0.2.0/pereplet-update.tar",
+                archive = "https://github.com/me/lacet/releases/download/v0.2.0/lacet-update.tar",
             }),
             function(ok, err)
                 got = { ok = ok, err = err }
@@ -238,7 +238,7 @@ describe("Updater archive of the release", function()
         )
         clock:advance(1)
         expect(got.ok):to_be(true)
-        expect(asked[1]):to_be("https://github.com/me/pereplet/releases/download/v0.2.0/pereplet-update.tar")
+        expect(asked[1]):to_be("https://github.com/me/lacet/releases/download/v0.2.0/lacet-update.tar")
         expect(tmp.read(dir .. "/pending/ready")):to_be("0.2.0\n")
     end)
 
@@ -265,19 +265,19 @@ describe("Updater staging reaches the disk", function()
 end)
 
 describe("Updater.check_listing", function()
-    local files = { "main.lua", "pereplet/core/book.lua" }
+    local files = { "main.lua", "lacet/core/book.lua" }
 
     it("accepts the listed files and the directories they sit in", function()
         expect(
             Updater.check_listing(
-                { "./", "./main.lua", "pereplet/", "./pereplet/core/", "pereplet/core/book.lua" },
+                { "./", "./main.lua", "lacet/", "./lacet/core/", "lacet/core/book.lua" },
                 files
             )
         ):to_be(true)
     end)
 
     it("refuses paths that climb out or start at the root", function()
-        for _, bad in ipairs({ "../x", "/etc/passwd", "./pereplet/../../x", "pereplet/core/../../../x" }) do
+        for _, bad in ipairs({ "../x", "/etc/passwd", "./lacet/../../x", "lacet/core/../../../x" }) do
             local ok, err = Updater.check_listing({ "./main.lua", bad }, files)
             expect(ok):to_be_nil()
             expect(err.kind):to_be("invalid")
@@ -331,7 +331,7 @@ describe("Updater confirmation", function()
 end)
 
 describe("Updater.attach", function()
-    local Events = require("pereplet.core.events")
+    local Events = require("lacet.core.events")
 
     local function attached(opts)
         local u, clock, dir = setup(opts)

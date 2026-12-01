@@ -1,5 +1,5 @@
-local Book = require("pereplet.core.book")
-local Err = require("pereplet.core.err")
+local Book = require("lacet.core.book")
+local Err = require("lacet.core.err")
 
 describe("Book refs", function()
     it("joins provider and id", function()

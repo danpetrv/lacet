@@ -1,4 +1,4 @@
-local Random = require("pereplet.infra.random")
+local Random = require("lacet.infra.random")
 
 describe("Random", function()
     it("gives as many bytes as asked, different each time", function()

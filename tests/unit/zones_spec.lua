@@ -1,4 +1,4 @@
-local Zones = require("pereplet.core.zones")
+local Zones = require("lacet.core.zones")
 
 local function by_id(list)
     local out = {}

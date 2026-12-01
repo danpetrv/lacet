@@ -1,5 +1,5 @@
-local Http = require("pereplet.infra.http")
-local Err = require("pereplet.core.err")
+local Http = require("lacet.infra.http")
+local Err = require("lacet.core.err")
 
 -- A transport that answers from a table url -> { status, headers, body } and records calls.
 local function transport(routes)
@@ -29,10 +29,10 @@ describe("Http", function()
 
     it("sends a user agent and the method", function()
         local t, calls = transport({ ["https://a.test/x"] = { 204 } })
-        Http.new({ transport = t, user_agent = "Pereplet/0.1.0" })
+        Http.new({ transport = t, user_agent = "Lacet/0.1.0" })
             :request({ method = "POST", url = "https://a.test/x" })
         expect(calls[1].method):to_be("POST")
-        expect(calls[1].headers["user-agent"]):to_be("Pereplet/0.1.0")
+        expect(calls[1].headers["user-agent"]):to_be("Lacet/0.1.0")
     end)
 
     it("rejects plain http", function()

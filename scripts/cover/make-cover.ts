@@ -1,6 +1,6 @@
 // Renders the cover of the «Ляссе» shortcut among the Kindle's books (a 500x750 PNG) and
-// puts it into its shortcut as "# Icon: data:image/png;base64,..." (cover: scriptlet/pereplet.sh,
-// books: scriptlet/pereplet-books.sh).
+// puts it into its shortcut as "# Icon: data:image/png;base64,..." (cover: scriptlet/lacet.sh,
+// books: scriptlet/lacet-books.sh).
 //   bun scripts/cover/make-cover.ts [variant] [--png out.png]
 // Variants live in scripts/cover/<variant>.svg; PT Serif (OFL) is in scripts/cover/fonts.
 import { Resvg } from "@resvg/resvg-js";
@@ -27,16 +27,16 @@ if (pngOut) {
   await Bun.write(pngOut, png);
   console.log(`wrote ${pngOut} (${png.length} bytes)`);
 } else {
-  // Each variant is its own shortcut: cover.svg -> pereplet.sh («Ляссе»), books.svg ->
-  // pereplet-books.sh («Книги», made from pereplet.sh with its own name).
+  // Each variant is its own shortcut: cover.svg -> lacet.sh («Ляссе»), books.svg ->
+  // lacet-books.sh («Книги», made from lacet.sh with its own name).
   const scripts: Record<string, { file: string; name?: string }> = {
-    cover: { file: "pereplet.sh" },
-    books: { file: "pereplet-books.sh", name: "Книги" },
+    cover: { file: "lacet.sh" },
+    books: { file: "lacet-books.sh", name: "Книги" },
   };
-  const target = scripts[variant] ?? { file: `pereplet-${variant}.sh` };
-  const base = `${here}/../../scriptlet/pereplet.sh`;
+  const target = scripts[variant] ?? { file: `lacet-${variant}.sh` };
+  const base = `${here}/../../scriptlet/lacet.sh`;
   const script = `${here}/../../scriptlet/${target.file}`;
-  const lines = (await Bun.file(target.file === "pereplet.sh" ? script : base).text()).split("\n");
+  const lines = (await Bun.file(target.file === "lacet.sh" ? script : base).text()).split("\n");
   if (target.name) {
     const at = lines.findIndex((l) => l.startsWith("# Name:"));
     if (at >= 0) lines[at] = `# Name: ${target.name}`;

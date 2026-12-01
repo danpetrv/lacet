@@ -1,4 +1,4 @@
-local HttpKo = require("pereplet.infra.http_ko")
+local HttpKo = require("lacet.infra.http_ko")
 
 describe("HttpKo.sink_with_limit", function()
     it("keeps chunks up to the limit", function()

@@ -1,4 +1,4 @@
-local Providers = require("pereplet.app.providers")
+local Providers = require("lacet.app.providers")
 local Fake = require("contract.fake_provider")
 
 describe("Providers", function()

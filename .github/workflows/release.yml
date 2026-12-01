@@ -49,7 +49,7 @@ jobs:
           name: release
           path: |
             out/lacet-kindlehf.zip
-            out/pereplet-update.tar
+            out/lacet-update.tar
             out/manifest.json
 
   release:
@@ -79,4 +79,4 @@ jobs:
           pre=""
           case "$TAG" in *-*) pre="--prerelease" ;; esac
           gh release create "$TAG" --title "$TAG" --notes-file notes.md --verify-tag $pre \
-            out/lacet-kindlehf.zip out/pereplet-update.tar out/manifest.json
+            out/lacet-kindlehf.zip out/lacet-update.tar out/manifest.json

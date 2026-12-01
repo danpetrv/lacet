@@ -1,4 +1,4 @@
-local Arts = require("pereplet.providers.litres.arts")
+local Arts = require("lacet.providers.litres.arts")
 
 -- A list item as LitRes gives it (users/me/arts/…), trimmed to what the app reads.
 local function art(extra)

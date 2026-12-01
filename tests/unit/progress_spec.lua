@@ -1,4 +1,4 @@
-local Progress = require("pereplet.core.progress")
+local Progress = require("lacet.core.progress")
 
 local function both(format, info, long)
     local left, right = Progress.text(format, info, long)

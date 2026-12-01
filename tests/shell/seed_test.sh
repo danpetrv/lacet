@@ -1,5 +1,5 @@
 #!/bin/sh
-# kual/pereplet/seed.lua: carries changes of the seed into the user's settings, nothing else.
+# kual/lacet/seed.lua: carries changes of the seed into the user's settings, nothing else.
 set -u
 REPO=$(CDPATH='' cd "$(dirname "$0")/../.." && pwd)
 LUAJIT=${LUAJIT:-$REPO/.tools/luajit/bin/luajit}
@@ -20,7 +20,7 @@ EOF
 cat > "$d/cur.lua" <<'EOF'
 return { ["language"] = "en", ["kb"] = true, ["gone"] = 1, ["gone_changed"] = 2, ["mine"] = 5, ["plugins_disabled"] = { ["a"] = true, ["b"] = true, ["z"] = true } }
 EOF
-(cd "$d" && "$LUAJIT" "$REPO/kual/pereplet/seed.lua" new.lua old.lua cur.lua)
+(cd "$d" && "$LUAJIT" "$REPO/kual/lacet/seed.lua" new.lua old.lua cur.lua)
 [ $? -eq 0 ] && pass "merge exits 0" || fail "merge failed"
 [ "$(get "$d/cur.lua" 's.language')" = en ] && pass "an untouched seed key keeps the user's value" || fail "language overwritten"
 [ "$(get "$d/cur.lua" 's.kb')" = false ] && pass "a changed seed key reaches the user" || fail "kb not changed"
@@ -35,11 +35,11 @@ EOF
 
 printf 'return { broken' > "$d/bad.lua"
 cp "$d/bad.lua" "$d/bad.before"
-(cd "$d" && "$LUAJIT" "$REPO/kual/pereplet/seed.lua" new.lua old.lua bad.lua 2>/dev/null)
+(cd "$d" && "$LUAJIT" "$REPO/kual/lacet/seed.lua" new.lua old.lua bad.lua 2>/dev/null)
 [ $? -eq 2 ] && pass "unreadable settings: exit 2" || fail "unreadable settings: wrong exit"
 cmp -s "$d/bad.lua" "$d/bad.before" && pass "unreadable settings are left alone" || fail "unreadable settings overwritten"
 
-(cd "$d" && "$LUAJIT" "$REPO/kual/pereplet/seed.lua" new.lua missing.lua cur2.lua)
+(cd "$d" && "$LUAJIT" "$REPO/kual/lacet/seed.lua" new.lua missing.lua cur2.lua)
 [ "$(get "$d/cur2.lua" 's.fresh')" = x ] && pass "no old seed and no settings: the seed becomes the settings" || fail "fresh install"
 
 rm -rf "$d"

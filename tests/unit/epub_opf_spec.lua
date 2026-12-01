@@ -1,4 +1,4 @@
-local Opf = require("pereplet.core.epub.opf")
+local Opf = require("lacet.core.epub.opf")
 local fixtures = require("support.fixtures")
 
 describe("Opf", function()

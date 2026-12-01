@@ -1,9 +1,9 @@
 #!/bin/sh
-# kual/pereplet/apply-update.sh: swapping in a staged version, rolling back an unconfirmed one,
+# kual/lacet/apply-update.sh: swapping in a staged version, rolling back an unconfirmed one,
 # and finishing a swap that a power cut interrupted at any point.
 set -u
 REPO=$(CDPATH='' cd "$(dirname "$0")/../.." && pwd)
-APPLY="$REPO/kual/pereplet/apply-update.sh"
+APPLY="$REPO/kual/lacet/apply-update.sh"
 fails=0
 pass() { echo "ok   $1"; }
 skip() { echo "skip $1"; }
@@ -12,23 +12,23 @@ fail() { echo "FAIL $1"; fails=$((fails + 1)); }
 # A fresh extension with the given installed version; prints its dir.
 ext() {
     d=$(mktemp -d)
-    mkdir -p "$d/koreader/plugins/pereplet.koplugin/pereplet" "$d/home/pereplet/update"
-    echo "$1" > "$d/koreader/plugins/pereplet.koplugin/pereplet/VERSION"
+    mkdir -p "$d/koreader/plugins/lacet.koplugin/lacet" "$d/home/lacet/update"
+    echo "$1" > "$d/koreader/plugins/lacet.koplugin/lacet/VERSION"
     echo "$d"
 }
 stage() { # dir version
-    mkdir -p "$1/home/pereplet/update/pending/pereplet"
-    echo "$2" > "$1/home/pereplet/update/pending/pereplet/VERSION"
-    echo "$2" > "$1/home/pereplet/update/pending/ready"
+    mkdir -p "$1/home/lacet/update/pending/lacet"
+    echo "$2" > "$1/home/lacet/update/pending/lacet/VERSION"
+    echo "$2" > "$1/home/lacet/update/pending/ready"
 }
-installed() { cat "$1/koreader/plugins/pereplet.koplugin/pereplet/VERSION" 2>/dev/null; }
-apply() { PEREPLET_DIR=$1 KO_HOME=$1/home sh "$APPLY"; }
-U() { echo "$1/home/pereplet/update"; }
+installed() { cat "$1/koreader/plugins/lacet.koplugin/lacet/VERSION" 2>/dev/null; }
+apply() { LACET_DIR=$1 KO_HOME=$1/home sh "$APPLY"; }
+U() { echo "$1/home/lacet/update"; }
 
 d=$(ext 0.1.0); stage "$d" 0.2.0; apply "$d"
 [ "$(installed "$d")" = 0.2.0 ] && pass "install: the new version is in place" || fail "install: got $(installed "$d")"
 [ "$(cat "$(U "$d")/trial" 2>/dev/null)" = 0.2.0 ] && pass "install: on trial" || fail "install: no trial"
-[ "$(cat "$(U "$d")/previous/pereplet/VERSION" 2>/dev/null)" = 0.1.0 ] && pass "install: old version kept" || fail "install: no previous"
+[ "$(cat "$(U "$d")/previous/lacet/VERSION" 2>/dev/null)" = 0.1.0 ] && pass "install: old version kept" || fail "install: no previous"
 [ ! -d "$(U "$d")/pending" ] && [ ! -f "$(U "$d")/step" ] && pass "install: nothing left over" || fail "install: leftovers"
 apply "$d"
 [ "$(installed "$d")" = 0.2.0 ] && [ -f "$(U "$d")/trial" ] && pass "first unconfirmed start: one more try" || fail "first unconfirmed: got $(installed "$d")"
@@ -56,7 +56,7 @@ rm -rf "$d"
 
 # Power cuts: rebuild the state after each rename and check a start finishes the job.
 d=$(ext 0.1.0); stage "$d" 0.2.0; u=$(U "$d")
-echo old-out > "$u/step"; mv "$d/koreader/plugins/pereplet.koplugin" "$u/previous"; apply "$d"
+echo old-out > "$u/step"; mv "$d/koreader/plugins/lacet.koplugin" "$u/previous"; apply "$d"
 [ "$(installed "$d")" = 0.2.0 ] && [ ! -f "$u/step" ] && pass "cut after moving the old version out" || fail "cut after old-out: $(installed "$d")"
 rm -rf "$d"
 
@@ -66,18 +66,18 @@ echo old-out > "$u/step"; apply "$d"
 rm -rf "$d"
 
 d=$(ext 0.1.0); stage "$d" 0.2.0; u=$(U "$d")
-mv "$d/koreader/plugins/pereplet.koplugin" "$u/previous"; echo 0.2.0 > "$u/trial"; echo new-in > "$u/step"
-mv "$u/pending" "$d/koreader/plugins/pereplet.koplugin"; apply "$d"
+mv "$d/koreader/plugins/lacet.koplugin" "$u/previous"; echo 0.2.0 > "$u/trial"; echo new-in > "$u/step"
+mv "$u/pending" "$d/koreader/plugins/lacet.koplugin"; apply "$d"
 [ "$(installed "$d")" = 0.2.0 ] && [ ! -f "$u/step" ] && [ "$(cat "$u/trial")" = 0.2.0 ] && pass "cut after moving the new version in" || fail "cut after new-in"
 rm -rf "$d"
 
 d=$(ext 0.1.0); stage "$d" 0.2.0; u=$(U "$d")
-mv "$d/koreader/plugins/pereplet.koplugin" "$u/previous"; echo 0.2.0 > "$u/trial"; echo new-in > "$u/step"; apply "$d"
+mv "$d/koreader/plugins/lacet.koplugin" "$u/previous"; echo 0.2.0 > "$u/trial"; echo new-in > "$u/step"; apply "$d"
 [ "$(installed "$d")" = 0.2.0 ] && pass "cut before moving the new version in" || fail "cut before new-in: $(installed "$d")"
 rm -rf "$d"
 
 d=$(ext 0.1.0); stage "$d" 0.2.0; apply "$d"; u=$(U "$d")
-echo back > "$u/step"; mv "$d/koreader/plugins/pereplet.koplugin" "$u/failed"; apply "$d"
+echo back > "$u/step"; mv "$d/koreader/plugins/lacet.koplugin" "$u/failed"; apply "$d"
 [ "$(installed "$d")" = 0.1.0 ] && [ "$(cat "$u/bad")" = 0.2.0 ] && [ ! -f "$u/step" ] && pass "cut in the middle of a rollback" || fail "cut in rollback: $(installed "$d")"
 rm -rf "$d"
 
@@ -117,7 +117,7 @@ fi
 # Every write and move of the journal reaches the disk: sync is called (a stub counts calls).
 d=$(ext 0.1.0); stage "$d" 0.2.0; mkdir -p "$d/bin"
 printf '#!/bin/sh\necho x >> "%s/synced"\n' "$d" > "$d/bin/sync"; chmod +x "$d/bin/sync"
-PATH="$d/bin:$PATH" PEREPLET_DIR=$d KO_HOME=$d/home sh "$APPLY"
+PATH="$d/bin:$PATH" LACET_DIR=$d KO_HOME=$d/home sh "$APPLY"
 [ "$(wc -l < "$d/synced" 2>/dev/null || echo 0)" -ge 3 ] && pass "the swap is synced to disk" || fail "sync called $(cat "$d/synced" 2>/dev/null | wc -l) times"
 rm -rf "$d"
 
@@ -132,18 +132,18 @@ mv_failing() {
 
 # The old version cannot be moved aside: the update waits, nothing is lost or half-done.
 d=$(ext 0.1.0); stage "$d" 0.2.0; mv_failing "$d" '*/previous'
-PATH="$d/bin:$PATH" PEREPLET_DIR=$d KO_HOME=$d/home sh "$APPLY"
+PATH="$d/bin:$PATH" LACET_DIR=$d KO_HOME=$d/home sh "$APPLY"
 u=$(U "$d")
 [ "$(installed "$d")" = 0.1.0 ] && [ -f "$u/pending/ready" ] && [ ! -f "$u/step" ] && [ ! -f "$u/trial" ] && pass "old version cannot move: update kept for later" || fail "old version cannot move: $(installed "$d"), pending=$(cat "$u/pending/ready" 2>/dev/null)"
-[ ! -d "$d/koreader/plugins/pereplet.koplugin/pending" ] && pass "pending not moved inside the plugin" || fail "pending moved inside the plugin"
+[ ! -d "$d/koreader/plugins/lacet.koplugin/pending" ] && pass "pending not moved inside the plugin" || fail "pending moved inside the plugin"
 rm -rf "$d"
 
 # The new version cannot be moved in: the old one comes back, and is not taken for the new.
-d=$(ext 0.1.0); stage "$d" 0.2.0; mv_failing "$d" '*/pereplet.koplugin'
-PATH="$d/bin:$PATH" PEREPLET_DIR=$d KO_HOME=$d/home sh "$APPLY" 2>/dev/null
+d=$(ext 0.1.0); stage "$d" 0.2.0; mv_failing "$d" '*/lacet.koplugin'
+PATH="$d/bin:$PATH" LACET_DIR=$d KO_HOME=$d/home sh "$APPLY" 2>/dev/null
 u=$(U "$d")
 rm -rf "$d/bin"
-[ -d "$d/koreader/plugins/pereplet.koplugin" ] || mv "$u/previous" "$d/koreader/plugins/pereplet.koplugin"
+[ -d "$d/koreader/plugins/lacet.koplugin" ] || mv "$u/previous" "$d/koreader/plugins/lacet.koplugin"
 [ ! -f "$u/trial" ] && pass "failed swap leaves no trial behind" || fail "failed swap left trial $(cat "$u/trial")"
 rm -rf "$d"
 

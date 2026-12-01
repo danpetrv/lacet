@@ -1,5 +1,5 @@
-local Locate = require("pereplet.core.epub.locate")
-local Xml = require("pereplet.core.epub.xml")
+local Locate = require("lacet.core.epub.locate")
+local Xml = require("lacet.core.epub.xml")
 local fixtures = require("support.fixtures")
 
 local function chapter(name)

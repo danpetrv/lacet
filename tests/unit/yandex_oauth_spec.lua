@@ -1,5 +1,5 @@
-local Oauth = require("pereplet.providers.yandex.oauth")
-local Json = require("pereplet.core.json")
+local Oauth = require("lacet.providers.yandex.oauth")
+local Json = require("lacet.core.json")
 local FakeHttp = require("support.fake_http")
 local fixtures = require("support.fixtures")
 local codec = require("support.json")

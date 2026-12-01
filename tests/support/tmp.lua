@@ -1,5 +1,5 @@
 -- Temporary directories and a file system for tests, over plain io/os.
-local Fs = require("pereplet.infra.fs")
+local Fs = require("lacet.infra.fs")
 
 local M = {}
 

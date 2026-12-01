@@ -3,10 +3,10 @@
 -- opts.positions = false: the provider does not keep positions yet.
 -- opts.ctx(book): what the app knows of a book for its positions ({ extra, state, finished }).
 -- opts.position: a point in the provider's own form (an EPUB CFI by default).
-local Book = require("pereplet.core.book")
-local Catalog = require("pereplet.core.catalog")
-local Err = require("pereplet.core.err")
-local Provider = require("pereplet.core.provider")
+local Book = require("lacet.core.book")
+local Catalog = require("lacet.core.catalog")
+local Err = require("lacet.core.err")
+local Provider = require("lacet.core.provider")
 
 return function(make_provider, opts)
     opts = opts or {}

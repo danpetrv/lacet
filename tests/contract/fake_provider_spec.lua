@@ -1,6 +1,6 @@
 local Fake = require("contract.fake_provider")
 local contract = require("contract.provider_contract")
-local Provider = require("pereplet.core.provider")
+local Provider = require("lacet.core.provider")
 
 describe("the fake provider meets the contract", function()
     contract(function()

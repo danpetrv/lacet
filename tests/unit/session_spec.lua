@@ -1,5 +1,5 @@
-local Session = require("pereplet.reader.session")
-local Events = require("pereplet.core.events")
+local Session = require("lacet.reader.session")
+local Events = require("lacet.core.events")
 
 local META = {
     target = 2,

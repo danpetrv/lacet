@@ -1,5 +1,5 @@
-local Events = require("pereplet.core.events")
-local Shortcut = require("pereplet.platform.shortcut")
+local Events = require("lacet.core.events")
+local Shortcut = require("lacet.platform.shortcut")
 local tmp = require("support.tmp")
 
 -- Settings as KOReader keeps them, in memory.
@@ -17,10 +17,10 @@ end
 local function make(opts)
     opts = opts or {}
     local from, documents = tmp.dir(), tmp.dir()
-    tmp.write(from .. "/pereplet.sh", "# Name: Ляссе")
-    tmp.write(from .. "/pereplet-books.sh", "# Name: Книги")
+    tmp.write(from .. "/lacet.sh", "# Name: Ляссе")
+    tmp.write(from .. "/lacet-books.sh", "# Name: Книги")
     if opts.shortcut ~= false then
-        tmp.write(documents .. "/pereplet.sh", "# Name: Переплёт")
+        tmp.write(documents .. "/lacet.sh", "# Name: Переплёт")
     end
     local s = settings()
     local shortcut = Shortcut.new({ from = from, documents = documents, fs = tmp.fs(), settings = s })
@@ -32,40 +32,40 @@ describe("The shortcut among the books", function()
         local shortcut, documents = make()
         expect(shortcut:variant()):to_be("lacet")
         assert(shortcut:apply())
-        expect(tmp.read(documents .. "/pereplet.sh")):to_be("# Name: Ляссе")
+        expect(tmp.read(documents .. "/lacet.sh")):to_be("# Name: Ляссе")
     end)
 
     it("«Книги» chosen: kept, and the shortcut becomes it at once", function()
         local shortcut, documents, s = make()
         assert(shortcut:set("books"))
-        expect(s.data.pereplet_shortcut):to_be("books")
+        expect(s.data.lacet_shortcut):to_be("books")
         expect(shortcut:variant()):to_be("books")
-        expect(tmp.read(documents .. "/pereplet.sh")):to_be("# Name: Книги")
+        expect(tmp.read(documents .. "/lacet.sh")):to_be("# Name: Книги")
         assert(shortcut:set("lacet"))
-        expect(tmp.read(documents .. "/pereplet.sh")):to_be("# Name: Ляссе")
+        expect(tmp.read(documents .. "/lacet.sh")):to_be("# Name: Ляссе")
     end)
 
     it("a shortcut the person removed is not made again", function()
         local shortcut, documents = make({ shortcut = false })
         assert(shortcut:set("books"))
-        expect(tmp.read(documents .. "/pereplet.sh")):to_be_nil()
+        expect(tmp.read(documents .. "/lacet.sh")):to_be_nil()
     end)
 
     it("an unknown choice is «Ляссе»", function()
         local shortcut, _, s = make()
-        s.data.pereplet_shortcut = "something"
+        s.data.lacet_shortcut = "something"
         expect(shortcut:variant()):to_be("lacet")
         expect(shortcut:set("nope")):to_be_nil()
     end)
 
     it("put in place once the version proves it works", function()
         local shortcut, documents, s = make()
-        s.data.pereplet_shortcut = "books"
+        s.data.lacet_shortcut = "books"
         local events = Events.new()
         shortcut:attach(events)
         events:emit("started")
-        expect(tmp.read(documents .. "/pereplet.sh")):to_be("# Name: Переплёт")
+        expect(tmp.read(documents .. "/lacet.sh")):to_be("# Name: Переплёт")
         events:emit("healthy")
-        expect(tmp.read(documents .. "/pereplet.sh")):to_be("# Name: Книги")
+        expect(tmp.read(documents .. "/lacet.sh")):to_be("# Name: Книги")
     end)
 end)

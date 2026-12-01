@@ -1,4 +1,4 @@
-local Package = require("pereplet.core.fb3.package")
+local Package = require("lacet.core.fb3.package")
 local fixtures = require("support.fixtures")
 
 describe("FB3 package", function()

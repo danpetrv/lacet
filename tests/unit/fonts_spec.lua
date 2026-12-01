@@ -1,4 +1,4 @@
-local Fonts = require("pereplet.core.fonts")
+local Fonts = require("lacet.core.fonts")
 
 describe("Fonts", function()
     it("the usual book faces first, then the reader's own; KOReader's interface ones left out", function()

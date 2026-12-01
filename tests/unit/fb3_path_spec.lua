@@ -1,5 +1,5 @@
-local Json = require("pereplet.core.json")
-local Path = require("pereplet.core.fb3.path")
+local Json = require("lacet.core.json")
+local Path = require("lacet.core.fb3.path")
 local codec = require("support.json")
 local fixtures = require("support.fixtures")
 

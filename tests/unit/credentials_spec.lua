@@ -1,6 +1,6 @@
-local Credentials = require("pereplet.infra.credentials")
-local Store = require("pereplet.infra.store")
-local Json = require("pereplet.core.json")
+local Credentials = require("lacet.infra.credentials")
+local Store = require("lacet.infra.store")
+local Json = require("lacet.core.json")
 local tmp = require("support.tmp")
 local codec = require("support.json")
 

@@ -1,4 +1,4 @@
-local Paths = require("pereplet.core.epub.paths")
+local Paths = require("lacet.core.epub.paths")
 
 describe("Epub paths", function()
     it("test_paths", function()

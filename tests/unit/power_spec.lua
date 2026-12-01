@@ -1,4 +1,4 @@
-local Power = require("pereplet.platform.power")
+local Power = require("lacet.platform.power")
 
 -- Stand-ins that write down what is done to them, in order.
 local function recorder()

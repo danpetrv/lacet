@@ -1,4 +1,4 @@
-local Version = require("pereplet.core.version")
+local Version = require("lacet.core.version")
 
 describe("Version", function()
     it("parses three numbers", function()

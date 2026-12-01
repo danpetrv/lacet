@@ -1,4 +1,4 @@
-local Events = require("pereplet.core.events")
+local Events = require("lacet.core.events")
 
 describe("Events", function()
     it("calls handlers in the order they subscribed, with the arguments", function()

@@ -1,4 +1,4 @@
-local PlatformSleep = require("pereplet.platform.sleep")
+local PlatformSleep = require("lacet.platform.sleep")
 
 -- KOReader's settings, as far as sleep needs them.
 local function settings(init)
@@ -101,16 +101,14 @@ describe("PlatformSleep", function()
                 return files[p] == true
             end,
         }
-        local c = PlatformSleep.choice(
-            settings({ pereplet_last_cover = "/c/1.jpg", pereplet_sleep_screen = "x" }),
-            fs
-        )
+        local c =
+            PlatformSleep.choice(settings({ lacet_last_cover = "/c/1.jpg", lacet_sleep_screen = "x" }), fs)
         expect(c.screen):to_be("cover")
         expect(c.fit):to_be("stretch")
         expect(c.crop):to_be("both")
         expect(c.cover):to_be("/c/1.jpg")
         c = PlatformSleep.choice(
-            settings({ pereplet_last_cover = "/c/2.jpg", pereplet_sleep_cover_fit = "fill" }),
+            settings({ lacet_last_cover = "/c/2.jpg", lacet_sleep_cover_fit = "fill" }),
             fs
         )
         expect(c.cover):to_be_nil()
@@ -143,23 +141,23 @@ describe("PlatformSleep", function()
         })
         local book = { ref = "yandex:b", provider = "yandex", id = "b" }
         sleep:book_opened(book)
-        expect(s.data.pereplet_last_cover):to_be("/c/b.jpg")
+        expect(s.data.lacet_last_cover):to_be("/c/b.jpg")
         expect(fetched):to_be(0)
         online = true
         sleep:book_opened(book)
         expect(fetched):to_be(1)
         done.b("/c/b.full.jpg")
-        expect(s.data.pereplet_last_cover):to_be("/c/b.full.jpg")
+        expect(s.data.lacet_last_cover):to_be("/c/b.full.jpg")
         -- Another book opened before the big cover came: that one stays.
         sleep:book_opened(book)
         sleep:book_opened({ ref = "yandex:o", provider = "yandex", id = "o" })
         done.b("/c/b.full.jpg")
-        expect(s.data.pereplet_last_cover):to_be("/c/o.jpg")
+        expect(s.data.lacet_last_cover):to_be("/c/o.jpg")
         -- No big cover to be had: the small one stays.
         done.o(nil, { kind = "server" })
-        expect(s.data.pereplet_last_cover):to_be("/c/o.jpg")
+        expect(s.data.lacet_last_cover):to_be("/c/o.jpg")
         covers.full = "/c/b.full.png"
         sleep:book_opened(book)
-        expect(s.data.pereplet_last_cover):to_be("/c/b.full.png")
+        expect(s.data.lacet_last_cover):to_be("/c/b.full.png")
     end)
 end)

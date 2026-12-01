@@ -1,0 +1,11 @@
+{
+  "items": [
+    {
+      "name": "Ляссе",
+      "priority": 0,
+      "action": "/bin/sh",
+      "params": "/mnt/us/extensions/lacet/run.sh",
+      "exitmenu": true
+    }
+  ]
+}

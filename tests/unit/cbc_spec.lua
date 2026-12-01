@@ -1,4 +1,4 @@
-local Cbc = require("pereplet.core.cbc")
+local Cbc = require("lacet.core.cbc")
 local aes = require("support.aes")
 
 local KEY = string.rep("k", 16) .. string.rep("\200", 16)

@@ -1,4 +1,4 @@
-local Xml = require("pereplet.core.epub.xml")
+local Xml = require("lacet.core.epub.xml")
 local fixtures = require("support.fixtures")
 
 local function ch3()

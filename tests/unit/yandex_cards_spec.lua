@@ -1,4 +1,4 @@
-local Cards = require("pereplet.providers.yandex.cards")
+local Cards = require("lacet.providers.yandex.cards")
 
 local function card(over)
     local c = {

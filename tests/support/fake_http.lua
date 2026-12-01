@@ -1,7 +1,7 @@
 -- An Http stand-in: answers by "METHOD url" (or by url alone) from a table and records the
 -- requests. A route is { status, body, headers }, a list of those (one per call, the last
 -- repeats), or a function(req) -> res | nil, Err.
-local Err = require("pereplet.core.err")
+local Err = require("lacet.core.err")
 
 local FakeHttp = {}
 FakeHttp.__index = FakeHttp

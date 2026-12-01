@@ -1,4 +1,4 @@
-local TlsNames = require("pereplet.infra.tls_names")
+local TlsNames = require("lacet.infra.tls_names")
 
 describe("TlsNames.matches", function()
     it("matches an exact name, ignoring case", function()

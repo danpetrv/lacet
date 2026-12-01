@@ -1,4 +1,4 @@
-local Url = require("pereplet.core.url")
+local Url = require("lacet.core.url")
 
 describe("Url", function()
     it("percent-encodes all but the unreserved characters", function()

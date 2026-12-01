@@ -1,9 +1,9 @@
-local Client = require("pereplet.providers.litres.client")
-local Credentials = require("pereplet.infra.credentials")
+local Client = require("lacet.providers.litres.client")
+local Credentials = require("lacet.infra.credentials")
 local FakeHttp = require("support.fake_http")
-local Json = require("pereplet.core.json")
-local Litres = require("pereplet.providers.litres.init")
-local Store = require("pereplet.infra.store")
+local Json = require("lacet.core.json")
+local Litres = require("lacet.providers.litres.init")
+local Store = require("lacet.infra.store")
 local codec = require("support.json")
 local contract = require("contract.provider_contract")
 local fixtures = require("support.fixtures")
@@ -396,7 +396,7 @@ describe("LitRes provider", function()
 
     it("test_no_purchase_requests", function()
         local p, http = make()
-        local Url = require("pereplet.core.url")
+        local Url = require("lacet.core.url")
         local q = Url.encode("сад")
         http.routes[API .. "/search?q=" .. q .. "&types=text_book&limit=20&offset=0&only_litres_subscription_arts=true"] =
             { 200, fixtures.read("litres/search-sub.json") }
@@ -427,8 +427,7 @@ describe("LitRes provider", function()
         end
         -- and none in the code ("purchase_only" is how a book is had, not a request)
         for _, f in ipairs({ "init", "client", "arts", "catalog" }) do
-            local src =
-                assert(io.open("pereplet.koplugin/pereplet/providers/litres/" .. f .. ".lua")):read("*a")
+            local src = assert(io.open("lacet.koplugin/lacet/providers/litres/" .. f .. ".lua")):read("*a")
             expect(src:gsub("purchase_only", ""):find("purchase", 1, true)):to_be_nil()
         end
     end)

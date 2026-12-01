@@ -1,4 +1,4 @@
-local Access = require("pereplet.ui.kit.access")
+local Access = require("lacet.ui.kit.access")
 
 local function app(downloaded)
     return {

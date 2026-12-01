@@ -1,13 +1,13 @@
 -- Run with KOReader's luajit from its directory, with the plugin on package.path:
---   cd <koreader> && ./luajit <repo>/tests/ui/aes_check.lua <repo>/pereplet.koplugin
+--   cd <koreader> && ./luajit <repo>/tests/ui/aes_check.lua <repo>/lacet.koplugin
 -- infra/aes.lua over KOReader's own libcrypto: a NIST vector, then a whole CBC message.
 local plugin = arg[1]
 package.path = plugin .. "/?.lua;common/?.lua;frontend/?.lua;" .. package.path
 package.cpath = "common/?.so;" .. package.cpath
 require("ffi/loadlib")
 
-local Aes = require("pereplet.infra.aes")
-local Cbc = require("pereplet.core.cbc")
+local Aes = require("lacet.infra.aes")
+local Cbc = require("lacet.core.cbc")
 
 local function bytes(hex)
     return (hex:gsub("%x%x", function(h)

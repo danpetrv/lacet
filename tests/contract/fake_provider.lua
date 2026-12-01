@@ -1,7 +1,7 @@
 -- A provider kept in memory: proves the contract can be met, and stands in for real ones in tests.
-local Book = require("pereplet.core.book")
-local Catalog = require("pereplet.core.catalog")
-local Err = require("pereplet.core.err")
+local Book = require("lacet.core.book")
+local Catalog = require("lacet.core.catalog")
+local Err = require("lacet.core.err")
 
 local Fake = {}
 

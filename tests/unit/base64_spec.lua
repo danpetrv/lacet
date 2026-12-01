@@ -1,4 +1,4 @@
-local Base64 = require("pereplet.core.base64")
+local Base64 = require("lacet.core.base64")
 
 -- RFC 4648, section 10.
 local VECTORS = {

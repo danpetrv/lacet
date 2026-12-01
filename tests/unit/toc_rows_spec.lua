@@ -1,4 +1,4 @@
-local TocRows = require("pereplet.core.toc_rows")
+local TocRows = require("lacet.core.toc_rows")
 
 local function toc()
     return {

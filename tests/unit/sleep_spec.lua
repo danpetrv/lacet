@@ -1,4 +1,4 @@
-local Sleep = require("pereplet.core.sleep")
+local Sleep = require("lacet.core.sleep")
 
 local function has(list, x)
     for _, v in ipairs(list) do

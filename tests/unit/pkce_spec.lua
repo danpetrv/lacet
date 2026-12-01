@@ -1,4 +1,4 @@
-local Pkce = require("pereplet.core.pkce")
+local Pkce = require("lacet.core.pkce")
 local sha256 = require("support.sha256")
 
 local function bytes(list)

@@ -1,4 +1,4 @@
-local NoOta = require("pereplet.platform.no_ota")
+local NoOta = require("lacet.platform.no_ota")
 
 describe("NoOta", function()
     it("KOReader's own updates are not offered: the device says it has none, the entry goes", function()

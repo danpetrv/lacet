@@ -1,6 +1,6 @@
-local Catalog = require("pereplet.core.catalog")
-local Book = require("pereplet.core.book")
-local Err = require("pereplet.core.err")
+local Catalog = require("lacet.core.catalog")
+local Book = require("lacet.core.book")
+local Err = require("lacet.core.err")
 
 describe("Catalog.link", function()
     it("test_link_ref: joins provider, kind and id", function()

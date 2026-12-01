@@ -1,4 +1,4 @@
-local Zip = require("pereplet.core.epub.zip")
+local Zip = require("lacet.core.epub.zip")
 local tmp = require("support.tmp")
 
 local function build(entries)

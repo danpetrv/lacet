@@ -29,7 +29,7 @@ jobs:
       - name: Shell tests under busybox, as on the Kindle
         run: |
           bb="$RUNNER_TEMP/busybox" && mkdir -p "$bb" && busybox --install -s "$bb"
-          for s in kual/pereplet/*.sh scriptlet/*.sh; do busybox sh -n "$s" || exit 1; done
+          for s in kual/lacet/*.sh scriptlet/*.sh; do busybox sh -n "$s" || exit 1; done
           for t in tests/shell/*_test.sh; do PATH="$bb:$PATH" busybox sh "$t" || exit 1; done
       - uses: oven-sh/setup-bun@v2
         with:
@@ -47,12 +47,12 @@ jobs:
           luaVersion: "5.4"
       - uses: leafo/gh-actions-luarocks@v5
       - run: luarocks install luacheck
-      - run: luacheck pereplet.koplugin tests
+      - run: luacheck lacet.koplugin tests
       - uses: JohnnyMorganz/stylua-action@v4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           version: 2.6.0
-          args: --check pereplet.koplugin tests
+          args: --check lacet.koplugin tests
 
   ui:
     runs-on: ubuntu-latest
@@ -79,9 +79,9 @@ jobs:
           echo "$KO_SHA256  koreader.tar.xz" | sha256sum -c -
           mkdir -p ko && tar -xJf koreader.tar.xz -C ko
       - name: TLS checks certificates and host names
-        run: cd ko/lib/koreader && ./luajit "$GITHUB_WORKSPACE/tests/ui/tls_check.lua" "$GITHUB_WORKSPACE/pereplet.koplugin"
+        run: cd ko/lib/koreader && ./luajit "$GITHUB_WORKSPACE/tests/ui/tls_check.lua" "$GITHUB_WORKSPACE/lacet.koplugin"
       - name: AES over KOReader's libcrypto
-        run: cd ko/lib/koreader && ./luajit "$GITHUB_WORKSPACE/tests/ui/aes_check.lua" "$GITHUB_WORKSPACE/pereplet.koplugin"
+        run: cd ko/lib/koreader && ./luajit "$GITHUB_WORKSPACE/tests/ui/aes_check.lua" "$GITHUB_WORKSPACE/lacet.koplugin"
       - name: UI scenarios
         run: sh tests/ui/run.sh "$PWD/ko/lib/koreader" "$RUNNER_TEMP/ui"
       - uses: actions/upload-artifact@v4

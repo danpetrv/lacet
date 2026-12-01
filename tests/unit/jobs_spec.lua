@@ -1,6 +1,6 @@
-local Jobs = require("pereplet.infra.jobs")
-local JobsSync = require("pereplet.infra.jobs_sync")
-local Err = require("pereplet.core.err")
+local Jobs = require("lacet.infra.jobs")
+local JobsSync = require("lacet.infra.jobs_sync")
+local Err = require("lacet.core.err")
 local Clock = require("support.clock")
 
 -- A runner whose jobs finish only when the test says so.

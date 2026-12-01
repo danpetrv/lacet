@@ -1,4 +1,4 @@
-local Style = require("pereplet.reader.style")
+local Style = require("lacet.reader.style")
 
 describe("Style", function()
     it("closest: the index of the nearest value", function()

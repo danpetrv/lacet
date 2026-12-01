@@ -1,23 +1,23 @@
 #!/bin/sh
 # KOReader puts every plugin directory on one shared package.path, so a module named
-# "api" or "settings" can load another plugin's file. Ours live under pereplet/ and are
-# required as "pereplet.<layer>.<name>"; anything else must be a KOReader module.
+# "api" or "settings" can load another plugin's file. Ours live under lacet/ and are
+# required as "lacet.<layer>.<name>"; anything else must be a KOReader module.
 set -eu
-root=${1:-pereplet.koplugin}
+root=${1:-lacet.koplugin}
 status=0
 
-# Lua files outside pereplet/ other than the two KOReader looks for.
+# Lua files outside lacet/ other than the two KOReader looks for.
 for f in $(find "$root" -name '*.lua'); do
     rel=${f#"$root"/}
     case "$rel" in
-        _meta.lua | main.lua | pereplet/*) ;;
+        _meta.lua | main.lua | lacet/*) ;;
         launcher/*) ;;
-        *) echo "outside pereplet/: $rel"; status=1 ;;
+        *) echo "outside lacet/: $rel"; status=1 ;;
     esac
 done
 
 # Every require of a name that is neither ours nor a known KOReader module.
-allowed='^(pereplet\.|ui/|apps/|frontend/|device$|datastorage$|luasettings$|docsettings$|ffi/|socket|ssl|ltn12$|mime$|rapidjson$|logger$|gettext$|util$|socketutil$|dispatcher$|libs/|lua-ljsqlite3/|document/|optmath$|sort$|persist$|pluginshare$|readhistory$|version$|ffi$|bit$|jit$|string\.buffer$)'
+allowed='^(lacet\.|ui/|apps/|frontend/|device$|datastorage$|luasettings$|docsettings$|ffi/|socket|ssl|ltn12$|mime$|rapidjson$|logger$|gettext$|util$|socketutil$|dispatcher$|libs/|lua-ljsqlite3/|document/|optmath$|sort$|persist$|pluginshare$|readhistory$|version$|ffi$|bit$|jit$|string\.buffer$)'
 names=$(grep -rhoE 'require[ (]*"[^"]+"' "$root" --include='*.lua' | sed -E 's/.*"([^"]+)"/\1/' | sort -u)
 for n in $names; do
     if ! printf '%s\n' "$n" | grep -Eq "$allowed"; then

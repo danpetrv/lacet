@@ -1,4 +1,4 @@
-local App = require("pereplet.app.app")
+local App = require("lacet.app.app")
 local Clock = require("support.clock")
 
 local function make()

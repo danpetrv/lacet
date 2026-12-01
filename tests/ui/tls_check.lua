@@ -1,5 +1,5 @@
 -- Run with KOReader's luajit from its directory, with the plugin on package.path:
---   cd <koreader> && ./luajit <repo>/tests/ui/tls_check.lua <repo>/pereplet.koplugin
+--   cd <koreader> && ./luajit <repo>/tests/ui/tls_check.lua <repo>/lacet.koplugin
 -- Needs the internet. A good host must answer; broken certificates must be refused.
 local plugin = arg[1]
 package.path = plugin .. "/?.lua;common/?.lua;frontend/?.lua;" .. package.path
@@ -13,13 +13,13 @@ package.loaded["socketutil"] = {
     reset_timeout = function() end,
 }
 
-local HttpKo = require("pereplet.infra.http_ko")
+local HttpKo = require("lacet.infra.http_ko")
 
 local function get_once(url)
     return HttpKo.transport({
         method = "GET",
         url = url,
-        headers = { ["user-agent"] = "Pereplet-tls-check" },
+        headers = { ["user-agent"] = "Lacet-tls-check" },
         max_bytes = 1024 * 1024,
         timeout = { block = 15, total = 30 },
     })

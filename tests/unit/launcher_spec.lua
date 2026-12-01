@@ -1,4 +1,4 @@
-local Launcher = require("pereplet.platform.launcher")
+local Launcher = require("lacet.platform.launcher")
 local tmp = require("support.tmp")
 
 local function setup()
@@ -35,17 +35,17 @@ describe("Launcher.install", function()
 
     it("a file can come from another one the plugin carries (the shortcut chosen)", function()
         local from, to = setup()
-        tmp.write(from .. "/pereplet-books.sh", "books")
-        tmp.write(to .. "/pereplet.sh", "lacet")
+        tmp.write(from .. "/lacet-books.sh", "books")
+        tmp.write(to .. "/lacet.sh", "lacet")
         local copied = assert(Launcher.install({
             from = from,
             to = to,
-            files = { "pereplet.sh" },
-            sources = { ["pereplet.sh"] = "pereplet-books.sh" },
+            files = { "lacet.sh" },
+            sources = { ["lacet.sh"] = "lacet-books.sh" },
             fs = tmp.fs(),
         }))
-        expect(copied):to_equal({ "pereplet.sh" })
-        expect(tmp.read(to .. "/pereplet.sh")):to_be("books")
+        expect(copied):to_equal({ "lacet.sh" })
+        expect(tmp.read(to .. "/lacet.sh")):to_be("books")
     end)
 
     it("does nothing when all is current", function()
@@ -85,7 +85,7 @@ describe("Launcher.install", function()
 end)
 
 describe("Launcher.attach", function()
-    local Events = require("pereplet.core.events")
+    local Events = require("lacet.core.events")
 
     it("waits until the version proves it works before touching the start-up files", function()
         local from, to = setup()
@@ -122,14 +122,14 @@ end)
 describe("Launcher.install only_existing", function()
     it("refreshes a file that is there and never creates one the user removed", function()
         local from, to = setup()
-        tmp.write(from .. "/pereplet.sh", "new shortcut")
-        local opts = { from = from, to = to, files = { "pereplet.sh" }, fs = tmp.fs(), only_existing = true }
+        tmp.write(from .. "/lacet.sh", "new shortcut")
+        local opts = { from = from, to = to, files = { "lacet.sh" }, fs = tmp.fs(), only_existing = true }
         local first = Launcher.install(opts)
         expect(first):to_equal({})
-        expect(tmp.read(to .. "/pereplet.sh")):to_be_nil()
-        tmp.write(to .. "/pereplet.sh", "old shortcut")
+        expect(tmp.read(to .. "/lacet.sh")):to_be_nil()
+        tmp.write(to .. "/lacet.sh", "old shortcut")
         local second = Launcher.install(opts)
-        expect(second):to_equal({ "pereplet.sh" })
-        expect(tmp.read(to .. "/pereplet.sh")):to_be("new shortcut")
+        expect(second):to_equal({ "lacet.sh" })
+        expect(tmp.read(to .. "/lacet.sh")):to_be("new shortcut")
     end)
 end)

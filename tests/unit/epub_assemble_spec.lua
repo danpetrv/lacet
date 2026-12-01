@@ -1,4 +1,4 @@
-local Assemble = require("pereplet.core.epub.assemble")
+local Assemble = require("lacet.core.epub.assemble")
 
 -- book.json of the test book (as app/books.lua writes it).
 local function book()

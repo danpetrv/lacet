@@ -1,6 +1,6 @@
-local Store = require("pereplet.infra.store")
-local Json = require("pereplet.core.json")
-local Err = require("pereplet.core.err")
+local Store = require("lacet.infra.store")
+local Json = require("lacet.core.json")
+local Err = require("lacet.core.err")
 local tmp = require("support.tmp")
 local codec = require("support.json")
 

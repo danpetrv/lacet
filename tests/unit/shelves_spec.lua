@@ -1,4 +1,4 @@
-local Shelves = require("pereplet.core.shelves")
+local Shelves = require("lacet.core.shelves")
 
 local function b(id, state, read_at)
     return { ref = "p:" .. id, id = id, title = "T" .. id, shelf_state = state, read_at = read_at }

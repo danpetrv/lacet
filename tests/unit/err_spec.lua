@@ -1,4 +1,4 @@
-local Err = require("pereplet.core.err")
+local Err = require("lacet.core.err")
 
 describe("Err", function()
     it("carries a kind and a detail", function()

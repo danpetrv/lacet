@@ -1,16 +1,16 @@
-local Yandex = require("pereplet.providers.yandex.init")
-local Client = require("pereplet.providers.yandex.client")
-local Parts = require("pereplet.providers.yandex.parts")
-local Credentials = require("pereplet.infra.credentials")
-local Store = require("pereplet.infra.store")
-local Json = require("pereplet.core.json")
+local Yandex = require("lacet.providers.yandex.init")
+local Client = require("lacet.providers.yandex.client")
+local Parts = require("lacet.providers.yandex.parts")
+local Credentials = require("lacet.infra.credentials")
+local Store = require("lacet.infra.store")
+local Json = require("lacet.core.json")
 local FakeHttp = require("support.fake_http")
 local fixtures = require("support.fixtures")
 local contract = require("contract.provider_contract")
 local tmp = require("support.tmp")
 local codec = require("support.json")
-local Cfi = require("pereplet.core.epub.cfi")
-local Graphql = require("pereplet.providers.yandex.graphql")
+local Cfi = require("lacet.core.epub.cfi")
+local Graphql = require("lacet.providers.yandex.graphql")
 
 local API = "https://api.bookmate.yandex.net/api/v5"
 local TOKEN = "https://oauth.yandex.ru/token"
@@ -74,7 +74,7 @@ local function make(opts)
         ["POST " .. TOKEN] = { 200, fixtures.read("yandex/token.json") },
     })
     yandex_positions(http, opts.cards or { ["card-01"] = card("card-01", "book-01") })
-    local oauth = require("pereplet.providers.yandex.oauth").new({
+    local oauth = require("lacet.providers.yandex.oauth").new({
         http = http,
         json = Json.new(codec),
         client_id = "cid",

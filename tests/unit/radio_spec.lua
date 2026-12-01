@@ -1,4 +1,4 @@
-local Radio = require("pereplet.platform.radio")
+local Radio = require("lacet.platform.radio")
 
 -- liblipclua as far as the radios go: one shared set of properties.
 local function lipc(props)

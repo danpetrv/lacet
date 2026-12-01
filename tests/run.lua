@@ -1,6 +1,6 @@
 -- Runs the specs: luajit tests/run.lua [filter]
 -- The filter matches file names first, then full test names.
-package.path = "pereplet.koplugin/?.lua;tests/?.lua;" .. package.path
+package.path = "lacet.koplugin/?.lua;tests/?.lua;" .. package.path
 
 local Runner = require("run_lib")
 local filter = arg[1]

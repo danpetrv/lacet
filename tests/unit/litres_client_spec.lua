@@ -1,8 +1,8 @@
-local Client = require("pereplet.providers.litres.client")
-local Credentials = require("pereplet.infra.credentials")
+local Client = require("lacet.providers.litres.client")
+local Credentials = require("lacet.infra.credentials")
 local FakeHttp = require("support.fake_http")
-local Json = require("pereplet.core.json")
-local Store = require("pereplet.infra.store")
+local Json = require("lacet.core.json")
+local Store = require("lacet.infra.store")
 local codec = require("support.json")
 local tmp = require("support.tmp")
 

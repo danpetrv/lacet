@@ -1,4 +1,4 @@
-local Cfi = require("pereplet.core.epub.cfi")
+local Cfi = require("lacet.core.epub.cfi")
 
 describe("Cfi", function()
     it("the spine step: /6/N! is the itemref N/2 - 1, counted from zero", function()

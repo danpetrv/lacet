@@ -1,4 +1,4 @@
-local Memory = require("pereplet.infra.memory")
+local Memory = require("lacet.infra.memory")
 
 local function reader(text)
     return function()

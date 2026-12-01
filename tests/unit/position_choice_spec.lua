@@ -1,5 +1,5 @@
-local Choice = require("pereplet.core.position_choice")
-local Position = require("pereplet.core.position")
+local Choice = require("lacet.core.position_choice")
+local Position = require("lacet.core.position")
 
 local A = "/6/12!/2/4/2/1:0"
 local B = "/6/12!/2/4/20/1:40"

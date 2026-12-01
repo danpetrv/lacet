@@ -1,4 +1,4 @@
-local Pages = require("pereplet.core.pages")
+local Pages = require("lacet.core.pages")
 
 describe("Pages", function()
     it("rows go onto pages of the given height, in order", function()

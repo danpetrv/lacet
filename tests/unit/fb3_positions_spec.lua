@@ -1,6 +1,6 @@
-local Fb3Positions = require("pereplet.app.fb3_positions")
-local Path = require("pereplet.core.fb3.path")
-local Positions = require("pereplet.app.positions")
+local Fb3Positions = require("lacet.app.fb3_positions")
+local Path = require("lacet.core.fb3.path")
+local Positions = require("lacet.app.positions")
 local fixtures = require("support.fixtures")
 
 local CH5 = "/FictionBook/body[1]/section[4]/section[2]/"
