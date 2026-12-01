@@ -187,18 +187,20 @@ end
 function View:texts(long)
     local doc = self.ui.document
     local info = { ratio = self:place() }
+    local page, pages = doc:getCurrentPage(), doc:getPageCount()
     if not self:has_stubs() then
-        info.page = doc:getCurrentPage()
-        info.pages = doc:getPageCount()
-        if self:format() == "chapter" then
-            info.chapter_left = self.ui.toc:getChapterPagesLeft(info.page) or (info.pages - info.page)
-        end
+        info.page, info.pages = page, pages
+    end
+    if self:format() == "chapter" then
+        -- The pages of the chapter one is in are real, stubs or not.
+        info.chapter_left = self.ui.toc:getChapterPagesLeft(page)
+            or (not self:has_stubs() and (pages - page) or nil)
     end
     return Progress.text(self:format(), info, long)
 end
 
 function View:next_format()
-    G_reader_settings:saveSetting(FORMAT_KEY, Progress.next(self:format()))
+    G_reader_settings:saveSetting(FORMAT_KEY, Progress.next(self:format(), not self:has_stubs()))
     self.ui.view.footer:onUpdateFooter(true)
 end
 
