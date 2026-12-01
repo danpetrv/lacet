@@ -3657,6 +3657,21 @@ scenarios[#scenarios + 1] = {
     end,
 }
 
+-- A book opens: the app window is closed (KOReader frees what it showed: a TextBoxWidget its
+-- picture); the book closed, the same window is shown again and must paint (CI 2026-12-01).
+quick("window_shown_again_after_a_book", function()
+    local Card = require("pereplet.ui.screens.card")
+    app().shell:show("search")
+    app().shell:push(Card.screen(library_book("book-02")))
+    UIManager:forceRePaint()
+    UIManager:close(app().shell)
+    UIManager:forceRePaint()
+    UIManager:show(app().shell)
+    UIManager:forceRePaint()
+    check(UIManager:isWidgetShown(app().shell), "the window is not back")
+    app().shell:pop()
+end)
+
 -- Searching, the lists, the showcases and the cards write nothing to the accounts.
 scenarios[#scenarios + 1] = {
     name = "catalog_reads_only",

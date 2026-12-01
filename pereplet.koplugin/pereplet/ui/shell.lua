@@ -138,6 +138,12 @@ function Shell:build()
     })
 end
 
+-- Shown (again): when a book opens the window is closed, and KOReader frees what it showed (a
+-- TextBoxWidget its picture); the same window shown again must not paint what was freed.
+function Shell:onShow()
+    self:build()
+end
+
 -- A tap on a tab: that tab, from its first screen.
 function Shell:show(id)
     if not self.screens[id] then
