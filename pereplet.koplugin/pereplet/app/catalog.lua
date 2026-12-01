@@ -25,6 +25,7 @@ function Catalog.new(deps)
         generation = 0,
         last_query = nil,
         views = {}, -- provider id -> the showcase shown: { res, info, busy, at, stale }
+        jobs_of_search = {},
     }, Catalog)
     local events = self.app.events
     -- The network is back: a showcase that failed is loaded again when next shown.
@@ -49,7 +50,7 @@ function Catalog.new(deps)
 end
 
 function Catalog:run(name, fn, done)
-    self.app.jobs:submit({
+    return self.app.jobs:submit({
         name = name,
         timeout = TIMEOUT,
         fn = fn,
@@ -59,34 +60,56 @@ end
 
 -- One job per signed-in service. A search started later wins: what an older one brings is
 -- dropped.
+function Catalog:search_one(p)
+    local generation, query = self.generation, self.last_query
+    self.found[p.id] = { busy = true }
+    self.jobs_of_search[#self.jobs_of_search + 1] = self:run("catalog.search." .. p.id, function()
+        return p.search(query)
+    end, function(res, err)
+        if generation ~= self.generation then
+            return
+        end
+        if res then
+            self.found[p.id] = {
+                busy = false,
+                items = res.items or {},
+                total = res.total,
+                others = res.others,
+                next = res.next,
+            }
+        else
+            self.found[p.id] = { busy = false, err = err }
+        end
+        self.app.events:emit("search_changed", p.id)
+    end)
+end
+
 function Catalog:search(query)
+    -- What the search before still has to do is no longer wanted: its jobs go, and what they
+    -- bring late is dropped.
+    for _, id in ipairs(self.jobs_of_search or {}) do
+        self.app.jobs:cancel(id)
+    end
+    self.jobs_of_search = {}
     self.generation = self.generation + 1
-    local generation = self.generation
     self.last_query = query
     self.found = {}
     for _, p in ipairs(self.app.providers:connected()) do
-        self.found[p.id] = { busy = true }
-        self:run("catalog.search." .. p.id, function()
-            return p.search(query)
-        end, function(res, err)
-            if generation ~= self.generation then
-                return
-            end
-            if res then
-                self.found[p.id] = {
-                    busy = false,
-                    items = res.items or {},
-                    total = res.total,
-                    others = res.others,
-                    next = res.next,
-                }
-            else
-                self.found[p.id] = { busy = false, err = err }
-            end
-            self.app.events:emit("search_changed", p.id)
-        end)
+        self:search_one(p)
     end
     self.app.events:emit("search_changed")
+end
+
+-- A service signed in since the last search is searched too (the screen asks when it is built).
+function Catalog:catch_up()
+    if not self.last_query then
+        return
+    end
+    for _, p in ipairs(self.app.providers:connected()) do
+        if not self.found[p.id] then
+            self:search_one(p)
+        end
+    end
 end
 
 -- { [provider_id] = { busy, items, total, others, next, err } } of the last search.

@@ -3703,13 +3703,30 @@ scenarios[#scenarios + 1] = {
                     Showcase.actions.choose(ctx(), "yandex")
                 end
             ),
-            after(function()
-                local st = app().catalog.views.yandex
-                return st and st.info and not st.info.cached and not st.busy
-            end, 30, "no Yandex showcase", function() end),
+            after(
+                function()
+                    local st = app().catalog.views.yandex
+                    return st
+                        and st.info
+                        and not st.info.cached
+                        and not st.busy
+                        and not app().shell.refresh_pending
+                end,
+                30,
+                "no Yandex showcase",
+                function()
+                    UIManager:forceRePaint()
+                    tap_text("Новое в подписке ›")
+                end
+            ),
+            -- a section's list read to its end: its next items come from Yandex by a read
+            after(list_loaded, 30, "the section's list never loaded", function()
+                check(#app().shell:top().items == 7, "items " .. #app().shell:top().items)
+                app().shell:pop()
+            end),
             search_for("сад", function(d)
                 tap_text("Автор · 14 произведений")
-                after(list_loaded, 30, "no series", function()
+                after(list_loaded, 30, "no author's list", function()
                     app().shell:pop()
                     tap_text("Вишнёвый сад и другие пьесы")
                 end)(function(ok, err)

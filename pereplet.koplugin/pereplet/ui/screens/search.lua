@@ -227,6 +227,7 @@ function Search.build(ctx, width, height)
         return body
     end
 
+    app.catalog:catch_up() -- a service signed in since the search
     local results = app.catalog:results()
     local want = {}
     local row_h = Base.px(90)
