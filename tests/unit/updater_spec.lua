@@ -40,11 +40,13 @@ local function setup(opts)
     local clock = Clock.new()
     local dir = tmp.dir()
     local served = {
-        [URL .. "/manifest.json"] = {
+        [URL .. "/lacet-manifest.json"] = {
             200,
             {},
             type(opts.manifest) == "string" and opts.manifest or json.encode(opts.manifest or manifest()),
         },
+        -- The stub for copies before 0.9.0: never this updater's business.
+        [URL .. "/manifest.json"] = { 200, {}, json.encode(manifest({ version = "9.9.9" })) },
         [URL .. "/lacet-update.tar"] = { 200, {}, opts.archive or "ARCHIVE" },
         ["https://github.com/me/lacet/releases/download/v0.2.0/lacet-update.tar"] = {
             200,
@@ -153,6 +155,24 @@ describe("Updater check and download", function()
         clock:advance(1)
         expect(got.err):to_be_nil()
         expect(got.m.version):to_be("0.2.0")
+    end)
+
+    it("asks for lacet-manifest.json, never manifest.json", function()
+        local u, clock = setup()
+        local asked = {}
+        local request = u.http.request
+        u.http.request = function(self, req)
+            asked[#asked + 1] = req.url
+            return request(self, req)
+        end
+        local got
+        u:check(function(m)
+            got = m
+        end)
+        clock:advance(1)
+        expect(#asked):to_be(1)
+        expect(asked[1]):to_be(URL .. "/lacet-manifest.json")
+        expect(got.version):to_be("0.2.0")
     end)
 
     it("download stages the new version and marks it ready", function()

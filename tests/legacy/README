@@ -1,0 +1,7 @@
+Code of old releases, kept verbatim, to test what those releases do with what we publish now.
+
+0.8.5/  the updater of v0.8.5 (with the two modules it needs), taken with
+        git show v0.8.5:<plugin>/<namespace>/<path>. It reads manifest.json of the latest
+        release; tests/shell/legacy_stub_test.sh checks it is told to reinstall, not to download.
+
+Not formatted or linted as our code: these files must stay as they were released.

@@ -2,13 +2,16 @@
 -- a new version (in a background job); apply-update.sh puts it in place on the next start,
 -- and this module confirms it once the new version has shown it works.
 --
--- A release carries manifest.json { version, koreader, sha256, files } and the plugin as
--- lacet-update.tar ("archive" in the manifest: its address in that very release).
+-- A release carries lacet-manifest.json { version, koreader, sha256, files } and the plugin as
+-- lacet-update.tar ("archive" in the manifest: its address in that very release). Its
+-- manifest.json is a stub for copies before 0.9.0, which read that name: not for this module.
 local Err = require("lacet.core.err")
 local Version = require("lacet.core.version")
 
 local Updater = {}
 Updater.__index = Updater
+
+Updater.MANIFEST = "lacet-manifest.json"
 
 local MAX_ARCHIVE = 20 * 1024 * 1024
 
@@ -141,7 +144,7 @@ function Updater:state()
 end
 
 function Updater:check(cb)
-    local http, json, url = self.http, self.json, self.releases_url .. "/manifest.json"
+    local http, json, url = self.http, self.json, self.releases_url .. "/" .. Updater.MANIFEST
     self.jobs:submit({
         name = "update-check",
         timeout = 60,

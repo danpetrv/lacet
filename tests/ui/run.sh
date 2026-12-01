@@ -29,8 +29,8 @@ tar -cf "$MOCK/releases/lacet-update.tar" -C "$MOCK/release-src" .
 cp "$MOCK/releases/lacet-update.tar" "$MOCK/releases-bad/"
 DIGEST=$(sha256sum "$MOCK/releases/lacet-update.tar" | cut -d' ' -f1)
 FILES=$(cd "$MOCK/release-src" && find . -type f | sed 's|^\./||' | sort | sed 's/.*/"&"/' | paste -sd, -)
-printf '{"version":"0.2.0","koreader":"%s","sha256":"%s","files":[%s]}\n' $KOREADER_VERSION "$DIGEST" "$FILES" > "$MOCK/releases/manifest.json"
-printf '{"version":"0.2.0","koreader":"%s","sha256":"%s","files":[%s]}\n' $KOREADER_VERSION "$(printf '%064d' 0)" "$FILES" > "$MOCK/releases-bad/manifest.json"
+printf '{"version":"0.2.0","koreader":"%s","sha256":"%s","files":[%s]}\n' $KOREADER_VERSION "$DIGEST" "$FILES" > "$MOCK/releases/lacet-manifest.json"
+printf '{"version":"0.2.0","koreader":"%s","sha256":"%s","files":[%s]}\n' $KOREADER_VERSION "$(printf '%064d' 0)" "$FILES" > "$MOCK/releases-bad/lacet-manifest.json"
 PORT=18766
 MOCK_DIR="$MOCK" bun "$REPO/tests/mock/server.ts" $PORT > "$OUT/mock.log" 2>&1 &
 SERVER=$!

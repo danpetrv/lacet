@@ -3,7 +3,8 @@
 # Usage: scripts/package.sh VERSION KOREADER_ZIP KOREADER_VERSION RELEASES_URL OUT_DIR
 #   OUT_DIR/lacet-kindlehf.zip   full install: extensions/lacet (with KOReader), documents/
 #   OUT_DIR/lacet-update.tar     the plugin alone, for updates over the air
-#   OUT_DIR/manifest.json           { version, koreader, sha256, files } of the update archive
+#   OUT_DIR/lacet-manifest.json  { version, koreader, sha256, files, archive } of the update archive
+#   OUT_DIR/manifest.json        a stub for copies before 0.9.0: they must be reinstalled
 # Environment: YANDEX_CLIENT_ID — the app's OAuth client at Yandex (a CI secret, not in git).
 #   Without it the build stops, unless LACET_ALLOW_NO_CLIENT_ID=1 (tests, pull requests).
 set -eu
@@ -61,7 +62,14 @@ case "$RELEASES" in
     *) ARCHIVE="$RELEASES/lacet-update.tar" ;;
 esac
 jq -n --arg v "$VERSION" --arg k "$KO_VERSION" --arg s "$DIGEST" --argjson f "$FILES" --arg a "$ARCHIVE" \
-    '{version: $v, koreader: $k, sha256: $s, files: $f, archive: $a}' > "$OUT/manifest.json"
+    '{version: $v, koreader: $k, sha256: $s, files: $f, archive: $a}' > "$OUT/lacet-manifest.json"
+
+# Copies before 0.9.0 live in other folders and read manifest.json; this version cannot go
+# there by an update. A KOReader that is not theirs makes them say «установите вручную»; no
+# digest and no archive make sure nothing would ever be installed even so.
+STUB_ARCHIVE="${ARCHIVE%/*}/reinstall-required"
+jq -n --arg v "$VERSION" --arg s "$(printf '%064d' 0)" --arg a "$STUB_ARCHIVE" \
+    '{version: $v, koreader: "reinstall", sha256: $s, files: ["main.lua"], archive: $a}' > "$OUT/manifest.json"
 
 if command -v zip > /dev/null; then
     (cd "$PKG" && zip -qr "$OUT/lacet-kindlehf.zip" extensions documents)
