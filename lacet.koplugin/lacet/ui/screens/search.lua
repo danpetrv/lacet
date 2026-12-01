@@ -69,15 +69,6 @@ function Search.actions.ask(ctx)
     return Search.box
 end
 
--- The «Поиск» tab chosen: the line is open at once (after the screen is painted).
-function Search.on_select(ctx)
-    UIManager:nextTick(function()
-        if ctx.shell.current == "search" and #ctx.app.providers:connected() > 0 then
-            Search.actions.ask(ctx)
-        end
-    end)
-end
-
 -- Another tab or screen: the line and its keyboard go.
 function Search.on_leave()
     Search.open_after_paint = nil

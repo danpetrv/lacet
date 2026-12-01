@@ -3290,40 +3290,47 @@ local function globe(keyboard)
     return found
 end
 
--- The «Поиск» tab, as a tap chooses it: the line open at once, with the keyboard, Russian; the
--- globe goes to English and back (as in the old app).
+-- The «Поиск» tab, as a tap chooses it: no keyboard by itself; a tap on the line opens it,
+-- Russian; the globe goes to English and back (as in the old app).
 scenarios[#scenarios + 1] = {
-    name = "search_tab_opens_keyboard",
+    name = "search_tab_no_keyboard_until_tap",
     run = function(done)
         G_reader_settings:delSetting("keyboard_layouts")
         G_reader_settings:saveSetting("keyboard_layout", "en")
         app().shell:show("library")
         app().shell:select("search")
-        after(
-            function()
-                return Search.box and Search.box.input.keyboard and Search.box.input.keyboard:isVisible()
-            end,
-            10,
-            "no keyboard on choosing «Поиск»",
-            function()
-                UIManager:forceRePaint()
-                shot("search-keyboard")
-                check(G_reader_settings:readSetting("keyboard_layout") == "ru", "not Russian")
-                check(key(Search.box.input.keyboard, "й"), "the keys on the screen are not Russian")
-                local layouts = G_reader_settings:readSetting("keyboard_layouts")
-                check(layouts and table.concat(layouts, ",") == "ru,en", "layouts")
-                globe(Search.box.input.keyboard).callback()
-                check(G_reader_settings:readSetting("keyboard_layout") == "en", "the globe: not English")
-                globe(Search.box.input.keyboard).callback()
-                check(
-                    G_reader_settings:readSetting("keyboard_layout") == "ru",
-                    "the globe: not back to Russian"
-                )
-                -- the line stands where the screen draws it
-                local line, box = Search.line.dimen, Search.box.dimen
-                check(line.x == box.x and line.y == box.y, "the line moved")
-            end
-        )(done)
+        UIManager:forceRePaint()
+        steps({
+            later(2, function()
+                check(not Search.box, "the keyboard opened by itself")
+                Search.actions.ask(ctx())
+            end),
+            after(
+                function()
+                    return Search.box and Search.box.input.keyboard and Search.box.input.keyboard:isVisible()
+                end,
+                10,
+                "no keyboard on a tap on the line",
+                function()
+                    UIManager:forceRePaint()
+                    shot("search-keyboard")
+                    check(G_reader_settings:readSetting("keyboard_layout") == "ru", "not Russian")
+                    check(key(Search.box.input.keyboard, "й"), "the keys on the screen are not Russian")
+                    local layouts = G_reader_settings:readSetting("keyboard_layouts")
+                    check(layouts and table.concat(layouts, ",") == "ru,en", "layouts")
+                    globe(Search.box.input.keyboard).callback()
+                    check(G_reader_settings:readSetting("keyboard_layout") == "en", "the globe: not English")
+                    globe(Search.box.input.keyboard).callback()
+                    check(
+                        G_reader_settings:readSetting("keyboard_layout") == "ru",
+                        "the globe: not back to Russian"
+                    )
+                    -- the line stands where the screen draws it
+                    local line, box = Search.line.dimen, Search.box.dimen
+                    check(line.x == box.x and line.y == box.y, "the line moved")
+                end
+            ),
+        })(done)
     end,
 }
 
