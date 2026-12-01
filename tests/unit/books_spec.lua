@@ -660,3 +660,107 @@ describe("Books of one file", function()
         expect(timeout >= 330):to_be(true)
     end)
 end)
+
+-- Opening a book whole: the waiting screen's side (ui/screens/reading.lua).
+local function whole(books, clock, book, opts)
+    opts = opts or {}
+    local got = { progress = {}, partials = 0, seq = {} }
+    local handle
+    handle = books:open_whole(book or BOOK, {
+        progress = function(d, t)
+            got.progress[#got.progress + 1] = d .. "/" .. t
+        end,
+        partial = function(f)
+            got.partials = got.partials + 1
+            got.partial = f
+            got.seq[#got.seq + 1] = "partial"
+            if opts.stop_at_partial then
+                handle.stop()
+            end
+        end,
+        done = function(f)
+            got.file = f
+            got.stubs_at_done = books:stubs((book or BOOK).ref)
+            got.seq[#got.seq + 1] = "done"
+        end,
+        failed = function(e, f)
+            got.err, got.failed_partial = e, f
+            got.seq[#got.seq + 1] = "failed"
+        end,
+    })
+    clock:advance(opts.seconds or 3)
+    return got, handle
+end
+
+describe("Books open whole", function()
+    it("whole_book_done_without_jobs", function()
+        local p = service()
+        local books, clock, app = make(p)
+        whole(books, clock)
+        local submitted = 0
+        local submit = app.jobs.submit
+        app.jobs.submit = function(...)
+            submitted = submitted + 1
+            return submit(...)
+        end
+        local got = whole(books, clock)
+        expect(got.file):to_be(books:file(BOOK.ref))
+        expect(got.partials):to_be(0)
+        expect(submitted):to_be(0)
+    end)
+
+    it("waits_for_the_whole_book", function()
+        local p = service()
+        local books, clock = make(p)
+        local got = whole(books, clock)
+        expect(got.err):to_be_nil()
+        expect(got.seq):to_equal({ "partial", "done" })
+        expect(got.file):to_be(books:file(BOOK.ref))
+        expect(got.stubs_at_done):to_equal({})
+        expect(books:whole(BOOK.ref)):to_be(true)
+        local done, total = books:progress(BOOK.ref)
+        expect(done):to_be(total)
+        expect(got.progress[#got.progress]):to_be(total .. "/" .. total)
+        expect(#got.progress >= 2):to_be(true)
+        local z = unzip(got.file)
+        expect(z["OEBPS/Text/ch5.xhtml"]:find("Последняя строка книги", 1, true) ~= nil):to_be(
+            true
+        )
+    end)
+
+    it("stop_keeps_downloading", function()
+        local books, clock = make(service())
+        local got = whole(books, clock, nil, { stop_at_partial = true })
+        expect(got.seq):to_equal({ "partial" })
+        expect(books:whole(BOOK.ref)):to_be(true)
+    end)
+
+    it("failure_after_partial", function()
+        local opts = { fail = { ["OEBPS/Text/ch4.xhtml"] = Err.new("network", "offline") } }
+        local books, clock = make(service(opts))
+        local got = whole(books, clock)
+        expect(got.seq):to_equal({ "partial", "failed" })
+        expect(got.err.kind):to_be("network")
+        expect(got.failed_partial):to_be(books:file(BOOK.ref))
+        expect(books:whole(BOOK.ref)):to_be(false)
+        opts.fail = nil
+        local again = whole(books, clock)
+        expect(again.seq[#again.seq]):to_be("done")
+        expect(again.stubs_at_done):to_equal({})
+    end)
+
+    it("failure_before_anything", function()
+        local books, clock = make(service({ describe = Err.new("denied", "no") }))
+        local got = whole(books, clock)
+        expect(got.seq):to_equal({ "failed" })
+        expect(got.err.kind):to_be("denied")
+        expect(got.failed_partial):to_be_nil()
+    end)
+
+    it("file_book", function()
+        local books, clock, _, _, fs = make_file(file_service())
+        local got = whole(books, clock, file_book())
+        expect(got.seq):to_equal({ "done" })
+        expect(fs:read(got.file)):to_be("FB3:90011")
+    end)
+end)

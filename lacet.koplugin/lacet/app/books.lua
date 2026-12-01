@@ -19,7 +19,8 @@
 -- A new edition is fetched on opening, with network; the old file stays until the new one is in.
 --
 -- Each file has one writer, so the app and its jobs never write the same file at once.
--- Events: book_parts(ref) (a file arrived), book_whole(ref).
+-- Events: book_parts(ref) (a file arrived), book_whole(ref), book_rest_ended(ref, complete, err)
+-- (the rest job is over, whatever came of it: after its build, if there was one).
 local Assemble = require("lacet.core.epub.assemble")
 local Book = require("lacet.core.book")
 local Archive = require("lacet.infra.archive")
@@ -637,10 +638,13 @@ function Books:rest(ref)
         on_progress = function()
             self.app.events:emit("book_parts", ref)
         end,
-        on_done = function(res)
+        on_done = function(res, err)
             st.rest = false
+            local function ended()
+                self.app.events:emit("book_rest_ended", ref, res ~= nil and res.complete == true, err)
+            end
             if not res or (res.fetched == 0 and not res.complete) then
-                return
+                return ended()
             end
             -- The newer build comes from the app's one queue of builds, never from two jobs.
             self:rebuild(ref, function()
@@ -648,9 +652,95 @@ function Books:rest(ref)
                 if res.complete then
                     self.app.events:emit("book_whole", ref)
                 end
+                ended()
             end)
         end,
     })
+end
+
+-- Parts of a book in parts that are here (or that the service has not got: a picture), and
+-- how many it has; nil without its book.json. What the waiting screen counts.
+function Books:progress(ref)
+    local base = self:base(ref)
+    local meta = self:read_json(base .. "/book.json")
+    if type(meta) ~= "table" or meta.format ~= FORMAT then
+        return nil
+    end
+    local missing = self:read_json(base .. "/missing.json") or {}
+    local done = 0
+    for _, path in ipairs(meta.files) do
+        if self:has(base, path) or (missing[path] and not meta.docs[path]) then
+            done = done + 1
+        end
+    end
+    return done, #meta.files
+end
+
+-- Opens a book whole: what the waiting screen waits for. l.progress(done, total) as parts
+-- come, l.partial(file) once the first chapters are built (with stubs: what «Читать сейчас»
+-- opens), l.done(file) once the book is here whole and book.epub has no stubs, l.failed(err,
+-- file | nil). A book that is here whole, or one file (LitRes), goes straight to done or failed.
+-- handle.stop(): no more calls; whatever is downloading goes on.
+function Books:open_whole(book, l)
+    local ref, events = book.ref, self.app.events
+    local live, tokens, partial = true, {}, nil
+    local function finish()
+        live = false
+        for _, t in ipairs(tokens) do
+            events:off(t)
+        end
+        tokens = {}
+    end
+    local function progress()
+        local done, total = self:progress(ref)
+        if live and done and l.progress then
+            l.progress(done, total)
+        end
+    end
+    local function fail(err)
+        finish()
+        l.failed(err or Err.new("network", "the book did not come whole"), partial)
+    end
+    self:open(book, function(file, err)
+        if not live then
+            return
+        end
+        if not file then
+            return fail(err)
+        end
+        if next(self:stubs(ref)) == nil then
+            finish()
+            return l.done(file)
+        end
+        partial = file
+        if l.partial then
+            l.partial(file)
+        end
+        if not live then
+            return
+        end
+        progress()
+        tokens[#tokens + 1] = events:on("book_parts", function(r)
+            if r == ref then
+                progress()
+            end
+        end)
+        tokens[#tokens + 1] = events:on("book_rest_ended", function(r, complete, rerr)
+            if r ~= ref or not live then
+                return
+            end
+            if complete then
+                self:swap(ref)
+                if next(self:stubs(ref)) == nil and self.fs:exists(self:file(ref)) then
+                    finish()
+                    return l.done(self:file(ref))
+                end
+            end
+            fail(rerr)
+        end)
+        self:rest(ref)
+    end)
+    return { stop = finish }
 end
 
 -- A newer build (book.epub.next) from what is here, without network; cb(stubs of it).
