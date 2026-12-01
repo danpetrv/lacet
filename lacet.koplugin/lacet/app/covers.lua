@@ -1,24 +1,44 @@
 -- Book covers on disk: covers/<provider>/<id>.jpg|.png. Screens ask for the file and show a
 -- plain stand-in until "cover_ready"(ref) comes. Downloads are jobs, two at a time; whatever is
--- not a JPEG or PNG, or is bigger than 6 MB, is dropped and not asked for again this run; one
--- missed for lack of network is asked for again after the network comes back or the Kindle wakes.
+-- not a JPEG or PNG, is bigger than 6 MB or than MAX_SIDE pixels a side, is dropped and not asked
+-- for again this run; one missed for lack of network is asked for again after the network comes
+-- back or the Kindle wakes. A cover is drawn from a copy scaled to its cell (sized), made once.
 -- The http given here carries no credentials of any service.
 local Err = require("lacet.core.err")
+local ImageSize = require("lacet.core.image_size")
 
 local Covers = {}
 Covers.__index = Covers
 
 local MAX_BYTES = 6 * 1024 * 1024
+local MAX_SIDE = 4000
 local PARALLEL = 2
 local TIMEOUT = 60
 
--- deps: app (events, jobs), http, dir, fs.
+-- Draws `src` at w x h into the PNG `dst`, as an ImageWidget of that size would draw it.
+local function scale(src, dst, w, h)
+    local ImageWidget = require("ui/widget/imagewidget")
+    local ok, err = pcall(function()
+        local image = ImageWidget:new({ file = src, width = w, height = h, file_do_cache = false })
+        image:_render()
+        image._bb:writePNG(dst)
+        image:free()
+    end)
+    if not ok then
+        return nil, err
+    end
+    return true
+end
+
+-- deps: app (events, jobs), http, dir, fs, scale (src, dst, w, h -> true | nil, err; KOReader's
+-- by default).
 function Covers.new(deps)
     local self = setmetatable({
         app = deps.app,
         http = deps.http,
         dir = deps.dir,
         fs = deps.fs,
+        scale = deps.scale or scale,
         queue = {},
         known = {}, -- ref -> "queued" | "loading" | "failed" | "offline"
         active = 0,
@@ -58,6 +78,24 @@ function Covers:path(book)
     return on_disk(self.fs, self:base(book))
 end
 
+-- The cover as a copy scaled to w x h (<id>.<w>x<h>.png), made the first time it is asked for;
+-- nil while there is no cover, or if the copy cannot be made (then draw the cover itself).
+function Covers:sized(book, w, h)
+    local src = self:path(book)
+    if not src then
+        return nil
+    end
+    local copy = self:base(book) .. "." .. w .. "x" .. h .. ".png"
+    if self.fs:exists(copy) then
+        return copy
+    end
+    if not self.scale(src, copy .. ".tmp", w, h) or not self.fs:rename(copy .. ".tmp", copy) then
+        self.fs:remove(copy .. ".tmp")
+        return nil
+    end
+    return copy
+end
+
 -- The big cover (for the sleep screen), beside the small one: <id>.full.jpg|.png.
 function Covers:full_path(book)
     return on_disk(self.fs, self:base(book) .. ".full")
@@ -90,6 +128,10 @@ local function download(http, fs, url, base)
     local ext = kind_of(data)
     if not ext or #data < 32 then
         return nil, Err.new("server", "cover: not an image")
+    end
+    local w, h = ImageSize.of(data)
+    if w and (w > MAX_SIDE or h > MAX_SIDE) then
+        return nil, Err.new("server", "cover: " .. w .. "x" .. h .. " is too big")
     end
     local dir = base:match("^(.*)/[^/]+$")
     local ok, ferr = fs:mkdir_p(dir)

@@ -19,7 +19,7 @@ local function book(id, url)
     }
 end
 
-local function make(routes)
+local function make(routes, scale)
     local clock = Clock.new()
     local app = {
         events = Events.new(),
@@ -27,7 +27,7 @@ local function make(routes)
     }
     local http = FakeHttp.new(routes)
     local dir = tmp.dir() .. "/covers"
-    local covers = Covers.new({ app = app, http = http, dir = dir, fs = tmp.fs() })
+    local covers = Covers.new({ app = app, http = http, dir = dir, fs = tmp.fs(), scale = scale })
     return covers, http, clock, app, dir
 end
 
@@ -221,5 +221,48 @@ describe("Covers", function()
         expect(#got):to_be(3)
         expect(got[3]):to_be(got[1])
         expect(#http.calls):to_be(1)
+    end)
+
+    it("a copy scaled to the cell, made once per size", function()
+        local made = {}
+        local covers, _, clock = make({ ["https://c.test/1.jpeg"] = { 200, JPEG } }, function(src, dst, w, h)
+            made[#made + 1] = w .. "x" .. h
+            tmp.write(dst, "SCALED " .. src)
+            return true
+        end)
+        local b = book("1", "https://c.test/1.jpeg")
+        expect(covers:sized(b, 120, 180)):to_be_nil() -- not here yet
+        covers:want({ b })
+        clock:advance(1)
+        local path = covers:sized(b, 120, 180)
+        expect(path:match("1%.120x180%.png$") ~= nil):to_be(true)
+        expect(tmp.read(path):find("SCALED", 1, true) ~= nil):to_be(true)
+        expect(covers:sized(b, 120, 180)):to_be(path)
+        covers:sized(b, 90, 135)
+        expect(made):to_equal({ "120x180", "90x135" })
+        expect(covers:path(b):match("1%.jpg$") ~= nil):to_be(true) -- the copies are not the cover
+    end)
+
+    it("a copy that cannot be made: nil, the cover is drawn as it is", function()
+        local covers, _, clock = make({ ["https://c.test/1.jpeg"] = { 200, JPEG } }, function()
+            return nil, "cannot decode"
+        end)
+        local b = book("1", "https://c.test/1.jpeg")
+        covers:want({ b })
+        clock:advance(1)
+        expect(covers:sized(b, 120, 180)):to_be_nil()
+    end)
+
+    it("a picture too big in pixels is dropped", function()
+        local function u16(n)
+            return string.char(math.floor(n / 256) % 256, n % 256)
+        end
+        local huge = "\255\216\255\192" .. u16(17) .. "\8" .. u16(10) .. u16(5000) .. string.rep("j", 100)
+        local covers, _, clock = make({ ["https://c.test/huge"] = { 200, huge } })
+        local b = book("huge", "https://c.test/huge")
+        covers:want({ b })
+        clock:advance(1)
+        expect(covers:path(b)):to_be_nil()
+        expect(covers.known[b.ref]):to_be("failed")
     end)
 end)

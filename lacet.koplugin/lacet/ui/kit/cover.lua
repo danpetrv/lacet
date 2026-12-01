@@ -53,7 +53,8 @@ end
 -- opts: book, width, height, app (covers, providers).
 function Cover.new(opts)
     local book, w, h, app = opts.book, opts.width, opts.height, opts.app
-    local path = app.covers and app.covers:path(book)
+    -- The copy made for this size; the cover itself if a copy cannot be made.
+    local path = app.covers and (app.covers:sized(book, w, h) or app.covers:path(book))
     local picture
     local dim = Access.dim(book, app)
     if path then
