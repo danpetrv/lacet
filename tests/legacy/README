@@ -4,4 +4,5 @@ Code of old releases, kept verbatim, to test what those releases do with what we
         git show v0.8.5:<plugin>/<namespace>/<path>. It reads manifest.json of the latest
         release; tests/shell/legacy_stub_test.sh checks it is told to reinstall, not to download.
 
-Not formatted or linted as our code: these files must stay as they were released.
+The version folders are left out of stylua and luacheck (.styluaignore, .luacheckrc): these
+files must stay as they were released. decide.lua is ours and is checked as usual.
