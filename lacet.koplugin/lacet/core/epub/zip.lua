@@ -50,13 +50,15 @@ function Writer:out(s)
     self.offset = self.offset + #s
 end
 
-function Writer:add(name, data)
+-- crc: the data's CRC-32 when the caller knows it already (a part built in before).
+function Writer:add(name, data, crc)
     if self.names[name] then
         error("zip: " .. name .. " added twice", 2)
     end
     self.names[name] = true
     local flags = name:find("[\128-\255]") and 0x0800 or 0 -- the name is UTF-8
-    local crc, size = Zip.crc32(data), #data
+    local size = #data
+    crc = crc or Zip.crc32(data)
     local common = u16(VERSION)
         .. u16(flags)
         .. u16(0)

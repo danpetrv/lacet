@@ -44,6 +44,26 @@ describe("Zip", function()
         expect(raw:sub(39, 58)):to_be("application/epub+zip")
     end)
 
+    it("a CRC given is taken as it is, not counted again", function()
+        local crc32, counted = Zip.crc32, 0
+        Zip.crc32 = function(data)
+            counted = counted + 1
+            return crc32(data)
+        end
+        local chunks = {}
+        local w = Zip.writer(function(s)
+            chunks[#chunks + 1] = s
+        end)
+        w:add("a.txt", "alpha", crc32("alpha"))
+        w:add("b.txt", "beta")
+        w:close()
+        Zip.crc32 = crc32
+        expect(counted):to_be(1)
+        local dir = tmp.dir()
+        tmp.write(dir .. "/t.zip", table.concat(chunks))
+        expect(os.execute("python3 -m zipfile -t '" .. dir .. "/t.zip' > /dev/null 2>&1")):to_be(0)
+    end)
+
     it("the same name twice is an error", function()
         local w = Zip.writer(function() end)
         w:add("a", "1")

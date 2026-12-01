@@ -7,6 +7,7 @@
 --   book.epub    what the reader opens;  epub.json: its stubs
 --   book.epub.next, next.json         a newer build, put in place by swap() when the reader can
 --   whole        every file is here: the book opens without network
+--   crc.json     the parts' CRC-32, counted once (a part never changes once saved)
 --
 -- A book that is one file (a source of kind "file": LitRes's FB3) is simpler:
 --   book.json    { format = "file", provider, id, version, ext, previous }: version is the
@@ -302,12 +303,27 @@ function Books:build(base, meta, name, state_name)
     local zip = Zip.writer(function(s)
         assert(f:write(s))
     end)
+    -- A part never changes once saved: its CRC is counted once, then kept in crc.json.
+    local crcs = self:read_json(base .. "/crc.json") or {}
+    local counted = false
     for _, e in ipairs(plan.entries) do
-        zip:add(e.name, e.data or e.stub or assert(self.fs:read(part(base, e.from))))
+        if e.from then
+            local data = assert(self.fs:read(part(base, e.from)))
+            if not crcs[e.from] then
+                crcs[e.from] = Zip.crc32(data)
+                counted = true
+            end
+            zip:add(e.name, data, crcs[e.from])
+        else
+            zip:add(e.name, e.data or e.stub)
+        end
     end
     zip:close()
     f:close()
     assert(self.fs:rename(tmp, base .. "/" .. name))
+    if counted then
+        self:write_json(base .. "/crc.json", crcs)
+    end
     self:write_json(base .. "/" .. state_name, { stubs = stubs_list(plan.stubs) })
     return plan.stubs
 end

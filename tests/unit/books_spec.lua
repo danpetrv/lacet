@@ -784,3 +784,33 @@ describe("Books ready", function()
         )
     end)
 end)
+
+describe("Books builds", function()
+    it("a rebuild does not count the parts' CRC again", function()
+        local Zip = require("lacet.core.epub.zip")
+        local Assemble = require("lacet.core.epub.assemble")
+        local books, clock = make(service())
+        whole(books, clock)
+        local meta = books:meta(BOOK.ref)
+        local base = books:base(BOOK.ref)
+        local plan = Assemble.plan(meta, function(path)
+            return books:has(base, path)
+        end)
+        local made = 0
+        for _, e in ipairs(plan.entries) do
+            made = made + (e.from and 0 or 1)
+        end
+        local crc32, counted = Zip.crc32, 0
+        Zip.crc32 = function(data)
+            counted = counted + 1
+            return crc32(data)
+        end
+        books:build(base, meta, "book.epub.next", "next.json")
+        Zip.crc32 = crc32
+        expect(counted):to_be(made)
+        local z = unzip(base .. "/book.epub.next")
+        expect(z["OEBPS/Text/ch5.xhtml"]:find("Последняя строка книги", 1, true) ~= nil):to_be(
+            true
+        )
+    end)
+end)
