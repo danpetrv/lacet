@@ -104,7 +104,7 @@ function Chrome:header(W)
         edge = "top",
         content = VerticalGroup:new({
             align = "left",
-            Status:new({ width = W }),
+            Status:new({ width = W, owner = self }),
             FrameContainer:new({ bordersize = 0, padding = 0, padding_bottom = Base.px(10), padded(line) }),
         }),
     })

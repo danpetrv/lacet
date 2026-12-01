@@ -75,7 +75,7 @@ function FullscreenList:build()
     })
     local body = VerticalGroup:new({
         align = "left",
-        Status:new({ width = W }),
+        Status:new({ width = W, owner = self }),
         OverlapGroup:new({
             dimen = Geom:new({ w = W, h = bar_h }),
             CenterContainer:new({

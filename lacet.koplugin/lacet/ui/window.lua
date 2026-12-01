@@ -58,7 +58,7 @@ function Window:build()
     })
     local head = VerticalGroup:new({
         align = "left",
-        Status:new({ width = w }),
+        Status:new({ width = w, owner = self }),
         FrameContainer:new({ bordersize = 0, padding = 0, padding_left = Base.px(8), back }),
     })
     local head_h = head:getSize().h

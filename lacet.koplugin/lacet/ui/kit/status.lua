@@ -1,16 +1,50 @@
 -- The strip at the top of the reading panels and the app's own screens over a book: the time
--- on the left, Wi-Fi and the battery on the right. It reads them each time it is painted.
+-- on the left, Wi-Fi and the battery on the right. It reads them each time it is painted; while
+-- its window (owner) is on the screen, it is painted again at each new minute.
 local Blitbuffer = require("ffi/blitbuffer")
 local Device = require("device")
 local Geom = require("ui/geometry")
 local ImageWidget = require("ui/widget/imagewidget")
+local UIManager = require("ui/uimanager")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 
 local Base = require("lacet.ui.kit.base")
 
 local ICONS = (debug.getinfo(1, "S").source:match("^@(.*)/ui/kit/[^/]*$") or ".") .. "/icons"
 
-local Status = WidgetContainer:extend({ width = nil })
+local Status = WidgetContainer:extend({ width = nil, owner = nil })
+
+-- Strips painted and not yet seen gone: the minute's repaint goes to them.
+local live = setmetatable({}, { __mode = "k" })
+local ticking = false
+
+-- Repaints the strips whose window is on the screen; forgets the others. Returns how many.
+function Status.tick_now()
+    local n = 0
+    for s in pairs(live) do
+        if s.owner and UIManager:isWidgetShown(s.owner) then
+            UIManager:setDirty(s.owner, "ui", s.dimen)
+            n = n + 1
+        else
+            live[s] = nil
+        end
+    end
+    return n
+end
+
+local function schedule()
+    if ticking then
+        return
+    end
+    ticking = true
+    -- At the next minute, when the clock changes.
+    UIManager:scheduleIn(60 - tonumber(os.date("%S")), function()
+        ticking = false
+        if Status.tick_now() > 0 then
+            schedule()
+        end
+    end)
+end
 
 function Status.height()
     return Base.px(28)
@@ -58,6 +92,10 @@ end
 
 function Status:paintTo(bb, x, y)
     self.dimen.x, self.dimen.y = x, y
+    if self.owner then
+        live[self] = true
+        schedule()
+    end
     local pad = Base.px(16)
     local middle = y + math.floor(self.dimen.h / 2)
     local time = Base.text(os.date("%H:%M"), 13)

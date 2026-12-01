@@ -123,7 +123,7 @@ function Shade:build()
     end
     local content = VerticalGroup:new({
         align = "center",
-        Status:new({ width = inner }),
+        Status:new({ width = inner, owner = self }),
         Base.gap(Base.px(16)),
         row,
     })
