@@ -25,25 +25,15 @@ local function get_once(url)
     })
 end
 
--- The test hosts on the internet sometimes drop a connection: a network error is retried,
--- a certificate error is an answer.
+-- Retries and verdicts: tls_verdict.lua, next to this file.
+local TlsVerdict = dofile((arg[0]:match("^(.*)/[^/]*$") or ".") .. "/tls_verdict.lua")
+
 local function get(url)
-    local status, err
-    for attempt = 1, 3 do
-        status, err = get_once(url)
-        local cert_error = status == nil
-            and (tostring(err):find("certificate") or tostring(err):find("match"))
-        if status ~= nil or cert_error then
-            return status, err
-        end
-        if attempt < 3 then
-            require("socket").sleep(3)
-        end
-    end
-    return status, err
+    return TlsVerdict.fetch(get_once, url, require("socket").sleep)
 end
 
 local fails = 0
+local badssl_refused = 0
 local function expect_ok(url)
     local status, err = get(url)
     if type(status) == "number" and status < 500 then
@@ -53,11 +43,18 @@ local function expect_ok(url)
         fails = fails + 1
     end
 end
-local function expect_refused(url)
+-- badssl: a test site that may be out of reach for a while; that is a skip, not a failure.
+local function expect_refused(url, badssl)
     local status, err = get(url)
+    local verdict = TlsVerdict.refusal(status, err)
     -- Refused for the certificate, not for any other reason the connection may close.
-    if status == nil and (tostring(err):find("certificate") or tostring(err):find("match")) then
+    if verdict == "refused" then
         print("ok   " .. url .. " refused: " .. tostring(err))
+        if badssl then
+            badssl_refused = badssl_refused + 1
+        end
+    elseif verdict == "unreachable" and badssl then
+        print("skip " .. url .. " unreachable: " .. tostring(err))
     else
         print("FAIL " .. url .. " not refused for its certificate: " .. tostring(status or err))
         fails = fails + 1
@@ -70,14 +67,20 @@ expect_ok("https://api.github.com/")
 expect_ok("https://api.bookmate.yandex.net/api/v5/")
 expect_ok("https://oauth.yandex.ru/")
 expect_ok("https://api.bookmate.ru/assets/")
-expect_refused("https://expired.badssl.com/")
-expect_refused("https://self-signed.badssl.com/")
-expect_refused("https://wrong.host.badssl.com/")
-expect_refused("https://untrusted-root.badssl.com/")
+expect_refused("https://expired.badssl.com/", true)
+expect_refused("https://self-signed.badssl.com/", true)
+expect_refused("https://wrong.host.badssl.com/", true)
+expect_refused("https://untrusted-root.badssl.com/", true)
 -- A host name the certificate does not cover, without relying on a test site: GitHub by its
 -- address (its certificate names github.com, not the IP).
 local ip = require("socket").dns.toip("github.com")
 expect_refused("https://" .. ip .. "/")
+
+-- Every badssl host out of reach would prove nothing: at least one must refuse.
+if badssl_refused == 0 then
+    print("FAIL no badssl host refused for its certificate")
+    fails = fails + 1
+end
 
 print(fails == 0 and "tls_check: all passed" or ("tls_check: " .. fails .. " failed"))
 os.exit(fails == 0 and 0 or 1)
