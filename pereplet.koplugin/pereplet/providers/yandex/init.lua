@@ -55,7 +55,6 @@ function Yandex.new(deps)
         title = "Яндекс Книги",
         title_genitive = "Яндекс Книг",
         badge = "Я",
-        -- No section(): a showcase section comes whole, its list is what the showcase gave.
         capabilities = { showcase = true, add_to_library = true },
     }
 
@@ -92,7 +91,16 @@ function Yandex.new(deps)
         return positions:push(id, position, ctx)
     end
     -- The catalog: see providers/yandex/catalog.lua.
-    for _, m in ipairs({ "search", "showcase", "author_books", "series_books", "book", "take", "want" }) do
+    for _, m in ipairs({
+        "search",
+        "showcase",
+        "section",
+        "author_books",
+        "series_books",
+        "book",
+        "take",
+        "want",
+    }) do
         p[m] = function(...)
             return catalog[m](catalog, ...)
         end

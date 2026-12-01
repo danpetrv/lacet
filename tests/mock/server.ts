@@ -14,7 +14,8 @@
 //   GET  /yandex/api/v5/metadata_secret               the key, base64
 //   GET  /yandex/api/v5/profile/library_cards/<card>  one card; PUT changes its progress and state,
 //                                                    never its cfi (as at Yandex)
-//   POST /yandex/graphql                              ProgressUpdated, Search, RootShowcases, Showcase: the
+//   POST /yandex/graphql                              ProgressUpdated, Search, RootShowcases, Showcase (and
+//                                                    its sectionItemsCursor "s2": a section's next items): the
 //                                                    query text compared to the byte with the shared
 //                                                    fixture (else 200 + errors, as Yandex's whitelist);
 //                                                    ProgressUpdated moves the card's cfi. Search finds
@@ -126,6 +127,8 @@ async function catalog(op: string, vars: Record<string, any>): Promise<Response>
     return bad("showcaseParamsInput");
   }
   if (p.uuid !== "showcase-main") return bad("uuid");
+  if (vars.showcaseItemsCursor === "" && vars.sectionItemsCursor === "s2") return json(await served("showcase-1-s2.json"));
+  if (vars.sectionItemsCursor !== undefined && vars.sectionItemsCursor !== "") return bad("sectionItemsCursor");
   if (vars.showcaseItemsCursor === "") return json(await served("showcase-1.json"));
   if (vars.showcaseItemsCursor === "sc-2") return json(await served("showcase-2.json"));
   return bad("showcaseItemsCursor");

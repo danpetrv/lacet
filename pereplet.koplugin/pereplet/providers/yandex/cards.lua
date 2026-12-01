@@ -38,32 +38,51 @@ local function shelf_state(card, percent)
     return "want"
 end
 
--- Big covers for the sleep screen, the best first. Every cover of the service has its original
--- beside it under the same name: "-large" or "-small" becomes "-original", then "-ipad"; the
--- given ones close the list.
-local function full_covers(large, small)
-    local list, seen = {}, {}
-    local function add(url)
-        if type(url) == "string" and not seen[url] then
-            seen[url] = true
-            list[#list + 1] = url
+-- A cover's address in parts: "…/x-ipad.jpeg?image_hash=h" -> "…/x", "ipad", ".jpeg", "?image_hash=h".
+-- Every cover of the service has its sizes beside it under the same name: -thumb, -large, -ipad,
+-- -original (there is no -small for many; checked live 2026-12-01).
+local function parts(url)
+    return url:match("^(.*)%-(%a+)(%.%w+)(%??[^/]*)$")
+end
+
+-- The same cover in another size; the query (an image hash) goes along, Yandex ignores it.
+function Cards.sized(url, size)
+    local stem, _, ext, query = parts(url)
+    if not stem then
+        return url
+    end
+    return stem .. "-" .. size .. ext .. query
+end
+
+-- Big covers for the sleep screen, the best first: the original, the ipad size, then the given.
+function Cards.full_covers(large, small)
+    local given, list, seen = {}, {}, {}
+    local function key(url)
+        local stem, size, ext = parts(url)
+        return stem and (stem .. "-" .. size .. ext) or url
+    end
+    for _, u in ipairs({ large or false, small or false }) do
+        if type(u) == "string" then
+            given[key(u)] = given[key(u)] or u
         end
     end
-    local function bigger(url)
-        if type(url) ~= "string" then
-            return
-        end
-        local stem, ext = url:match("^(.*)%-large(%.%w+)$")
-        if not stem then
-            stem, ext = url:match("^(.*)%-small(%.%w+)$")
-        end
-        if stem then
-            add(stem .. "-original" .. ext)
-            add(stem .. "-ipad" .. ext)
+    local function add(u)
+        if type(u) == "string" and not seen[key(u)] then
+            seen[key(u)] = true
+            list[#list + 1] = u
         end
     end
-    bigger(large)
-    bigger(small)
+    for _, u in ipairs({ large or false, small or false }) do
+        if type(u) == "string" then
+            local stem, _, ext = parts(u)
+            if stem then
+                for _, size in ipairs({ "original", "ipad" }) do
+                    local k = stem .. "-" .. size .. ext
+                    add(given[k] or k)
+                end
+            end
+        end
+    end
     add(large)
     add(small)
     return list
@@ -74,7 +93,7 @@ local function cover(b)
     if type(url) ~= "string" then
         return nil
     end
-    return { url = url, full = full_covers(b.cover.large, b.cover.small) }
+    return { url = url, full = Cards.full_covers(b.cover.large, b.cover.small) }
 end
 
 -- Returns Book; nil for an episode of a serial (the serial stands for it); nil, Err for

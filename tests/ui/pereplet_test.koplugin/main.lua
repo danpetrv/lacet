@@ -3453,9 +3453,23 @@ scenarios[#scenarios + 1] = {
                         on_screen()
                     )
                     shot("showcase-yandex")
-                    tap_text("Литрес")
+                    tap_text("Новое в подписке ›")
                 end
             ),
+            -- the section's list: what the showcase gave, then its next items from Yandex
+            after(list_loaded, 30, "the Yandex section's list never loaded", function()
+                local top = app().shell:top()
+                local ids = {}
+                for _, b in ipairs(top.items) do
+                    ids[#ids + 1] = b.id
+                end
+                check(
+                    table.concat(ids, ",") == "book-21,book-24,book-25,book-26,book-22,book-28,book-29",
+                    table.concat(ids, ",")
+                )
+                app().shell:pop()
+                tap_text("Литрес")
+            end),
             after(
                 function()
                     local st = app().catalog.views.litres

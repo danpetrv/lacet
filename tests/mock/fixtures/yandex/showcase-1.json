@@ -75,7 +75,7 @@
       "uuid": "sec-new",
       "name": "Новое в подписке",
       "items": {
-       "cursor": "",
+       "cursor": "s2",
        "page": [
         {
          "__typename": "TextBook",

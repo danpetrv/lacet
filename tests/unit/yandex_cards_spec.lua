@@ -82,6 +82,22 @@ describe("Yandex cards to books", function()
         expect(assert(Cards.to_book(c)).cover.full):to_equal({ "https://x/plain.jpeg" })
     end)
 
+    it("covers as Yandex names them live (2026-12-01): -ipad and -thumb with ?image_hash=", function()
+        local c = card()
+        local at = "https://api.bookmate.ru/assets/books-covers/9c/67/"
+        c.book.cover = {
+            large = at .. "ONDR2dl6-ipad.jpeg?image_hash=8fbb",
+            small = at .. "ONDR2dl6-thumb.jpeg?image_hash=bb5d",
+        }
+        local b = assert(Cards.to_book(c))
+        expect(b.cover.url):to_be(at .. "ONDR2dl6-ipad.jpeg?image_hash=8fbb")
+        expect(b.cover.full):to_equal({
+            at .. "ONDR2dl6-original.jpeg",
+            at .. "ONDR2dl6-ipad.jpeg?image_hash=8fbb",
+            at .. "ONDR2dl6-thumb.jpeg?image_hash=bb5d",
+        })
+    end)
+
     it("shelf states", function()
         expect(assert(Cards.to_book(card({ state = "finished", progress = 100 }))).shelf_state):to_be(
             "finished"

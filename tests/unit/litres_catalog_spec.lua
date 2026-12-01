@@ -216,6 +216,21 @@ describe("LitRes catalog: showcase", function()
         expect(second.next):to_be_nil()
     end)
 
+    it("a showcase section goes on from where the showcase left it", function()
+        local r = routes()
+        r[API .. "/arts/personal-recommendations?limit=20&offset=20"] = {
+            200,
+            fixtures.read("litres/recommended-2.json"),
+        }
+        local c, http = make(r)
+        local sec = assert(c:showcase()).sections[1]
+        expect(sec.next ~= nil):to_be(true)
+        local n = #http.calls
+        local more = assert(c:section("recommended", sec.next))
+        expect(ids(more.items)):to_equal({ "9205:subscription" })
+        expect(#http.calls - n):to_be(1)
+    end)
+
     it("an unknown section is not found", function()
         local c = make({})
         local res, err = c:section("nope")

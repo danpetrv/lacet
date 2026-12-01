@@ -104,6 +104,7 @@ local function section(ctx, p, sec, width, cover_h)
                 id = sec.id,
                 title = sec.title,
                 items = sec.items,
+                next = sec.next,
             }))
         end
     )

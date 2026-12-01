@@ -1,0 +1,174 @@
+{
+ "data": {
+  "showcase": {
+   "__typename": "Showcase",
+   "name": "Книги",
+   "uuid": "showcase-main",
+   "availableFilters": [],
+   "children": [],
+   "parents": [],
+   "items": {
+    "page": [
+     {
+      "__typename": "FeaturedSection",
+      "uuid": "sec-featured",
+      "name": "promo_internal",
+      "items": {
+       "cursor": "",
+       "page": []
+      }
+     },
+     {
+      "__typename": "SimpleSection",
+      "uuid": "sec-new",
+      "name": "Новое в подписке",
+      "items": {
+       "cursor": "",
+       "page": [
+        {
+         "__typename": "TextBook",
+         "book": {
+          "__typename": "Book",
+          "uuid": "book-28",
+          "initUuid": "book-28",
+          "name": "Чайка",
+          "annotation": null,
+          "editorAnnotation": null,
+          "cover": {
+           "url": "https://api.bookmate.ru/assets/books-covers/28/c28-large.jpeg",
+           "ratio": 1.5,
+           "backgroundColorHex": "#ffffff",
+           "__typename": "Cover"
+          },
+          "authors": [
+           {
+            "__typename": "Person",
+            "uuid": "author-chekhov",
+            "name": "Антон Чехов",
+            "worksCount": 14,
+            "roles": [
+             "AUTHOR"
+            ],
+            "avatar": {
+             "__typename": "Cover",
+             "url": "https://api.bookmate.ru/assets/avatars/default-1.png",
+             "ratio": 1,
+             "backgroundColorHex": null
+            }
+           }
+          ]
+         },
+         "availability": {
+          "__typename": "Availability",
+          "subscriptions": {
+           "types": [
+            "BOOKMATE"
+           ]
+          },
+          "ageRestriction": null
+         },
+         "progress": {
+          "__typename": "Progress",
+          "finished": false,
+          "inLibrary": false,
+          "progress": 0,
+          "isPublic": true
+         },
+         "readersCount": 100
+        },
+        {
+         "__typename": "AudioBook",
+         "book": {
+          "__typename": "Book",
+          "uuid": "audio-07",
+          "initUuid": "audio-07",
+          "name": "Аудио два",
+          "annotation": null,
+          "editorAnnotation": null,
+          "cover": {
+           "url": "https://api.bookmate.ru/assets/books-covers/39/c39-large.jpeg",
+           "ratio": 1.5,
+           "backgroundColorHex": "#ffffff",
+           "__typename": "Cover"
+          },
+          "authors": [
+           {
+            "__typename": "Person",
+            "uuid": "author-chekhov",
+            "name": "Антон Чехов",
+            "worksCount": 14,
+            "roles": [
+             "AUTHOR"
+            ],
+            "avatar": {
+             "__typename": "Cover",
+             "url": "https://api.bookmate.ru/assets/avatars/default-1.png",
+             "ratio": 1,
+             "backgroundColorHex": null
+            }
+           }
+          ]
+         },
+         "availability": null,
+         "progress": null
+        },
+        {
+         "__typename": "TextBook",
+         "book": {
+          "__typename": "Book",
+          "uuid": "book-29",
+          "initUuid": "book-29",
+          "name": "Дядя Ваня",
+          "annotation": null,
+          "editorAnnotation": null,
+          "cover": {
+           "url": "https://api.bookmate.ru/assets/books-covers/29/c29-large.jpeg",
+           "ratio": 1.5,
+           "backgroundColorHex": "#ffffff",
+           "__typename": "Cover"
+          },
+          "authors": [
+           {
+            "__typename": "Person",
+            "uuid": "author-chekhov",
+            "name": "Антон Чехов",
+            "worksCount": 14,
+            "roles": [
+             "AUTHOR"
+            ],
+            "avatar": {
+             "__typename": "Cover",
+             "url": "https://api.bookmate.ru/assets/avatars/default-1.png",
+             "ratio": 1,
+             "backgroundColorHex": null
+            }
+           }
+          ]
+         },
+         "availability": {
+          "__typename": "Availability",
+          "subscriptions": {
+           "types": [
+            "BOOKMATE"
+           ]
+          },
+          "ageRestriction": null
+         },
+         "progress": {
+          "__typename": "Progress",
+          "finished": false,
+          "inLibrary": false,
+          "progress": 0,
+          "isPublic": true
+         },
+         "readersCount": 100
+        }
+       ]
+      }
+     }
+    ],
+    "cursor": "sc-2"
+   }
+  }
+ }
+}

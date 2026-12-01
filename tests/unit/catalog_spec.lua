@@ -74,6 +74,15 @@ describe("Catalog.plain", function()
         )
     end)
 
+    it("plain text keeps its lines (Yandex's annotations, live 2026-12-01)", function()
+        local s = Catalog.plain(
+            "— Как\194\160фамилия знахаря?  Забыл…\n— Кобылин?\n\n\n\nКонец "
+        )
+        expect(s):to_be(
+            "— Как\194\160фамилия знахаря? Забыл…\n— Кобылин?\n\nКонец"
+        )
+    end)
+
     it("nothing for nothing", function()
         expect(Catalog.plain(nil)):to_be_nil()
         expect(Catalog.plain("  <p> </p> ")):to_be_nil()

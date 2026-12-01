@@ -104,10 +104,15 @@ end
 function Catalog:page(source, cursor, cb)
     local p = self.app.providers:get(source.provider)
     local kind = source.kind
-    if kind == "section" and (not p or not p.section) then
-        -- A section that comes whole (Yandex): its list is what the showcase gave.
+    -- A showcase section: its first page is what the showcase gave (source.items, source.next);
+    -- the service gives the rest, if it can.
+    if kind == "section" and (cursor == nil and source.items or not p or not p.section) then
+        local first = cursor == nil and source.items
         return self.app.scheduler:next_tick(function()
-            cb({ items = source.items or {} })
+            cb({
+                items = first and source.items or {},
+                next = first and p and p.section and source.next or nil,
+            })
         end)
     end
     if not p then

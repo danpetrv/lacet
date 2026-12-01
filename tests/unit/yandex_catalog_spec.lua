@@ -85,11 +85,31 @@ describe("Yandex catalog: search", function()
         expect(book.access):to_be("subscription")
         expect(book.in_library):to_be(false)
         expect(res.items[5].in_library):to_be(true)
-        expect(book.cover.url):to_be("https://api.bookmate.ru/assets/books-covers/21/c21-small.jpeg")
+        expect(book.cover.url):to_be("https://api.bookmate.ru/assets/books-covers/21/c21-large.jpeg")
         expect(author.subtitle):to_be("Автор · 14 произведений")
         expect(author.cover):to_be_nil() -- a shared placeholder is no portrait
         expect(series.subtitle):to_be("Серия · 3 книги")
         expect(serial.subtitle):to_be("Сериал · 12 эпизодов")
+    end)
+
+    it("a search cover as Yandex names it live: -ipad with ?image_hash=; the row gets -large", function()
+        local at = "https://api.bookmate.ru/assets/books-covers/9c/67/"
+        local c = make({}, {
+            Search = function()
+                return (
+                    fixtures.read("yandex/search-1.json"):gsub(
+                        "https://api.bookmate.ru/assets/books%-covers/21/c21%-large.jpeg",
+                        at .. "ONDR2dl6-ipad.jpeg?image_hash=8fbb"
+                    )
+                )
+            end,
+        })
+        local book = assert(c:search("сад")).items[1]
+        expect(book.cover.url):to_be(at .. "ONDR2dl6-large.jpeg?image_hash=8fbb")
+        expect(book.cover.full):to_equal({
+            at .. "ONDR2dl6-original.jpeg",
+            at .. "ONDR2dl6-ipad.jpeg?image_hash=8fbb",
+        })
     end)
 
     it("test_search_paging_stops: the next page by cursor, then an empty cursor ends it", function()
@@ -203,6 +223,37 @@ describe("Yandex catalog: showcase", function()
         expect(res.next):to_be_nil()
         expect(#http.ops):to_be(4) -- RootShowcases and three pages
     end)
+
+    it(
+        "a section pages on: the same showcase page asked with its sectionItemsCursor (live 2026-12-01)",
+        function()
+            local c, http = make(
+                {},
+                showcase_routes(function(vars)
+                    if vars.sectionItemsCursor == "s2" then
+                        return fixtures.read("yandex/showcase-1-s2.json")
+                    end
+                    return fixtures.read("yandex/showcase-1.json")
+                end)
+            )
+            local res = assert(c:showcase())
+            local sec = res.sections[1]
+            expect(sec.id):to_be("sec-new")
+            expect(sec.next ~= nil):to_be(true)
+            expect(res.sections[2].next):to_be_nil() -- «Популярное»: its cursor is empty
+            local more = assert(c:section("sec-new", sec.next))
+            local ids = {}
+            for _, b in ipairs(more.items) do
+                ids[#ids + 1] = b.id
+            end
+            expect(ids):to_equal({ "book-28", "book-29" })
+            expect(more.next):to_be_nil()
+            local vars = http.ops[#http.ops].variables
+            expect(vars.showcaseItemsCursor):to_be("")
+            expect(vars.sectionItemsCursor):to_be("s2")
+            expect(vars.showcaseParamsInput.uuid):to_be("showcase-main")
+        end
+    )
 
     it("no feed uuid from RootShowcases: the known one", function()
         local c, http = make({}, {

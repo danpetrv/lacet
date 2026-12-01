@@ -18,16 +18,14 @@ local function str(v)
     return type(v) == "string" and v ~= "" and v or nil
 end
 
--- GraphQL gives the big picture; "-small" beside it is a third of the weight, enough for a row.
+-- GraphQL gives the big picture (-ipad); -large beside it is a quarter of the weight, enough for
+-- a row (there is no -small for many covers: checked live 2026-12-01).
 local function cover(c)
     local url = type(c) == "table" and str(c.url) or nil
     if not url then
         return nil
     end
-    local small = url:gsub("%-ipad(%.%w+)", "-small%1", 1):gsub("%-large(%.%w+)", "-small%1", 1)
-    local stem, ext = url:match("^(.*)%-%a+(%.%w+)$")
-    local full = stem and { stem .. "-original" .. ext, stem .. "-ipad" .. ext, url } or { url }
-    return { url = small, full = full }
+    return { url = Cards.sized(url, "large"), full = Cards.full_covers(url) }
 end
 
 local function persons(list)
@@ -160,9 +158,30 @@ function YCatalog.new(deps)
 
     local feed -- the feed's uuid, asked once
 
-    local function sections(page)
+    -- A section's books: text books only, each once.
+    local function section_books(list)
+        local books, seen = {}, {}
+        for _, found in ipairs(list) do
+            local b = type(found) == "table" and found.__typename == "TextBook" and text_book(found)
+            if b and not seen[b.id] then
+                seen[b.id] = true
+                books[#books + 1] = b
+            end
+        end
+        return books
+    end
+
+    -- The way on to a section's next items: the same showcase page asked again with the
+    -- section's own cursor (Yandex then pages every section of it; checked live 2026-12-01).
+    local function onward(sec, feed_uuid, page)
+        local at = type(sec.items) == "table" and str(sec.items.cursor) or nil
+        return at and { feed = feed_uuid, page = page, at = at } or nil
+    end
+
+    -- items: the page's sections; page: the showcase's items cursor this page was asked with.
+    local function sections(items, feed_uuid, page)
         local out = {}
-        for _, sec in ipairs(type(page) == "table" and page or {}) do
+        for _, sec in ipairs(type(items) == "table" and items or {}) do
             local list = type(sec) == "table" and type(sec.items) == "table" and sec.items.page
             -- A featured section's name is an internal one, and it holds advertised picks.
             if
@@ -171,16 +190,14 @@ function YCatalog.new(deps)
                 and str(sec.uuid)
                 and sec.__typename ~= "FeaturedSection"
             then
-                local books, seen = {}, {}
-                for _, found in ipairs(list) do
-                    local b = type(found) == "table" and found.__typename == "TextBook" and text_book(found)
-                    if b and not seen[b.id] then
-                        seen[b.id] = true
-                        books[#books + 1] = b
-                    end
-                end
+                local books = section_books(list)
                 if #books >= FEWEST_BOOKS then
-                    out[#out + 1] = { id = sec.uuid, title = sec.name, items = books }
+                    out[#out + 1] = {
+                        id = sec.uuid,
+                        title = sec.name,
+                        items = books,
+                        next = onward(sec, feed_uuid, page),
+                    }
                 end
             end
         end
@@ -209,7 +226,7 @@ function YCatalog.new(deps)
             end
             local sc = type(data.showcase) == "table" and data.showcase or {}
             local items = type(sc.items) == "table" and sc.items or {}
-            local found = sections(items.page)
+            local found = sections(items.page, feed, at)
             local nxt = str(items.cursor)
             if nxt == at then
                 nxt = nil
@@ -220,6 +237,31 @@ function YCatalog.new(deps)
             at = nxt
         end
         return { sections = {} }
+    end
+
+    -- A section's next items. cursor: { feed, page, at } from its section (or from here).
+    function c:section(id, cursor)
+        if type(cursor) ~= "table" or not cursor.at then
+            return nil, Err.new("invalid", "yandex: a section pages on from the showcase")
+        end
+        local data, err = client:graphql(Graphql.showcase(cursor.feed or ROOT, cursor.page or "", cursor.at))
+        if not data then
+            return nil, err
+        end
+        local sc = type(data.showcase) == "table" and data.showcase or {}
+        local page = type(sc.items) == "table" and type(sc.items.page) == "table" and sc.items.page or {}
+        for _, sec in ipairs(page) do
+            if type(sec) == "table" and sec.uuid == id then
+                local list = type(sec.items) == "table" and type(sec.items.page) == "table" and sec.items.page
+                    or {}
+                local nxt = onward(sec, cursor.feed, cursor.page)
+                if nxt and nxt.at == cursor.at then
+                    nxt = nil
+                end
+                return { items = section_books(list), next = nxt }
+            end
+        end
+        return { items = {} }
     end
 
     -- A REST list page: page numbers from 1; a full page has a next one. query: what goes

@@ -73,7 +73,8 @@ function Graphql.root_showcases()
     }
 end
 
-function Graphql.showcase(uuid, cursor)
+-- section_cursor: the next items of every section on this page (a section's own cursor).
+function Graphql.showcase(uuid, cursor, section_cursor)
     return {
         operationName = "Showcase",
         query = Graphql.SHOWCASE,
@@ -85,6 +86,7 @@ function Graphql.showcase(uuid, cursor)
                 uuid = uuid,
             },
             showcaseItemsCursor = cursor or "",
+            sectionItemsCursor = section_cursor,
         },
     }
 end

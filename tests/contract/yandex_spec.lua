@@ -297,10 +297,9 @@ describe("Yandex provider: the catalog", function()
         end
         local res = assert(p.search("сад"))
         expect(res.items[1].id):to_be("book-21")
-        for _, m in ipairs({ "showcase", "author_books", "series_books", "take", "want" }) do
+        for _, m in ipairs({ "showcase", "section", "author_books", "series_books", "take", "want" }) do
             expect(type(p[m])):to_be("function")
         end
-        expect(p.section):to_be_nil()
     end)
 
     it("the card of a book", function()

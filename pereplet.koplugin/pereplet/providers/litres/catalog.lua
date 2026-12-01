@@ -183,7 +183,13 @@ function LCatalog.new(deps)
                     return nil, err
                 end
                 if #page.items > 0 then
-                    sections[#sections + 1] = { id = s.id, title = s.title, items = page.items }
+                    sections[#sections + 1] = {
+                        id = s.id,
+                        title = s.title,
+                        items = page.items,
+                        -- section() goes on from here
+                        next = page.next and { next = page.next, active = on } or nil,
+                    }
                 end
             end
         end

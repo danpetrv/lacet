@@ -82,13 +82,19 @@ local function entity(name)
     return NAMED[name]
 end
 
--- A service's annotation (HTML or plain text) as text: paragraphs apart by a blank line, a br a
--- line break, tags gone, entities letters. nil when nothing is left.
+-- A service's annotation as text. HTML (LitRes): paragraphs apart by a blank line, a br a line
+-- break, tags gone, entities letters. Plain text (Yandex): its lines kept, runs of spaces one.
+-- nil when nothing is left.
 function Catalog.plain(html)
     if type(html) ~= "string" then
         return nil
     end
-    local s = html:gsub("%s+", " ")
+    local s
+    if html:find("<", 1, true) then
+        s = html:gsub("%s+", " ") -- HTML: its tags make the lines
+    else
+        s = html:gsub("\r\n?", "\n"):gsub("[ \t]+", " ") -- plain text: its own lines stay
+    end
     s = s:gsub("<[bB][rR]%s*/?>", "\n")
     s = s:gsub("</?[pP][^>]*>", "\n\n")
     s = s:gsub("<[^>]*>", "")

@@ -34,9 +34,10 @@
 --
 --
 -- Optional, by capabilities (network work, inside a job):
---   showcase(cursor)                      -> { sections = { { id, title, items = {Book} } },
+--   showcase(cursor)                      -> { sections = { { id, title, items = {Book}, next } },
 --                                               next = cursor|nil, note = text|nil }   [showcase]
 --     note: said instead of sections that are not to be had («Подписка Литреса закончилась»).
+--     A section's next: the cursor for section(id, next), when there is more of it.
 --   section(id, cursor), author_books(id, cursor), series_books(id, cursor)
 --                                         -> { items = {Book}, next = cursor|nil } | nil, Err
 --   take(id)                              -> Book | nil, Err   «Читать»: the book as it stands in

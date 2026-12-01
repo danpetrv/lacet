@@ -191,6 +191,34 @@ describe("app catalog: search", function()
     end)
 end)
 
+describe("app catalog: a showcase section's list", function()
+    it("its first page is what the showcase gave, the next ones come from the service", function()
+        local ya = provider("yandex")
+        local asked = {}
+        function ya.section(id, cursor)
+            asked[#asked + 1] = id .. ":" .. tostring(cursor)
+            return { items = { book("yandex", "more", "Ещё одна") } }
+        end
+        local catalog, _, clock = make({ ya })
+        local items = { book("yandex", "s1", "Из витрины") }
+        local source = { provider = "yandex", kind = "section", id = "sec", items = items, next = "c2" }
+        local first, second
+        catalog:page(source, nil, function(res)
+            first = res
+        end)
+        clock:advance(1)
+        expect(first.items[1].id):to_be("s1")
+        expect(first.next):to_be("c2")
+        expect(#asked):to_be(0)
+        catalog:page(source, first.next, function(res)
+            second = res
+        end)
+        clock:advance(1)
+        expect(asked):to_equal({ "sec:c2" })
+        expect(second.items[1].id):to_be("more")
+    end)
+end)
+
 describe("app catalog: pages with nothing to show", function()
     it("empty pages are skipped, three in a row end the list (LitRes without a subscription)", function()
         local li = provider("litres")
