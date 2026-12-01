@@ -20,8 +20,9 @@
 -- A new edition is fetched on opening, with network; the old file stays until the new one is in.
 --
 -- Each file has one writer, so the app and its jobs never write the same file at once.
--- Events: book_parts(ref) (a file arrived), book_whole(ref), book_rest_ended(ref, complete, err)
--- (the rest job is over, whatever came of it: after its build, if there was one).
+-- Events: book_parts(ref) (a file arrived), book_whole(ref), book_rest_ended(ref, complete, err,
+-- retrying) (the rest job is over, whatever came of it: after its build, if there was one;
+-- retrying: it goes on by itself later).
 local Assemble = require("lacet.core.epub.assemble")
 local Book = require("lacet.core.book")
 local Archive = require("lacet.infra.archive")
@@ -30,6 +31,7 @@ local Fb3Path = require("lacet.core.fb3.path")
 local Opf = require("lacet.core.epub.opf")
 local Package = require("lacet.core.fb3.package")
 local Paths = require("lacet.core.epub.paths")
+local Random = require("lacet.infra.random")
 local Zip = require("lacet.core.epub.zip")
 
 local Books = {}
@@ -91,11 +93,24 @@ function Books:read_json(path)
     return data and self.json:decode(data) or nil
 end
 
+-- Whole or not at all; the temporary name is the writer's own (a build and an opening of one
+-- book may write the same file at once).
 function Books:write_json(path, t)
     local data = assert(self.json:encode(t))
     self.fs:mkdir_p(path:match("^(.*)/"))
-    assert(self.fs:write(path .. ".tmp", data))
-    assert(self.fs:rename(path .. ".tmp", path))
+    local tmp = path
+        .. ".tmp."
+        .. Random.bytes(4):gsub(".", function(c)
+            return string.format("%02x", c:byte())
+        end)
+    local ok, err = self.fs:write(tmp, data)
+    if ok then
+        ok, err = self.fs:rename(tmp, path)
+    end
+    if not ok then
+        self.fs:remove(tmp)
+        error(err or ("cannot write " .. path))
+    end
 end
 
 local function stubs_of(t)
@@ -312,13 +327,19 @@ function Books:describe(base, p, book)
         meta.spine[#meta.spine + 1] = opf.items[id].path
     end
     meta.clash = clashes(meta.files)
-    self:save(base, "META-INF/container.xml", d.container or container_for(opf_path))
-    self:save(base, opf_path, d.opf)
-    if opf.ncx then
+    -- The description first: book.json only once it is all here, or the next opening starts over.
+    local saved, serr = self:save(base, "META-INF/container.xml", d.container or container_for(opf_path))
+    if saved then
+        saved, serr = self:save(base, opf_path, d.opf)
+    end
+    if saved and opf.ncx then
         meta.ncx = opf.items[opf.ncx].path
         if d.ncx then
-            self:save(base, meta.ncx, d.ncx)
+            saved, serr = self:save(base, meta.ncx, d.ncx)
         end
+    end
+    if not saved then
+        return nil, serr
     end
     self:write_json(base .. "/book.json", meta)
     return meta, src
@@ -518,12 +539,15 @@ function Books:fetch_rest(ref, report)
         want(path)
     end
     local clash = meta.clash or {}
-    local fetched, failures, retry_after = 0, 0, nil
+    local fetched, failures, retry_after, last_err = 0, 0, nil, nil
     for _, path in ipairs(order) do
         if not missing[path] and not clash[path] and not self:has(base, path) then
             local data, err = src.fetch(path)
             if data then
                 data, err = self:save(base, path, data)
+            end
+            if not data then
+                last_err = err
             end
             if data then
                 fetched, failures = fetched + 1, 0
@@ -554,7 +578,10 @@ function Books:fetch_rest(ref, report)
     if complete then
         self.fs:write(base .. "/whole", "1\n")
     end
-    return { complete = complete, fetched = fetched, retry_after = retry_after }
+    -- Why it is not whole, for the waiting screen (a plain table: it crosses from the job).
+    local why = not complete and last_err and { kind = last_err.kind, detail = tostring(last_err.detail) }
+        or nil
+    return { complete = complete, fetched = fetched, retry_after = retry_after, why = why }
 end
 
 -- The file job: the book's file, its tree, then put in place. A failure leaves what was here.
@@ -757,7 +784,16 @@ function Books:rest(ref)
                 end)
             end
             local function ended()
-                self.app.events:emit("book_rest_ended", ref, res ~= nil and res.complete == true, err)
+                local why = err or (res and res.why and Err.new(res.why.kind, res.why.detail)) or nil
+                -- retrying: the service asked to wait, the rest goes on by itself (429).
+                local retrying = res ~= nil and res.retry_after ~= nil
+                self.app.events:emit(
+                    "book_rest_ended",
+                    ref,
+                    res ~= nil and res.complete == true,
+                    why,
+                    retrying
+                )
             end
             if not res or (res.fetched == 0 and not res.complete) then
                 return ended()
@@ -782,7 +818,11 @@ function Books:ready(book)
     end
     local meta = self:meta(book.ref)
     if not (meta and meta.format == "file") then
-        return true
+        -- What open() asks too: no stubs in what it would hand over (the newer build, if there
+        -- is one: open() swaps it in), and that file whole.
+        local stubs, has_next = self:next_stubs(book.ref)
+        local file = has_next and (self:base(book.ref) .. "/book.epub.next") or self:file(book.ref)
+        return next(stubs) == nil and self:valid_epub(file)
     end
     local wanted = type(book.extra) == "table" and book.extra.release_file_id or nil
     return book.access == "unavailable" or wanted == nil or wanted == meta.version
@@ -829,7 +869,7 @@ function Books:open_whole(book, l)
     end
     local function fail(err)
         finish()
-        l.failed(err or Err.new("network", "the book did not come whole"), partial)
+        l.failed(err or Err.new("server", "the book did not come whole"), partial)
     end
     self:open(book, function(file, err)
         if not live then
@@ -855,9 +895,12 @@ function Books:open_whole(book, l)
                 progress()
             end
         end)
-        tokens[#tokens + 1] = events:on("book_rest_ended", function(r, complete, rerr)
+        tokens[#tokens + 1] = events:on("book_rest_ended", function(r, complete, rerr, retrying)
             if r ~= ref or not live then
                 return
+            end
+            if not complete and retrying then
+                return -- the service asked to wait: the rest goes on by itself, and so does the wait
             end
             if complete then
                 self:swap(ref)

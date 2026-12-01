@@ -875,6 +875,7 @@ describe("Books robustness", function()
         end
         local got = whole(books, clock)
         expect(got.seq[#got.seq]):to_be("failed")
+        expect(got.err.kind):to_be("io")
         expect(books:has(books:base(BOOK.ref), "OEBPS/Text/ch5.xhtml")):to_be(true)
     end)
 
@@ -910,19 +911,19 @@ describe("Books robustness", function()
         whole(books, clock)
         local file = books:file(BOOK.ref)
         tmp.write(file, "not a zip at all")
-        expect(books:ready(BOOK)):to_be(true)
+        expect(books:ready(BOOK)):to_be(false)
         local got = whole(books, clock)
         expect(got.seq[#got.seq]):to_be("done")
         local z = unzip(got.file)
         expect(z["OEBPS/Text/ch5.xhtml"] ~= nil):to_be(true)
     end)
 
-    it("the service asks to wait (429): the rest stops, and goes on a minute later", function()
+    it("the service asks to wait (429): the rest stops, goes on a minute later, the wait goes on", function()
         local opts = { fail = { ["OEBPS/Text/ch3.xhtml"] = Err.new("rate_limit", "HTTP 429") } }
         local p = service(opts)
         local books, clock = make(p)
         local got = whole(books, clock)
-        expect(got.seq[#got.seq]):to_be("failed")
+        expect(got.seq):to_equal({ "partial" }) -- no failure: still waiting
         local asked = #p.calls
         expect(p.calls[asked]):to_be("OEBPS/Text/ch3.xhtml") -- nothing after it this run
         opts.fail = nil
@@ -930,6 +931,61 @@ describe("Books robustness", function()
         expect(#p.calls):to_be(asked)
         clock:advance(31)
         expect(books:whole(BOOK.ref)):to_be(true)
+        expect(got.seq):to_equal({ "partial", "done" })
+    end)
+
+    it("a chapter the service does not have: the failure says so, not «no network»", function()
+        local p = service({ fail = { ["OEBPS/Text/ch4.xhtml"] = Err.new("not_found", "HTTP 404") } })
+        local books, clock = make(p)
+        local got = whole(books, clock)
+        expect(got.seq[#got.seq]):to_be("failed")
+        expect(got.err.kind):to_be("not_found")
+    end)
+
+    it("a description that cannot be saved: no book.json, the next opening starts over", function()
+        local p = service()
+        local books, clock = make(p)
+        local write = books.fs.write
+        books.fs.write = function(self, path, data)
+            if path:find("content.opf.tmp", 1, true) then
+                return nil, "disk full"
+            end
+            return write(self, path, data)
+        end
+        local got = whole(books, clock)
+        expect(got.seq):to_equal({ "failed" })
+        expect(got.err.kind):to_be("io")
+        expect(tmp.read(books:base(BOOK.ref) .. "/book.json")):to_be_nil()
+        books.fs.write = write
+        local again = whole(books, clock)
+        expect(again.seq[#again.seq]):to_be("done")
+    end)
+
+    it("two writes of one JSON file never share a temporary name", function()
+        local books = make(service())
+        local names = {}
+        local write = books.fs.write
+        books.fs.write = function(self, path, data)
+            names[#names + 1] = path
+            return write(self, path, data)
+        end
+        books:write_json(books:base(BOOK.ref) .. "/crc.json", { a = 1 })
+        books:write_json(books:base(BOOK.ref) .. "/crc.json", { a = 2 })
+        expect(#names):to_be(2)
+        expect(names[1] ~= names[2]):to_be(true)
+    end)
+
+    it("a whole book with stubs left in its build, or a broken file, is not ready", function()
+        local books, clock = make(service())
+        whole(books, clock)
+        expect(books:ready(BOOK)):to_be(true)
+        local base = books:base(BOOK.ref)
+        tmp.write(base .. "/epub.json", '{"stubs":[[3,"OEBPS/Text/ch2.xhtml"]]}')
+        expect(books:ready(BOOK)):to_be(false)
+        tmp.write(base .. "/epub.json", '{"stubs":[]}')
+        expect(books:ready(BOOK)):to_be(true)
+        tmp.write(books:file(BOOK.ref), "broken")
+        expect(books:ready(BOOK)):to_be(false)
     end)
 end)
 
