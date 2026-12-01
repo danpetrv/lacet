@@ -85,6 +85,12 @@ local function decrypt(self, key, data)
     return out
 end
 
+-- A decryption with the wrong key passes the padding now and then and gives garbage: what came
+-- out must be an OPF (a manifest in it) to count.
+local function usable(out)
+    return out ~= nil and type(out.opf) == "string" and out.opf:find("<[%w_]*:?manifest[%s>]") ~= nil
+end
+
 -- The BookSource of book `id`; state is what describe() returned before ({ document }).
 function Parts:source(id, state)
     local parts = self
@@ -104,7 +110,7 @@ function Parts:source(id, state)
             return nil, cached
         end
         local out, derr = decrypt(parts, key, data)
-        if not out and cached then
+        if not usable(out) and cached then
             -- The key may have changed: one fresh one.
             key, cached = parts:secret(true)
             if not key then
@@ -114,6 +120,9 @@ function Parts:source(id, state)
         end
         if not out then
             return nil, derr
+        end
+        if not usable(out) then
+            return nil, Err.new("invalid", "the book's description is not an OPF")
         end
         state.document = data.document_uuid
         out.state = { document = data.document_uuid }

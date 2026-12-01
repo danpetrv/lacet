@@ -93,6 +93,30 @@ describe("Yandex parts", function()
         expect(cache:read("yandex/secret.json").secret):to_be(Base64.encode(SECRET))
     end)
 
+    -- With a changed key about one decryption in 256 passes the padding and gives garbage.
+    it("a description that decrypts but is no OPF: the key is renewed once, no more", function()
+        local old = string.rep("o", 32)
+        local garbage = '{"document_uuid":"doc-01","opf":'
+            .. encrypted("no package here, just bytes", old)
+            .. "}"
+        local parts, http, cache = make({
+            [META] = { 200, garbage },
+            [API .. "/metadata_secret"] = { 200, '{"secret":"' .. Base64.encode(SECRET) .. '"}' },
+        })
+        cache:write("yandex/secret.json", { secret = Base64.encode(old) })
+        local d, err = parts:source("book-01").describe()
+        expect(d):to_be_nil()
+        expect(err.kind):to_be("invalid")
+        local asked = 0
+        for _, c in ipairs(http.calls) do
+            if c.url:find("metadata_secret", 1, true) then
+                asked = asked + 1
+            end
+        end
+        expect(asked):to_be(1)
+        expect(cache:read("yandex/secret.json").secret):to_be(Base64.encode(SECRET))
+    end)
+
     it("test_manifest_without_opf", function()
         local secret = { 200, '{"secret":"' .. Base64.encode(SECRET) .. '"}' }
         for _, body in ipairs({
