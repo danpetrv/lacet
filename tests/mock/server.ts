@@ -24,7 +24,7 @@
 //                                                    library card if there is one now
 //   POST /yandex/api/v5/profile/library_cards         book_uuid + lc[...]: a new card, in the library
 //   GET  /yandex/api/v5/authors/author-chekhov/books, /series/series-01/parts  page 1 from fixtures
-//   GET  /yandex/api/v5/books/book-2N/metadata/v4     a book found in the catalog: the test book's
+//   GET  /yandex/api/v5/books/book-2N|3N/metadata/v4  a book found in the catalog: the test book's
 //   POST /yandex/test/phone?card=&cfi=&progress=&state=  "read on the phone": the card moves
 //                                                    (cfi= empty: the card has no position)
 //   GET  /yandex/test/positions                       what ProgressUpdated and the card PUTs brought
@@ -381,7 +381,7 @@ async function yandex(req: Request, url: URL, path: string): Promise<Response> {
     }
     if (path === "/api/v5/metadata_secret") return json({ secret: SECRET.toString("base64") });
     if (path === "/api/v5/books/book-05/metadata/v4") return json({ error: "no subscription" }, 403);
-    if (path === "/api/v5/books/book-01/metadata/v4" || /^\/api\/v5\/books\/book-2\d\/metadata\/v4$/.test(path)) {
+    if (path === "/api/v5/books/book-01/metadata/v4" || /^\/api\/v5\/books\/book-[23]\d\/metadata\/v4$/.test(path)) {
       return json(await metadata());
     }
     if (path === "/api/v5/documents/doc-01/content") {

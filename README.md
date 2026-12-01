@@ -83,9 +83,11 @@ phone camera, sign in to Yandex there, and type the code Yandex shows on the pho
 renews itself; if it ever ends, the library stays on screen and the settings say «Сессия
 истекла».
 
-Your Yandex books show up in the library marked «Я». A tap on a book opens it as soon as its
-first chapter has arrived; the rest downloads while you read, and a chapter that is still on its
-way says «Глава загружается…» until it comes. A book downloaded in full opens without Wi-Fi.
+Your Yandex books show up in the library marked «Я». On its first opening a book downloads
+whole — «Скачиваю книгу… 12 из 30» — and then opens all of it, with pages. «Читать сейчас» opens
+it as soon as its first chapters are in: the rest downloads while you read, and a chapter that is
+still on its way says «Глава загружается…» until it comes. «Отмена» closes the window and the
+book goes on downloading. A downloaded book opens at once and without Wi-Fi.
 
 ## 📗 LitRes
 

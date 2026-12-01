@@ -764,3 +764,23 @@ describe("Books open whole", function()
         expect(fs:read(got.file)):to_be("FB3:90011")
     end)
 end)
+
+describe("Books ready", function()
+    it("a book in parts is ready once whole", function()
+        local books, clock = make(service())
+        expect(books:ready(BOOK)):to_be(false)
+        whole(books, clock)
+        expect(books:ready(BOOK)):to_be(true)
+    end)
+
+    it("a one-file book is ready in the edition the library names", function()
+        local books, clock = make_file(file_service())
+        expect(books:ready(file_book())):to_be(false)
+        open(books, clock, file_book())
+        expect(books:ready(file_book())):to_be(true)
+        expect(books:ready(file_book({ extra = { release_file_id = 90012 } }))):to_be(false)
+        expect(books:ready(file_book({ access = "unavailable", extra = { release_file_id = 90012 } }))):to_be(
+            true
+        )
+    end)
+end)

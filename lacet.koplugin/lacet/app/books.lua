@@ -658,6 +658,20 @@ function Books:rest(ref)
     })
 end
 
+-- The book opens without anything to download: here whole, and for a one-file book the edition
+-- the library names (or one the service no longer gives). No waiting screen for it.
+function Books:ready(book)
+    if not self:whole(book.ref) then
+        return false
+    end
+    local meta = self:meta(book.ref)
+    if not (meta and meta.format == "file") then
+        return true
+    end
+    local wanted = type(book.extra) == "table" and book.extra.release_file_id or nil
+    return book.access == "unavailable" or wanted == nil or wanted == meta.version
+end
+
 -- Parts of a book in parts that are here (or that the service has not got: a picture), and
 -- how many it has; nil without its book.json. What the waiting screen counts.
 function Books:progress(ref)

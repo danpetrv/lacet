@@ -103,6 +103,30 @@ local function after(cond, seconds, what, body)
     end
 end
 
+-- Chains steps: each is function(done) -> calls done(ok, err).
+local function steps(list)
+    return function(done)
+        local function go(i)
+            if not list[i] then
+                return done(true)
+            end
+            list[i](function(ok, err)
+                if not ok then
+                    return done(ok, err)
+                end
+                go(i + 1)
+            end)
+        end
+        go(1)
+    end
+end
+
+local function step(fn)
+    return function(done)
+        done(pcall(fn))
+    end
+end
+
 local scenarios = {}
 
 scenarios[#scenarios + 1] = {
@@ -443,29 +467,47 @@ scenarios[#scenarios + 1] = {
         if second ~= false then
             return done(false, "a second tap while opening was not ignored")
         end
-        after(
-            function()
-                return reader() and reader().document and app().reading_session ~= nil
-            end,
-            60,
-            "the book never opened",
-            function()
-                check(
-                    reader().document.file == app().books:file(book.ref),
-                    "file " .. tostring(reader().document.file)
-                )
-                local n = current_fragment()
-                check(
-                    fragment_html(n):find("ветер пах солью", 1, true),
-                    "not at the first chapter with text: " .. tostring(n)
-                )
-                check(
-                    next(app().books:stubs(book.ref)) ~= nil,
-                    "no stubs: the rest came too soon to see them"
-                )
-                shot("reader-open")
-            end
-        )(done)
+        if not (Reading.waiting and Reading.waiting.line:find("Скачиваю книгу", 1, true)) then
+            return done(false, "no waiting screen: " .. tostring(Reading.waiting and Reading.waiting.line))
+        end
+        -- «Читать сейчас» once the first chapters are in: the book with stubs, as before.
+        steps({
+            after(
+                function()
+                    return Reading.waiting and Reading.waiting.can_read_now
+                end,
+                60,
+                "«Читать сейчас» never came",
+                function()
+                    UIManager:forceRePaint()
+                    shot("waiting")
+                    Reading.read_now()
+                end
+            ),
+            after(
+                function()
+                    return reader() and reader().document and app().reading_session ~= nil
+                end,
+                60,
+                "the book never opened",
+                function()
+                    check(
+                        reader().document.file == app().books:file(book.ref),
+                        "file " .. tostring(reader().document.file)
+                    )
+                    local n = current_fragment()
+                    check(
+                        fragment_html(n):find("ветер пах солью", 1, true),
+                        "not at the first chapter with text: " .. tostring(n)
+                    )
+                    check(
+                        next(app().books:stubs(book.ref)) ~= nil,
+                        "no stubs: the rest came too soon to see them"
+                    )
+                    shot("reader-open")
+                end
+            ),
+        })(done)
     end,
 }
 
@@ -2528,30 +2570,6 @@ local function back_to_library(k)
     end
 end
 
--- Chains steps: each is function(done) -> calls done(ok, err).
-local function steps(list)
-    return function(done)
-        local function go(i)
-            if not list[i] then
-                return done(true)
-            end
-            list[i](function(ok, err)
-                if not ok then
-                    return done(ok, err)
-                end
-                go(i + 1)
-            end)
-        end
-        go(1)
-    end
-end
-
-local function step(fn)
-    return function(done)
-        done(pcall(fn))
-    end
-end
-
 -- Read on the phone: the mock takes the position, then the reader wakes and is asked. The
 -- reader starts at the first page (at the last, if `from_end`): far from the phone's place.
 local function phone_then_ask(path, percent, from_end)
@@ -2672,6 +2690,122 @@ scenarios[#scenarios + 1] = {
             end
         )(done)
     end,
+}
+
+-- A book of the catalog that is not here: as the library gives it.
+local function new_book(id)
+    return {
+        ref = "yandex:" .. id,
+        provider = "yandex",
+        id = id,
+        title = "Новая книга " .. id,
+        kind = "book",
+        authors = {},
+    }
+end
+
+-- A new book waits on the waiting screen and opens whole: no stubs, no reloads to come.
+scenarios[#scenarios + 1] = {
+    name = "open_whole_waits",
+    run = back_to_library(function(done)
+        mock("POST", "/test/slow?ms=200")
+        local book = new_book("book-31")
+        Reading.open(app(), book)
+        steps({
+            step(function()
+                check(Reading.waiting ~= nil, "no waiting screen")
+            end),
+            after(
+                function()
+                    return Reading.waiting == nil and reader() and reader().document
+                end,
+                90,
+                "the book never opened whole",
+                function()
+                    check(
+                        reader().document.file == app().books:file(book.ref),
+                        "file " .. tostring(reader().document.file)
+                    )
+                    check(next(app().books:stubs(book.ref)) == nil, "the book opened with stubs")
+                    check(app().books:whole(book.ref), "not whole")
+                end
+            ),
+        })(done)
+    end),
+}
+
+-- «Отмена»: back to the library; the download goes on, and the book is whole later.
+scenarios[#scenarios + 1] = {
+    name = "open_cancel",
+    run = back_to_library(function(done)
+        mock("POST", "/test/slow?ms=1000")
+        local book = new_book("book-32")
+        Reading.open(app(), book)
+        steps({
+            step(function()
+                check(Reading.waiting ~= nil, "no waiting screen")
+                Reading.cancel()
+                check(Reading.waiting == nil, "the waiting screen stayed")
+            end),
+            after(
+                function()
+                    return app().books:whole(book.ref)
+                end,
+                90,
+                "the download stopped with «Отмена»",
+                function()
+                    check(not reader(), "a reader opened after «Отмена»")
+                end
+            ),
+        })(done)
+    end),
+}
+
+-- No network: the waiting screen says so and offers «Повторить»; with the network back it opens.
+scenarios[#scenarios + 1] = {
+    name = "open_network_fails",
+    run = back_to_library(function(done)
+        mock("POST", "/test/slow?ms=0")
+        mock("POST", "/test/down")
+        if reader() then
+            return done(false, "a reader is open before the book is asked for")
+        end
+        local book = new_book("book-33")
+        Reading.open(app(), book)
+        steps({
+            after(
+                function()
+                    return Reading.waiting and Reading.waiting.failed
+                end,
+                60,
+                "no failure on the waiting screen",
+                function()
+                    UIManager:forceRePaint()
+                    shot("waiting-failed")
+                    check(
+                        Reading.waiting.line == "Не удалось скачать книгу",
+                        Reading.waiting.line
+                    )
+                    check(not Reading.waiting.can_read_now, "«Читать сейчас» without a chapter")
+                    mock("POST", "/test/up")
+                    Reading.retry()
+                end
+            ),
+            after(
+                function()
+                    return Reading.waiting == nil and reader() and reader().document
+                end,
+                90,
+                "«Повторить» did not open the book",
+                function()
+                    check(next(app().books:stubs(book.ref)) == nil, "opened with stubs")
+                end
+            ),
+            back_to_library(function(k)
+                k(true)
+            end),
+        })(done)
+    end),
 }
 
 quick("litres_captions", function()
