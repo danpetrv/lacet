@@ -1,7 +1,7 @@
 -- The start-up files (run.sh, apply-update.sh, seed.lua, the settings seed, KUAL's menu with
 -- the app's name) live outside the plugin, in the extension directory, so an update of the
--- plugin alone would never reach them. The plugin carries copies and puts changed ones in place; they work from the next
--- start from KUAL or the shortcut.
+-- plugin alone would never reach them. The plugin carries copies and puts changed ones in
+-- place; they work from the next start from KUAL or the shortcut.
 local Err = require("pereplet.core.err")
 
 local Launcher = {}
