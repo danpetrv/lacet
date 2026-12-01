@@ -3672,6 +3672,34 @@ quick("window_shown_again_after_a_book", function()
     app().shell:pop()
 end)
 
+-- The service's letter on a cover is small in its corner box: KOReader scales a font's size by the
+-- screen's density, so a size taken from pixels must not be scaled again (device photo, 0.8.0).
+quick("cover_badge_letter_is_small", function()
+    local Cover = require("pereplet.ui.kit.cover")
+    local Base = require("pereplet.ui.kit.base")
+    local book = library_book("book-02")
+    for _, w in ipairs({ Base.px(60), Base.px(120), Base.px(240) }) do
+        local cover = Cover.new({ book = book, width = w, height = math.floor(w * 1.5), app = app() })
+        local box = cover.badge
+        local side = box:getSize().w
+        local mark
+        local function walk(x)
+            if type(x) == "table" then
+                if x.text == "Я" then
+                    mark = x
+                end
+                for _, c in ipairs(x) do
+                    walk(c)
+                end
+            end
+        end
+        walk(box)
+        check(mark, "no letter in the badge")
+        local px = mark.face.size
+        check(px <= side * 0.5, "the letter is " .. px .. " px in a " .. side .. " px box")
+    end
+end)
+
 -- Searching, the lists, the showcases and the cards write nothing to the accounts.
 scenarios[#scenarios + 1] = {
     name = "catalog_reads_only",

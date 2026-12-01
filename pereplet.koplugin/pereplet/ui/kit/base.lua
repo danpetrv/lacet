@@ -18,6 +18,12 @@ function Base.px(n)
     return Screen:scaleBySize(n)
 end
 
+-- A font size for text `px` pixels high: KOReader scales a font's size by the screen's density
+-- itself, so a size taken from pixels is scaled back first.
+function Base.font_size(px)
+    return math.max(6, math.floor(px * 100 / Screen:scaleBySize(100) + 0.5))
+end
+
 -- opts: bold, color, max_width, face ("cfont" by default).
 function Base.text(s, size, opts)
     opts = opts or {}
