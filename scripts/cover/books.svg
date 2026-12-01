@@ -2,7 +2,6 @@
   <!-- A second cover of the shortcut, «Книги»: bun scripts/cover/make-cover.ts -->
   <!-- The mark: a stack of spines and a ribbon (ляссе) through them -->
 <rect width="500" height="750" fill="#fff"/>
-<rect x="22" y="22" width="456" height="706" fill="none" stroke="#000" stroke-width="3"/>
 <g transform="translate(100 110) scale(1.5)">  <rect x="28" y="52" width="130" height="28" rx="14" fill="#1a1a1a"/>
   <rect x="28" y="88" width="150" height="28" rx="14" fill="#555"/>
   <rect x="28" y="124" width="116" height="28" rx="14" fill="#999"/>
