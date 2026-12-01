@@ -45,14 +45,22 @@ local FILE_TIMEOUT = 330
 -- Seconds before the rest goes on after the service asked to wait (HTTP 429).
 local RETRY_AFTER = 60
 
+-- A path with its links resolved (KOReader's realpath on the device); as it is if that fails.
+local function default_realpath(path)
+    local ok, util = pcall(require, "ffi/util")
+    local real = ok and util.realpath and util.realpath(path)
+    return real or path
+end
+
 -- deps: app (providers, jobs, events, scheduler), dir, fs, json (core Json), unzip (path, name
--- -> bytes | nil, Err: a file out of a ZIP; infra/archive by default).
+-- -> bytes | nil, Err: a file out of a ZIP; infra/archive by default), realpath (path -> path).
 function Books.new(deps)
     return setmetatable({
         app = deps.app,
         dir = deps.dir,
         fs = deps.fs,
         json = deps.json,
+        realpath = deps.realpath or default_realpath,
         unzip = deps.unzip or Archive.read,
         state = {}, -- ref -> { waiters = {cb}, rest = bool }
     }, Books)
@@ -127,9 +135,17 @@ function Books:previous(ref)
     return meta and meta.format == "file" and meta.previous or nil
 end
 
--- The ref of a file the reader has open, if it is one of these books.
+-- The ref of a file the reader has open, if it is one of these books. KOReader may name it by
+-- its real path (history), the app by the data dir's: both are compared resolved.
 function Books:ref_of(file)
-    if type(file) ~= "string" or file:sub(1, #self.dir + 1) ~= self.dir .. "/" then
+    if type(file) ~= "string" then
+        return nil
+    end
+    local dir = (self.realpath(self.dir) or self.dir) .. "/"
+    local real = self.realpath(file) or file
+    if real:sub(1, #dir) == dir then
+        file = real
+    elseif file:sub(1, #self.dir + 1) ~= self.dir .. "/" then
         return nil
     end
     local meta = self:read_json(file:match("^(.*)/[^/]*$") .. "/book.json")

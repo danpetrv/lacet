@@ -979,3 +979,26 @@ describe("Books EPUB edges", function()
         end
     end)
 end)
+
+describe("Books real paths", function()
+    -- KOReader's history keeps the real path: a book opened from it is still ours.
+    it("a book is known by its real path when the data dir is a link", function()
+        local real = tmp.dir()
+        local link = tmp.dir() .. "/link"
+        os.execute("ln -s '" .. real .. "' '" .. link .. "'")
+        local function realpath(path)
+            local p = io.popen("readlink -f '" .. path .. "'")
+            local out = p:read("*l")
+            p:close()
+            return out
+        end
+        local _, clock, app = make(service())
+        local books =
+            Books.new({ app = app, dir = link, fs = tmp.fs(), json = Json.new(codec), realpath = realpath })
+        whole(books, clock)
+        local file = books:file(BOOK.ref)
+        expect(books:ref_of(file)):to_be(BOOK.ref)
+        expect(books:ref_of(realpath(file))):to_be(BOOK.ref)
+        expect(books:ref_of("/somewhere/else/book.epub")):to_be_nil()
+    end)
+end)

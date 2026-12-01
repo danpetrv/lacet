@@ -2,19 +2,11 @@
 -- text, keeps fetching the rest while one reads, and when the reader is on (or right before) a
 -- stub whose chapter has come, puts the newer build in place and reloads. After a reload a place
 -- that is gone (it was inside a stub) becomes the start of the same chapter.
--- KOReader numbers the spine's items as /body/DocFragment[n], every itemref (a picture too).
+-- KOReader numbers the spine's items as /body/DocFragment[n], every itemref (a picture too): a
+-- fragment's number is its place in the spine.
 -- A book that is one file (FB3) is whole from the start: its session has nothing to fetch or swap.
 local Session = {}
 Session.__index = Session
-
--- { of_spine = { [spine_index] = fragment }, spine_of = { [fragment] = spine_index } }
-function Session.fragments(meta)
-    local of_spine, spine_of = {}, {}
-    for i in ipairs(meta.spine or {}) do
-        of_spine[i], spine_of[i] = i, i
-    end
-    return { of_spine = of_spine, spine_of = spine_of }
-end
 
 local function fragment_of_xp(xp)
     return tonumber((xp or ""):match("DocFragment%[(%d+)%]"))
@@ -36,7 +28,6 @@ function Session.attach(ui, app)
     end
     local self =
         setmetatable({ ui = ui, app = app, ref = ref, meta = meta, tokens = {}, stuck = {} }, Session)
-    self.map = Session.fragments(meta)
     self.stubs = app.books:stubs(ref)
     self:place()
     local check = function(r)
@@ -65,7 +56,7 @@ end
 function Session:place()
     local saved = self.ui.doc_settings:readSetting("last_xpointer")
     if not saved then
-        local n = self.map.of_spine[self.meta.target or 1]
+        local n = self.meta.target or 1
         if n and n > 1 then
             self:goto_fragment(n)
         end
@@ -80,7 +71,7 @@ end
 function Session:fragment_of(path)
     for i, p in ipairs(self.meta.spine) do
         if p == path then
-            return self.map.of_spine[i]
+            return i
         end
     end
     return nil
@@ -96,7 +87,7 @@ function Session:check()
         return
     end
     for _, f in ipairs({ n, n + 1 }) do
-        local path = self.stubs[self.map.spine_of[f]]
+        local path = self.stubs[f]
         if path and not self.stuck[path] and self.app.books:arrived(self.ref, path) then
             return self:refresh(path)
         end

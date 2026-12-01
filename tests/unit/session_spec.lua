@@ -110,9 +110,11 @@ end
 describe("Reader session", function()
     -- Seen in KOReader v2026.07.1: a picture in the spine is a DocFragment of its own.
     it("DocFragments count every itemref of the spine, pictures too", function()
-        local f = Session.fragments(META)
-        expect(f.of_spine):to_equal({ 1, 2, 3, 4, 5 })
-        expect(f.spine_of):to_equal({ 1, 2, 3, 4, 5 })
+        -- The fragment of a spine item is its place in the spine: no map in between.
+        expect(Session.fragments):to_be_nil()
+        local s = Session.attach(fake_ui("/body/DocFragment[2]", "/body/DocFragment[2]"), fake_app({}))
+        expect(s:fragment_of("OEBPS/Text/ch3.xhtml")):to_be(5)
+        expect(s:fragment_of("OEBPS/Images/map.png")):to_be(4)
     end)
 
     it("a book new on this Kindle opens at its first chapter with text", function()
