@@ -94,14 +94,14 @@ function Http:request(req)
         })
         if not status then
             if res_headers == "too large" then
-                return nil, Err.new("server", "too large")
+                return nil, Err.new("too_large", "too large")
             end
             return nil, Err.new("network", res_headers)
         end
         res_headers = lower_keys(res_headers)
         res_body = res_body or ""
         if #res_body > max_bytes then
-            return nil, Err.new("server", "too large")
+            return nil, Err.new("too_large", "too large")
         end
         local location = res_headers["location"]
         if not (REDIRECT[status] and location) then

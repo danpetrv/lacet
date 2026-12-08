@@ -4,19 +4,14 @@
 -- stays until the reader is up (an empty window stack would bring the library back over it),
 -- then main.lua closes it.
 local Notification = require("ui/widget/notification")
+local logger = require("logger")
 local UIManager = require("ui/uimanager")
 
 local Access = require("lacet.ui.kit.access")
+local Why = require("lacet.ui.kit.why")
 local Waiting = require("lacet.ui.screens.waiting")
 
 local Reading = {}
-
-local WHY = {
-    denied = "Эта книга недоступна по вашей подписке",
-    network = "Нет связи. Проверьте Wi-Fi",
-    auth = "Сессия истекла. Войдите снова в Настройках",
-    rate_limit = "Сервис просит подождать. Попробуйте позже",
-}
 
 -- What was said last (the UI scenarios read it).
 Reading.last_message = nil
@@ -79,14 +74,16 @@ function Reading.open(app, book)
             failed = function(err, file)
                 partial = file or partial
                 local kind = err and err.kind
+                -- The words on the screen are few; the reason is in KOReader's log (crash.log).
+                logger.warn("lacet: book", book.ref, "did not open:", tostring(err))
                 if not wait or (not partial and NOT_A_DOWNLOAD[kind]) then
                     close()
                     if kind == "denied" and book.access == "unavailable" then
                         return Reading.say(Access.why_not(book))
                     end
-                    return Reading.say(WHY[kind] or "Не удалось открыть книгу")
+                    return Reading.say(Why.text(err, "Не удалось открыть книгу"))
                 end
-                wait:set_failed(WHY[kind] or "Не удалось скачать книгу", partial ~= nil)
+                wait:set_failed(Why.text(err), partial ~= nil)
             end,
         })
     end

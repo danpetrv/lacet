@@ -18,6 +18,7 @@ Err.KINDS = {
     rate_limit = true,
     invalid = true, -- data that breaks our own rules
     io = true, -- disk
+    too_large = true, -- an answer over the size we take (a book's file, say)
 }
 
 function Err.new(kind, detail)

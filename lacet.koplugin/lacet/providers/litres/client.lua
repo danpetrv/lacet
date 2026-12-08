@@ -17,7 +17,8 @@ Client.__index = Client
 
 local PROVIDER = "litres"
 local APP_ID = "115"
-local MAX_FILE = 20 * 1024 * 1024
+-- A book's file is held in memory while it comes; an illustrated FB3 is 30 MB and more.
+local MAX_FILE = 100 * 1024 * 1024
 -- A book's file on slow Kindle Wi-Fi: minutes, not seconds.
 local FILE_TIMEOUT = { block = 20, total = 300 }
 
